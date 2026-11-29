@@ -110,9 +110,12 @@ class LocalDoaRepository(
 
     private fun fetchDoasFromApi() {
         CoroutineScope(Dispatchers.IO).launch {
+            val startTime = System.currentTimeMillis()
             try {
-                Log.d(TAG, "Fetching Doa & Dzikir collection from myQuran API v2...")
+                Log.d(TAG, "[API Call] Fetching Doa & Dzikir collection from myQuran API v2 (https://api.myquran.com/v2/doa/semua)...")
                 val response = ApiClient.apiService.getAllDoas()
+                val duration = System.currentTimeMillis() - startTime
+                Log.d(TAG, "[API Res] myQuran Doa HTTP ${response.code()}, duration: ${duration}ms")
 
                 if (response.isSuccessful && response.body()?.status == true) {
                     val dtos = response.body()?.data ?: emptyList()
@@ -120,20 +123,21 @@ class LocalDoaRepository(
                         Log.d(TAG, "Successfully fetched ${dtos.size} doas from myQuran API v2!")
 
                         val mappedDoas = dtos.mapIndexed { index, dto ->
-                            val title = dto.judul ?: "Doa Islami"
-                            val arabic = dto.doa ?: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً"
-                            val latin = dto.latin ?: ""
-                            val translation = dto.artinya ?: ""
+                            val cleanId = dto.id?.toString() ?: index.toString()
+                            val title = dto.judul ?: dto.nama ?: "Doa Islami $cleanId"
+                            val arabic = dto.doa ?: dto.ar ?: dto.arabic ?: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً"
+                            val latin = dto.latin ?: dto.tr ?: ""
+                            val translation = dto.artinya ?: dto.idn ?: dto.terjemah ?: ""
 
-                            val rawSource = dto.source?.lowercase()?.trim() ?: ""
-                            val rawAyat = dto.ayat?.trim() ?: ""
+                            val rawSource = (dto.source ?: dto.sumber ?: "").toString().lowercase().trim()
+                            val rawAyat = (dto.ayat ?: "").toString().trim()
 
                             // Exact Surah & Verse lookup or clean source string
                             val mappedVerse = quranDoaVerseMap[title]
                             val cleanSource = when {
                                 !mappedVerse.isNullOrBlank() -> mappedVerse
                                 rawAyat.isNotBlank() -> rawAyat
-                                !dto.source.isNullOrBlank() && !dto.source.equals("quran", ignoreCase = true) -> dto.source.replace("Sumber:", "").replace("sumber:", "").trim()
+                                rawSource.isNotBlank() && !rawSource.equals("quran", ignoreCase = true) -> rawSource.replace("sumber:", "").trim().replaceFirstChar { it.uppercase() }
                                 rawSource.contains("quran") -> "Ayat Al-Qur'anul Karim"
                                 rawSource.contains("hadit") || rawSource.contains("hadi") -> "Hadits Shahih Rasulullah SAW"
                                 else -> "Al-Qur'an & Sunnah"
@@ -148,7 +152,7 @@ class LocalDoaRepository(
                             }
 
                             DoaItem(
-                                id = "api-doa-$index-${dto.id ?: index}",
+                                id = "api-doa-$index-$cleanId",
                                 title = title,
                                 arabicText = arabic,
                                 latinText = latin,
@@ -161,9 +165,11 @@ class LocalDoaRepository(
                         cacheManager?.saveDoas(mappedDoas)
                         liveDoaList.value = mappedDoas
                     }
+                } else {
+                    Log.e(TAG, "[API Error] myQuran Doa HTTP ${response.code()}: ${response.message()}")
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error fetching doas from myQuran API: ${e.message}. Using cached/fallback doas.")
+                Log.e(TAG, "[API Error] Exception fetching doas from myQuran API: ${e.javaClass.simpleName} - ${e.localizedMessage ?: e.message}", e)
                 cacheManager?.getDoas()?.let { cached ->
                     liveDoaList.value = cached
                 }

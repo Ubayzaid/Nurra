@@ -237,9 +237,9 @@ fun AppUpdateScreen(
                                 } else {
                                     isUpdateAvailable = false
                                     updateStatusTitle = "✅ Anda Menggunakan Versi Terbaru ($currentVersion)"
-                                    updateStatusMessage = "Aplikasi Nurra ($currentVersion) terhubung dengan GitHub ubayzaid/Nurra. Anda telah menggunakan versi terbaru."
+                                    updateStatusMessage = "Versi terpasang ($currentVersion) lebih baru atau sama dengan rilis publik di GitHub ($tagName)."
                                     downloadApkUrl = null
-                                    Toast.makeText(context, "Aplikasi Anda sudah versi terbaru ($currentVersion)", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Aplikasi Anda ($currentVersion) versi paling baru", Toast.LENGTH_SHORT).show()
                                 }
                             } else {
                                 isUpdateAvailable = false
@@ -250,45 +250,24 @@ fun AppUpdateScreen(
                                 downloadApkUrl = null
                             }
                         } else {
-                            // Fallback to single latest release endpoint if releases list is empty or fails
-                            val singleResp = ApiClient.gitHubApiService.getLatestRelease()
-                            if (singleResp.isSuccessful && singleResp.body() != null) {
-                                val release = singleResp.body()!!
-                                val tagName = release.tagName ?: "v$currentVersion"
-                                latestTagName = tagName
-                                releaseBodyText = release.body
-                                val isNewer = isRemoteNewer(tagName, currentVersion)
-
-                                if (isNewer) {
-                                    isUpdateAvailable = true
-                                    updateStatusTitle = "🎉 Pembaruan $tagName Tersedia!"
-                                    updateStatusMessage = "Versi baru $tagName telah dirilis di GitHub! Silakan perbarui untuk menikmati fitur terbaru."
-                                    downloadApkUrl = release.htmlUrl ?: "https://github.com/ubayzaid/Nurra/releases"
-                                } else {
-                                    isUpdateAvailable = false
-                                    updateStatusTitle = "✅ Anda Menggunakan Versi Terbaru ($currentVersion)"
-                                    updateStatusMessage = "Aplikasi Nurra ($currentVersion) terhubung dengan GitHub ubayzaid/Nurra. Anda telah menggunakan versi terbaru."
-                                    downloadApkUrl = null
-                                }
-                            } else {
-                                isUpdateAvailable = false
-                                latestTagName = "v$currentVersion"
-                                releaseBodyText = null
-                                updateStatusTitle = "✅ Anda Menggunakan Versi Terbaru ($currentVersion)"
-                                updateStatusMessage = "Terhubung ke Repository GitHub ubayzaid/Nurra. Versi $currentVersion saat ini sudah paling baru."
-                                downloadApkUrl = null
-                            }
+                            isUpdateAvailable = false
+                            latestTagName = "v$currentVersion"
+                            releaseBodyText = null
+                            updateStatusTitle = "✅ Anda Menggunakan Versi Terbaru ($currentVersion)"
+                            updateStatusMessage = "Terhubung ke Repository GitHub ubayzaid/Nurra. Versi $currentVersion saat ini sudah paling baru."
+                            downloadApkUrl = null
                         }
                     }
                 } catch (e: Exception) {
+                    android.util.Log.e("NurraUpdate", "GitHub check exception: ${e.javaClass.simpleName} - ${e.localizedMessage ?: e.message}", e)
                     withContext(Dispatchers.Main) {
                         isUpdateAvailable = false
                         latestTagName = "v$currentVersion"
                         releaseBodyText = null
                         updateStatusTitle = "⚠️ Gagal Memeriksa Pembaruan"
-                        updateStatusMessage = "Tidak dapat terhubung ke server GitHub. Periksa koneksi internet Anda lalu coba lagi."
+                        updateStatusMessage = "Periksa koneksi internet Anda (${e.javaClass.simpleName})."
                         downloadApkUrl = null
-                        Toast.makeText(context, "Gagal terhubung ke server. Periksa koneksi internet.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Gagal terhubung ke server: ${e.localizedMessage ?: e.message}", Toast.LENGTH_SHORT).show()
                     }
                 }
             }

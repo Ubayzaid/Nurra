@@ -220,9 +220,13 @@ class LocalQuranRepository(
 
     private fun fetchSurahsFromApi() {
         CoroutineScope(Dispatchers.IO).launch {
+            val startTime = System.currentTimeMillis()
             try {
-                Log.d(TAG, "Fetching 114 Surahs from EQuran API v2...")
+                Log.d(TAG, "[API Call] Fetching 114 Surahs from EQuran.id API v2 (https://equran.id/api/v2/surat)...")
                 val response = ApiClient.eQuranApiService.getAllSurahs()
+                val duration = System.currentTimeMillis() - startTime
+
+                Log.d(TAG, "[API Res] EQuran.id surahs HTTP ${response.code()}, duration: ${duration}ms")
 
                 if (response.isSuccessful && response.body()?.code == 200) {
                     val dtos = response.body()?.data ?: emptyList()
@@ -248,38 +252,11 @@ class LocalQuranRepository(
                         liveSurahList.value = mappedSurahs
                         return@launch
                     }
+                } else {
+                    Log.e(TAG, "[API Error] EQuran.id list failed HTTP ${response.code()}: ${response.message()}")
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error fetching surahs from EQuran: ${e.message}. Trying fallback myQuran API...")
-            }
-
-            // Fallback: myQuran API
-            try {
-                val fallbackResp = ApiClient.apiService.getAllSurahs()
-                if (fallbackResp.isSuccessful && fallbackResp.body() != null) {
-                    val dtos = fallbackResp.body()!!
-                    if (dtos.isNotEmpty()) {
-                        val mappedSurahs = dtos.map { dto ->
-                            val num = dto.nomor ?: dto.id
-                            val formattedNumber = "%03d".format(num)
-                            val audio = "https://cdn.equran.id/audio-full/Misyari-Rasyid-Al-Afasi/$formattedNumber.mp3"
-
-                            Surah(
-                                id = num,
-                                nameArabic = sanitizeQuranicArabicText(dto.nama ?: ""),
-                                nameLatin = dto.namaLatin ?: "Surah $num",
-                                translationIndonesian = dto.arti ?: "",
-                                verseCount = dto.jumlahAyat ?: 0,
-                                revelationType = dto.tempatTurun ?: "Mekah",
-                                audioUrl = audio
-                            )
-                        }
-                        cacheManager?.saveSurahs(mappedSurahs)
-                        liveSurahList.value = mappedSurahs
-                    }
-                }
-            } catch (e2: Exception) {
-                Log.e(TAG, "Fallback myQuran API failed: ${e2.message}")
+                Log.e(TAG, "[API Error] Exception fetching surahs from EQuran.id: ${e.javaClass.simpleName} - ${e.localizedMessage ?: e.message}", e)
             }
         }
     }
@@ -366,13 +343,13 @@ class LocalQuranRepository(
     private fun fetchSurahDetailFromApi(surahId: Int) {
         CoroutineScope(Dispatchers.IO).launch {
             val startTime = System.currentTimeMillis()
-            Log.d(TAG, "[API Call] Fetching Surah $surahId detail...")
+            Log.d(TAG, "[API Call] Fetching Surah $surahId detail from EQuran.id (https://equran.id/api/v2/surat/$surahId)...")
 
             // 1. Primary: EQuran.id API v2
             try {
                 val response = ApiClient.eQuranApiService.getSurahDetail(surahId)
                 val duration = System.currentTimeMillis() - startTime
-                Log.d(TAG, "[API Res] EQuran API v2 status: ${response.code()}, duration: ${duration}ms")
+                Log.d(TAG, "[API Res] EQuran.id Surah $surahId HTTP ${response.code()}, duration: ${duration}ms")
 
                 if (response.isSuccessful && response.body()?.code == 200) {
                     val detail = response.body()?.data
@@ -396,81 +373,69 @@ class LocalQuranRepository(
                         updateLiveAyahs(surahId, mappedAyahs)
                         return@launch
                     }
+                } else {
+                    Log.e(TAG, "[API Error] EQuran.id detail HTTP ${response.code()}: ${response.message()}")
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "[API Error] Primary EQuran.id failed for Surah $surahId: ${e.message}")
+                Log.e(TAG, "[API Error] Primary EQuran.id failed for Surah $surahId: ${e.javaClass.simpleName} - ${e.localizedMessage ?: e.message}", e)
             }
 
-            // 2. Secondary: myQuran API v3 (https://api.myquran.com/v3/quran/{surah}?limit=300)
+            // 2. Secondary: myQuran API v3 with pagination limit=100 (<= 100 limit restriction)
             try {
                 val v3StartTime = System.currentTimeMillis()
-                val responseV3 = ApiClient.myQuranV3ApiService.getSurahDetailV3(number = surahId, limit = 300, page = 1)
-                val durationV3 = System.currentTimeMillis() - v3StartTime
-                Log.d(TAG, "[API Res] myQuran API v3 status: ${responseV3.code()}, duration: ${durationV3}ms")
+                val allAyahs = mutableListOf<Ayah>()
+                var currentPage = 1
+                var hasMore = true
 
-                if (responseV3.isSuccessful && responseV3.body()?.status == true) {
-                    val surahDto = responseV3.body()?.data
-                    val ayatList = surahDto?.ayatList ?: emptyList()
+                while (hasMore && currentPage <= 5) {
+                    Log.d(TAG, "[API Call] Fetching myQuran v3 Surah $surahId, page $currentPage, limit 100...")
+                    val responseV3 = ApiClient.myQuranV3ApiService.getSurahDetailV3(number = surahId, limit = 100, page = currentPage)
+                    val durationV3 = System.currentTimeMillis() - v3StartTime
+                    Log.d(TAG, "[API Res] myQuran v3 Surah $surahId page $currentPage HTTP ${responseV3.code()}, duration: ${durationV3}ms")
 
-                    if (ayatList.isNotEmpty()) {
-                        Log.d(TAG, "Successfully fetched ${ayatList.size} verses for Surah $surahId from myQuran v3!")
+                    if (responseV3.isSuccessful && responseV3.body()?.status == true) {
+                        val surahDto = responseV3.body()?.data
+                        val ayatList = surahDto?.ayatList ?: emptyList()
 
-                        val mappedAyahs = ayatList.map { dto ->
-                            val verseNum = dto.nomorAyat ?: dto.nomor ?: dto.id ?: 1
-                            val ar = dto.teksArab ?: dto.ar ?: dto.arabic ?: ""
-                            val tr = dto.teksLatin ?: dto.tr ?: dto.latin ?: ""
-                            val idn = dto.teksIndonesia ?: dto.idn ?: dto.terjemah ?: ""
+                        if (ayatList.isNotEmpty()) {
+                            val mapped = ayatList.map { dto ->
+                                val verseNum = dto.nomorAyat ?: dto.nomor ?: dto.id ?: 1
+                                val ar = dto.teksArab ?: dto.ar ?: dto.arabic ?: ""
+                                val tr = dto.teksLatin ?: dto.tr ?: dto.latin ?: ""
+                                val idn = dto.teksIndonesia ?: dto.idn ?: dto.terjemah ?: ""
 
-                            Ayah(
-                                id = surahId * 1000 + verseNum,
-                                surahId = surahId,
-                                verseNumber = verseNum,
-                                arabicText = sanitizeQuranicArabicText(ar),
-                                latinText = tr,
-                                indonesianTranslation = idn
-                            )
+                                Ayah(
+                                    id = surahId * 1000 + verseNum,
+                                    surahId = surahId,
+                                    verseNumber = verseNum,
+                                    arabicText = sanitizeQuranicArabicText(ar),
+                                    latinText = tr,
+                                    indonesianTranslation = idn
+                                )
+                            }
+                            allAyahs.addAll(mapped)
+
+                            if (ayatList.size < 100) {
+                                hasMore = false
+                            } else {
+                                currentPage++
+                            }
+                        } else {
+                            hasMore = false
                         }
-
-                        cacheManager?.saveSurahAyahs(surahId, mappedAyahs)
-                        updateLiveAyahs(surahId, mappedAyahs)
-                        return@launch
+                    } else {
+                        hasMore = false
                     }
                 }
-            } catch (e: Exception) {
-                Log.e(TAG, "[API Error] myQuran v3 API failed for Surah $surahId: ${e.message}")
-            }
 
-            // 3. Tertiary: myQuran API v2
-            try {
-                val responseV2 = ApiClient.apiService.getSurahDetail(number = surahId, limit = 300, page = 1)
-                if (responseV2.isSuccessful && responseV2.body()?.status == true) {
-                    val surahDto = responseV2.body()?.data
-                    val ayatList = surahDto?.ayatList ?: emptyList()
-
-                    if (ayatList.isNotEmpty()) {
-                        val mappedAyahs = ayatList.map { dto ->
-                            val verseNum = dto.nomorAyat ?: dto.nomor ?: dto.id ?: 1
-                            val ar = dto.teksArab ?: dto.ar ?: dto.arabic ?: ""
-                            val tr = dto.teksLatin ?: dto.tr ?: dto.latin ?: ""
-                            val idn = dto.teksIndonesia ?: dto.idn ?: dto.terjemah ?: ""
-
-                            Ayah(
-                                id = surahId * 1000 + verseNum,
-                                surahId = surahId,
-                                verseNumber = verseNum,
-                                arabicText = sanitizeQuranicArabicText(ar),
-                                latinText = tr,
-                                indonesianTranslation = idn
-                            )
-                        }
-
-                        cacheManager?.saveSurahAyahs(surahId, mappedAyahs)
-                        updateLiveAyahs(surahId, mappedAyahs)
-                        return@launch
-                    }
+                if (allAyahs.isNotEmpty()) {
+                    Log.d(TAG, "Successfully fetched ${allAyahs.size} verses for Surah $surahId from myQuran v3!")
+                    cacheManager?.saveSurahAyahs(surahId, allAyahs)
+                    updateLiveAyahs(surahId, allAyahs)
+                    return@launch
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "[API Error] myQuran v2 API failed for Surah $surahId: ${e.message}")
+                Log.e(TAG, "[API Error] myQuran v3 API failed for Surah $surahId: ${e.javaClass.simpleName} - ${e.localizedMessage ?: e.message}", e)
             }
 
             // Ensure liveAyahsMap is non-null so UI knows loading finished

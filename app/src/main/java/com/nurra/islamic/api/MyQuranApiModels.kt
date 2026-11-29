@@ -78,7 +78,9 @@ data class EQuranSurahDto(
     @SerializedName("namaLatin") val namaLatin: String = "",
     @SerializedName("jumlahAyat") val jumlahAyat: Int = 0,
     @SerializedName("tempatTurun") val tempatTurun: String = "",
-    @SerializedName("arti") val arti: String = ""
+    @SerializedName("arti") val arti: String = "",
+    @SerializedName("deskripsi") val deskripsi: String? = null,
+    @SerializedName("audioFull") val audioFull: Any? = null
 )
 
 data class EQuranDetailResponse(
@@ -94,6 +96,8 @@ data class EQuranSurahDetailDto(
     @SerializedName("jumlahAyat") val jumlahAyat: Int = 0,
     @SerializedName("tempatTurun") val tempatTurun: String = "",
     @SerializedName("arti") val arti: String = "",
+    @SerializedName("deskripsi") val deskripsi: String? = null,
+    @SerializedName("audioFull") val audioFull: Any? = null,
     @SerializedName("ayat") val ayat: List<EQuranAyatDto> = emptyList()
 )
 
@@ -101,12 +105,13 @@ data class EQuranAyatDto(
     @SerializedName("nomorAyat") val nomorAyat: Int = 0,
     @SerializedName("teksArab") val teksArab: String = "",
     @SerializedName("teksLatin") val teksLatin: String = "",
-    @SerializedName("teksIndonesia") val teksIndonesia: String = ""
+    @SerializedName("teksIndonesia") val teksIndonesia: String = "",
+    @SerializedName("audio") val audio: Any? = null
 )
 
 // Hadith DTO
 data class HadithDto(
-    @SerializedName("id") val id: String? = null,
+    @SerializedName("id") val id: Any? = null,
     @SerializedName("title") val title: String? = null,
     @SerializedName("arabic") val arabic: String? = null,
     @SerializedName("terjemah") val terjemah: String? = null,
@@ -116,7 +121,7 @@ data class HadithDto(
 
 // Doa DTO
 data class DoaDto(
-    @SerializedName("id") val id: String? = null,
+    @SerializedName("id") val id: Any? = null,
     @SerializedName("judul") val judul: String? = null,
     @SerializedName("nama") val nama: String? = null,
     @SerializedName("doa") val doa: String? = null,
