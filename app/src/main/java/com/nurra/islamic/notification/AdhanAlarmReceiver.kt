@@ -27,7 +27,17 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
         Log.d("AdhanAlarmReceiver", "Adhan Alarm Fired for: $prayerName (isPre = $isPrePrayer, isSnooze = $isSnooze)")
 
         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "nurra_adhan_channel"
+
+        // Read selected sound type from settings repository
+        var soundType = "DEFAULT"
+        try {
+            val prefs = context.getSharedPreferences("nurra_settings", Context.MODE_PRIVATE)
+            soundType = prefs.getString("notif_sound_type", "DEFAULT") ?: "DEFAULT"
+        } catch (e: Exception) {
+            soundType = "DEFAULT"
+        }
+
+        val channelId = "nurra_adhan_channel_$soundType"
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
@@ -36,9 +46,11 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                 .build()
 
+            val channelName = if (soundType != "DEFAULT") "Pengingat Adzan ($soundType)" else "Pengingat Adzan & Salat Nurra"
+
             val channel = NotificationChannel(
                 channelId,
-                "Pengingat Adzan & Salat Nurra",
+                channelName,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Notifikasi pengingat waktu adzan dan salat 5 waktu"

@@ -66,21 +66,8 @@ fun AboutScreen(
 ) {
     val context = LocalContext.current
 
-    val appVersion = remember(context) {
-        try {
-            val pInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                context.packageManager.getPackageInfo(
-                    context.packageName,
-                    PackageManager.PackageInfoFlags.of(0)
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                context.packageManager.getPackageInfo(context.packageName, 0)
-            }
-            "${pInfo.versionName} (Build 2026.1)"
-        } catch (e: Throwable) {
-            "1.0.0 (Build 2026.1)"
-        }
+    val appVersion = remember {
+        "${com.nurra.islamic.BuildConfig.VERSION_NAME} (Build ${com.nurra.islamic.BuildConfig.VERSION_CODE})"
     }
 
     val logoBitmap = remember(context) {

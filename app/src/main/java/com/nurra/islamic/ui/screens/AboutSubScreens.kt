@@ -176,50 +176,65 @@ fun AppUpdateScreen(
             updateStatusTitle = "Memeriksa GitHub Releases..."
             updateStatusMessage = "Menghubungi https://api.github.com/repos/Ubayzaid/Nurra/releases/latest..."
 
+            val currentVersion = com.nurra.islamic.BuildConfig.VERSION_NAME
+
             withContext(Dispatchers.IO) {
                 try {
                     val response = ApiClient.gitHubApiService.getLatestRelease()
                     withContext(Dispatchers.Main) {
                         if (response.isSuccessful && response.body() != null) {
                             val release = response.body()!!
-                            val tagName = release.tagName ?: "v1.0.0"
+                            val tagName = release.tagName ?: "v1.0.1-beta"
                             latestTagName = tagName
-                            releaseBodyText = release.body ?: "Rilis versi baru untuk aplikasi Nurra."
-                            val apkAsset = release.assets?.firstOrNull { it.browserDownloadUrl?.endsWith(".apk", ignoreCase = true) == true }
+                            releaseBodyText = release.body ?: "Pembaruan fitur dan stabilitas aplikasi Nurra."
+                            val remoteVersionClean = tagName.trimStart('v', 'V')
+                            val currentVersionClean = currentVersion.trimStart('v', 'V').replace("-beta", "")
 
-                            if (tagName != "v1.0.0" && tagName != "1.0.0") {
+                            val isNewer = try {
+                                val remoteParts = remoteVersionClean.split(".").mapNotNull { it.toIntOrNull() }
+                                val currentParts = currentVersionClean.split(".").mapNotNull { it.toIntOrNull() }
+                                if (remoteParts.size >= 2 && currentParts.size >= 2) {
+                                    remoteParts[0] > currentParts[0] || (remoteParts[0] == currentParts[0] && remoteParts[1] > currentParts[1])
+                                } else {
+                                    tagName != "v$currentVersion" && tagName != currentVersion
+                                }
+                            } catch (e: Exception) {
+                                false
+                            }
+
+                            if (isNewer) {
                                 isUpdateAvailable = true
                                 updateStatusTitle = "🎉 Pembaruan $tagName Tersedia!"
-                                updateStatusMessage = "Versi baru $tagName telah dirilis di GitHub! Silakan perbarui untuk menikmati fitur terbaru."
-                                downloadApkUrl = apkAsset?.browserDownloadUrl ?: release.htmlUrl
+                                updateStatusMessage = "Versi baru $tagName telah dirilis di GitHub Releases! Silakan perbarui untuk menikmati performa dan fitur terbaru."
+                                downloadApkUrl = release.htmlUrl ?: "https://github.com/Ubayzaid/Nurra/releases"
                                 Toast.makeText(context, "Versi $tagName tersedia di GitHub!", Toast.LENGTH_LONG).show()
                             } else {
                                 isUpdateAvailable = false
-                                updateStatusTitle = "✅ Versi Terbaru Terpasang"
-                                updateStatusMessage = "Terhubung ke GitHub Ubayzaid/Nurra. Rilis terbaru ($tagName) sudah terpasang di HP Anda."
+                                updateStatusTitle = "✅ Versi Terbaru ($currentVersion) Terpasang"
+                                updateStatusMessage = "Aplikasi Nurra ($currentVersion) terhubung dengan GitHub Ubayzaid/Nurra. Anda telah menggunakan versi terbaru."
                                 downloadApkUrl = null
-                                Toast.makeText(context, "Aplikasi Anda sudah versi terbaru", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "Aplikasi Anda sudah versi terbaru ($currentVersion)", Toast.LENGTH_SHORT).show()
                             }
                         } else {
-                            // HTTP 404 - No release tag on GitHub yet
+                            // HTTP 404 or API Limit
                             isUpdateAvailable = false
-                            latestTagName = "v1.0.0"
+                            latestTagName = "v$currentVersion"
                             releaseBodyText = null
-                            updateStatusTitle = "✅ Versi Terbaru (v1.0.0)"
-                            updateStatusMessage = "Terhubung ke Repository GitHub Ubayzaid/Nurra. Belum ada tag Rilis APK baru. Versi v1.0.0 saat ini sudah paling baru."
+                            updateStatusTitle = "✅ Versi Terbaru ($currentVersion)"
+                            updateStatusMessage = "Terhubung ke Repository GitHub Ubayzaid/Nurra. Belum ada tag rilis APK baru di GitHub. Versi $currentVersion saat ini sudah paling baru."
                             downloadApkUrl = null
-                            Toast.makeText(context, "Terhubung ke Ubayzaid/Nurra (v1.0.0 Terbaru)", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Versi $currentVersion sudah versi paling baru", Toast.LENGTH_SHORT).show()
                         }
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
                         isUpdateAvailable = false
-                        latestTagName = "v1.0.0"
+                        latestTagName = "v$currentVersion"
                         releaseBodyText = null
-                        updateStatusTitle = "✅ Versi Terbaru (v1.0.0)"
-                        updateStatusMessage = "Pemeriksaan selesai: Versi v1.0.0 Terbaru."
+                        updateStatusTitle = "⚠️ Gagal Memeriksa Pembaruan"
+                        updateStatusMessage = "Tidak dapat terhubung ke server GitHub. Periksa koneksi internet Anda lalu coba lagi."
                         downloadApkUrl = null
-                        Toast.makeText(context, "Terhubung ke Repository (v1.0.0 Terbaru)", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Gagal terhubung ke server. Periksa koneksi internet.", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
