@@ -414,7 +414,7 @@ fun AppUpdateScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Versi Terpasang: 1.0.0 (Build 2026.1)",
+                                    text = "Versi Terpasang: ${com.nurra.islamic.BuildConfig.VERSION_NAME} (Build ${com.nurra.islamic.BuildConfig.VERSION_CODE})",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
