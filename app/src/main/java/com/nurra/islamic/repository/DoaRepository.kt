@@ -20,6 +20,7 @@ interface DoaRepository {
     fun getDoaById(id: String): DoaItem?
     fun toggleFavoriteDoa(id: String)
     fun getDhikrPresets(): List<DhikrPreset>
+    fun refreshDoas()
 }
 
 class LocalDoaRepository(
@@ -192,6 +193,10 @@ class LocalDoaRepository(
             current.add(id)
         }
         favoriteDoaIds.value = current
+    }
+
+    override fun refreshDoas() {
+        fetchDoasFromApi()
     }
 
     override fun getDhikrPresets(): List<DhikrPreset> {

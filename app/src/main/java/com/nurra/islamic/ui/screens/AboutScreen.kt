@@ -58,9 +58,7 @@ fun AboutScreen(
     onNavigateToGitHub: () -> Unit,
     onNavigateToDeveloper: () -> Unit,
     onNavigateToDataSource: () -> Unit,
-    onNavigateToTechStack: () -> Unit,
     onNavigateToLicenses: () -> Unit,
-    onNavigateToPrivacy: () -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -232,9 +230,7 @@ fun AboutScreen(
                         AboutSubmenuItem("GitHub Repository", Icons.Default.Code, onNavigateToGitHub)
                         AboutSubmenuItem("Pengembang", Icons.Default.Person, onNavigateToDeveloper)
                         AboutSubmenuItem("Sumber Data", Icons.Default.Storage, onNavigateToDataSource)
-                        AboutSubmenuItem("Teknologi", Icons.Default.Code, onNavigateToTechStack)
                         AboutSubmenuItem("Lisensi Terbuka", Icons.Default.Description, onNavigateToLicenses)
-                        AboutSubmenuItem("Kebijakan Privasi", Icons.Default.Policy, onNavigateToPrivacy)
                     }
                 }
             }

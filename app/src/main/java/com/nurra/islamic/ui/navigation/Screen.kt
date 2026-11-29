@@ -13,7 +13,6 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -56,9 +55,7 @@ sealed class Screen(
     object GitHubInfo : Screen("settings_about_github", "GitHub Repository", Icons.Filled.Code, Icons.Outlined.Code)
     object DeveloperInfo : Screen("settings_about_developer", "Pengembang", Icons.Filled.Info, Icons.Outlined.Info)
     object DataSourceInfo : Screen("settings_about_datasource", "Sumber Data", Icons.Filled.Storage, Icons.Outlined.Storage)
-    object TechStackInfo : Screen("settings_about_tech", "Teknologi", Icons.Filled.Code, Icons.Outlined.Code)
     object LicensesInfo : Screen("settings_about_license", "Lisensi Terbuka", Icons.Filled.Info, Icons.Outlined.Info)
-    object PrivacyPolicy : Screen("settings_about_privacy", "Kebijakan Privasi", Icons.Filled.Policy, Icons.Outlined.Policy)
 
     object Prayer : Screen("prayer", "Jadwal Salat", Icons.Filled.Home, Icons.Outlined.Home)
     object Qibla : Screen("qibla", "Kompas Kiblat", Icons.Filled.Explore, Icons.Outlined.Explore)

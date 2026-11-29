@@ -29,14 +29,12 @@ import com.nurra.islamic.ui.screens.LocationSettingsScreen
 import com.nurra.islamic.ui.screens.ManageDownloadsScreen
 import com.nurra.islamic.ui.screens.NotificationSettingsScreen
 import com.nurra.islamic.ui.screens.PrayerScreen
-import com.nurra.islamic.ui.screens.PrivacyPolicyScreen
 import com.nurra.islamic.ui.screens.QiblaScreen
 import com.nurra.islamic.ui.screens.QuranScreen
 import com.nurra.islamic.ui.screens.SettingsScreen
 import com.nurra.islamic.ui.screens.StorageSettingsScreen
 import com.nurra.islamic.ui.screens.SurahDetailScreen
 import com.nurra.islamic.ui.screens.TasbihScreen
-import com.nurra.islamic.ui.screens.TechStackInfoScreen
 import com.nurra.islamic.viewmodel.DoaViewModel
 import com.nurra.islamic.viewmodel.HomeViewModel
 import com.nurra.islamic.viewmodel.LocationViewModel
@@ -222,9 +220,7 @@ fun NurraNavHost(
                 onNavigateToGitHub = { navController.navigate(Screen.GitHubInfo.route) },
                 onNavigateToDeveloper = { navController.navigate(Screen.DeveloperInfo.route) },
                 onNavigateToDataSource = { navController.navigate(Screen.DataSourceInfo.route) },
-                onNavigateToTechStack = { navController.navigate(Screen.TechStackInfo.route) },
                 onNavigateToLicenses = { navController.navigate(Screen.LicensesInfo.route) },
-                onNavigateToPrivacy = { navController.navigate(Screen.PrivacyPolicy.route) },
                 onBackClick = { navController.popBackStack() }
             )
         }
@@ -254,20 +250,8 @@ fun NurraNavHost(
             )
         }
 
-        composable(Screen.TechStackInfo.route) {
-            TechStackInfoScreen(
-                onBackClick = { navController.popBackStack() }
-            )
-        }
-
         composable(Screen.LicensesInfo.route) {
             LicensesInfoScreen(
-                onBackClick = { navController.popBackStack() }
-            )
-        }
-
-        composable(Screen.PrivacyPolicy.route) {
-            PrivacyPolicyScreen(
                 onBackClick = { navController.popBackStack() }
             )
         }

@@ -58,4 +58,8 @@ class DoaViewModel(
     fun toggleFavorite(doaId: String) {
         repository.toggleFavoriteDoa(doaId)
     }
+
+    fun refreshDoas() {
+        repository.refreshDoas()
+    }
 }

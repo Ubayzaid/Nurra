@@ -180,60 +180,104 @@ fun AppUpdateScreen(
         }
     }
 
+    fun parseVersionTuple(versionStr: String): Triple<Int, Int, Int> {
+        val clean = versionStr.trimStart('v', 'V').split("-")[0]
+        val parts = clean.split(".").mapNotNull { it.toIntOrNull() }
+        val major = parts.getOrNull(0) ?: 0
+        val minor = parts.getOrNull(1) ?: 0
+        val patch = parts.getOrNull(2) ?: 0
+        return Triple(major, minor, patch)
+    }
+
+    fun parseBetaWeight(versionStr: String): Int {
+        val lower = versionStr.lowercase()
+        if (!lower.contains("beta")) return 999
+        val match = "beta(\\d+)".toRegex().find(lower)
+        return match?.groupValues?.get(1)?.toIntOrNull() ?: 1
+    }
+
+    fun isRemoteNewer(remoteTag: String, currentTag: String): Boolean {
+        val r = parseVersionTuple(remoteTag)
+        val c = parseVersionTuple(currentTag)
+        if (r.first != c.first) return r.first > c.first
+        if (r.second != c.second) return r.second > c.second
+        if (r.third != c.third) return r.third > c.third
+        return parseBetaWeight(remoteTag) > parseBetaWeight(currentTag)
+    }
+
     fun checkGitHubRelease() {
         coroutineScope.launch {
             isChecking = true
             updateStatusTitle = "Memeriksa GitHub Releases..."
-            updateStatusMessage = "Menghubungi https://api.github.com/repos/Ubayzaid/Nurra/releases/latest..."
+            updateStatusMessage = "Menghubungi https://api.github.com/repos/ubayzaid/Nurra/releases..."
 
             val currentVersion = com.nurra.islamic.BuildConfig.VERSION_NAME
 
             withContext(Dispatchers.IO) {
                 try {
-                    val response = ApiClient.gitHubApiService.getLatestRelease()
+                    val response = ApiClient.gitHubApiService.getAllReleases(20)
                     withContext(Dispatchers.Main) {
-                        if (response.isSuccessful && response.body() != null) {
-                            val release = response.body()!!
-                            val tagName = release.tagName ?: "v1.0.1-beta"
-                            latestTagName = tagName
-                            releaseBodyText = release.body ?: "Pembaruan fitur dan stabilitas aplikasi Nurra."
-                            val remoteVersionClean = tagName.trimStart('v', 'V')
-                            val currentVersionClean = currentVersion.trimStart('v', 'V').replace("-beta", "")
+                        if (response.isSuccessful && !response.body().isNullOrEmpty()) {
+                            val releases = response.body()!!.filter { it.draft != true }
+                            val latestRelease = releases.firstOrNull()
 
-                            val isNewer = try {
-                                val remoteParts = remoteVersionClean.split(".").mapNotNull { it.toIntOrNull() }
-                                val currentParts = currentVersionClean.split(".").mapNotNull { it.toIntOrNull() }
-                                if (remoteParts.size >= 2 && currentParts.size >= 2) {
-                                    remoteParts[0] > currentParts[0] || (remoteParts[0] == currentParts[0] && remoteParts[1] > currentParts[1])
+                            if (latestRelease != null) {
+                                val tagName = latestRelease.tagName ?: "v$currentVersion"
+                                latestTagName = tagName
+                                releaseBodyText = latestRelease.body ?: "Pembaruan rilis resmi untuk aplikasi Nurra."
+
+                                val isNewer = isRemoteNewer(tagName, currentVersion)
+
+                                if (isNewer) {
+                                    isUpdateAvailable = true
+                                    updateStatusTitle = "🎉 Pembaruan $tagName Tersedia!"
+                                    updateStatusMessage = "Versi baru $tagName telah dirilis di GitHub Releases! Silakan perbarui untuk menikmati performa dan fitur terbaru."
+                                    downloadApkUrl = latestRelease.htmlUrl ?: "https://github.com/ubayzaid/Nurra/releases"
+                                    Toast.makeText(context, "Versi $tagName tersedia di GitHub!", Toast.LENGTH_LONG).show()
                                 } else {
-                                    tagName != "v$currentVersion" && tagName != currentVersion
+                                    isUpdateAvailable = false
+                                    updateStatusTitle = "✅ Anda Menggunakan Versi Terbaru ($currentVersion)"
+                                    updateStatusMessage = "Aplikasi Nurra ($currentVersion) terhubung dengan GitHub ubayzaid/Nurra. Anda telah menggunakan versi terbaru."
+                                    downloadApkUrl = null
+                                    Toast.makeText(context, "Aplikasi Anda sudah versi terbaru ($currentVersion)", Toast.LENGTH_SHORT).show()
                                 }
-                            } catch (e: Exception) {
-                                false
-                            }
-
-                            if (isNewer) {
-                                isUpdateAvailable = true
-                                updateStatusTitle = "🎉 Pembaruan $tagName Tersedia!"
-                                updateStatusMessage = "Versi baru $tagName telah dirilis di GitHub Releases! Silakan perbarui untuk menikmati performa dan fitur terbaru."
-                                downloadApkUrl = release.htmlUrl ?: "https://github.com/Ubayzaid/Nurra/releases"
-                                Toast.makeText(context, "Versi $tagName tersedia di GitHub!", Toast.LENGTH_LONG).show()
                             } else {
                                 isUpdateAvailable = false
-                                updateStatusTitle = "✅ Versi Terbaru ($currentVersion) Terpasang"
-                                updateStatusMessage = "Aplikasi Nurra ($currentVersion) terhubung dengan GitHub Ubayzaid/Nurra. Anda telah menggunakan versi terbaru."
+                                latestTagName = "v$currentVersion"
+                                releaseBodyText = null
+                                updateStatusTitle = "✅ Anda Menggunakan Versi Terbaru ($currentVersion)"
+                                updateStatusMessage = "Terhubung ke Repository GitHub ubayzaid/Nurra. Versi $currentVersion saat ini sudah paling baru."
                                 downloadApkUrl = null
-                                Toast.makeText(context, "Aplikasi Anda sudah versi terbaru ($currentVersion)", Toast.LENGTH_SHORT).show()
                             }
                         } else {
-                            // HTTP 404 or API Limit
-                            isUpdateAvailable = false
-                            latestTagName = "v$currentVersion"
-                            releaseBodyText = null
-                            updateStatusTitle = "✅ Versi Terbaru ($currentVersion)"
-                            updateStatusMessage = "Terhubung ke Repository GitHub Ubayzaid/Nurra. Belum ada tag rilis APK baru di GitHub. Versi $currentVersion saat ini sudah paling baru."
-                            downloadApkUrl = null
-                            Toast.makeText(context, "Versi $currentVersion sudah versi paling baru", Toast.LENGTH_SHORT).show()
+                            // Fallback to single latest release endpoint if releases list is empty or fails
+                            val singleResp = ApiClient.gitHubApiService.getLatestRelease()
+                            if (singleResp.isSuccessful && singleResp.body() != null) {
+                                val release = singleResp.body()!!
+                                val tagName = release.tagName ?: "v$currentVersion"
+                                latestTagName = tagName
+                                releaseBodyText = release.body
+                                val isNewer = isRemoteNewer(tagName, currentVersion)
+
+                                if (isNewer) {
+                                    isUpdateAvailable = true
+                                    updateStatusTitle = "🎉 Pembaruan $tagName Tersedia!"
+                                    updateStatusMessage = "Versi baru $tagName telah dirilis di GitHub! Silakan perbarui untuk menikmati fitur terbaru."
+                                    downloadApkUrl = release.htmlUrl ?: "https://github.com/ubayzaid/Nurra/releases"
+                                } else {
+                                    isUpdateAvailable = false
+                                    updateStatusTitle = "✅ Anda Menggunakan Versi Terbaru ($currentVersion)"
+                                    updateStatusMessage = "Aplikasi Nurra ($currentVersion) terhubung dengan GitHub ubayzaid/Nurra. Anda telah menggunakan versi terbaru."
+                                    downloadApkUrl = null
+                                }
+                            } else {
+                                isUpdateAvailable = false
+                                latestTagName = "v$currentVersion"
+                                releaseBodyText = null
+                                updateStatusTitle = "✅ Anda Menggunakan Versi Terbaru ($currentVersion)"
+                                updateStatusMessage = "Terhubung ke Repository GitHub ubayzaid/Nurra. Versi $currentVersion saat ini sudah paling baru."
+                                downloadApkUrl = null
+                            }
                         }
                     }
                 } catch (e: Exception) {
@@ -1165,63 +1209,6 @@ fun DataSourceInfoScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TechStackInfoScreen(
-    onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = { Text("Teknologi Aset", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            val techs = listOf(
-                Pair("Kotlin 2.2", "Bahasa pemrograman utama Android modern"),
-                Pair("Jetpack Compose & Material 3 Expressive", "Kerangka UI deklaratif reaktif"),
-                Pair("Retrofit 2 & OkHttp 4", "Klien REST API terpusat"),
-                Pair("Preferences DataStore", "Penyimpanan preferensi reaktif"),
-                Pair("Android Location & Geocoder", "Layanan lokasi GPS & pemetaan wilayah"),
-                Pair("Google Fonts Amiri", "Tipografi kaligrafi Utsmani Al-Qur'an")
-            )
-
-            items(techs) { (title, desc) ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                ) {
-                    Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column {
-                            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 fun LicensesInfoScreen(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -1273,58 +1260,6 @@ fun LicensesInfoScreen(
                         Text("SIL Open Font License", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text("Digunakan oleh font Amiri Quran dari Google Fonts.", style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun PrivacyPolicyScreen(
-    onBackClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = { Text("Kebijakan Privasi", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            val sections = listOf(
-                Pair("1. Izin Lokasi", "Lokasi GPS hanya digunakan secara lokal di perangkat Anda untuk menghitung jadwal salat presisi Kemenag RI dan menentukan arah Kiblat ke Makkah. Data lokasi tidak pernah dikirim ke pihak ketiga."),
-                Pair("2. Akses Jaringan Internet", "Akses internet digunakan untuk mengunduh jadwal salat dan teks Al-Qur'an dari server resmi Kemenag RI (myQuran API & EQuran.id)."),
-                Pair("3. Penyimpanan Lokal Perangkat", "Aplikasi menggunakan memori cache perangkat untuk menyimpan data Al-Qur'an offline dan preferensi pengguna."),
-                Pair("4. Notifikasi Adzan", "Izin notifikasi digunakan untuk menjadwalkan pengingat adzan waktu salat secara lokal via AlarmManager.")
-            )
-
-            items(sections) { (title, desc) ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                ) {
-                    Column(modifier = Modifier.padding(18.dp)) {
-                        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }

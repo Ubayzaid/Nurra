@@ -112,4 +112,12 @@ class QuranViewModel(
     fun getSurahById(id: Int): Surah? {
         return repository.getSurahById(id)
     }
+
+    fun refreshSurahs() {
+        repository.refreshSurahs()
+    }
+
+    fun retrySurahDetail(surahId: Int) {
+        repository.refreshSurahDetail(surahId)
+    }
 }

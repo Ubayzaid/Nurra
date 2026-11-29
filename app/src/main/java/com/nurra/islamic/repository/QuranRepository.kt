@@ -27,6 +27,8 @@ interface QuranRepository {
     fun getFeaturedAyah(): FeaturedAyah
     fun toggleBookmarkSurah(surahId: Int)
     fun toggleBookmarkAyah(ayahId: Int)
+    fun refreshSurahs()
+    fun refreshSurahDetail(surahId: Int)
 }
 
 class LocalQuranRepository(
@@ -244,12 +246,50 @@ class LocalQuranRepository(
 
                         cacheManager?.saveSurahs(mappedSurahs)
                         liveSurahList.value = mappedSurahs
+                        return@launch
                     }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error fetching surahs: ${e.message}. Using fallback/cached surahs.")
+                Log.e(TAG, "Error fetching surahs from EQuran: ${e.message}. Trying fallback myQuran API...")
+            }
+
+            // Fallback: myQuran API
+            try {
+                val fallbackResp = ApiClient.apiService.getAllSurahs()
+                if (fallbackResp.isSuccessful && fallbackResp.body() != null) {
+                    val dtos = fallbackResp.body()!!
+                    if (dtos.isNotEmpty()) {
+                        val mappedSurahs = dtos.map { dto ->
+                            val num = dto.nomor ?: dto.id
+                            val formattedNumber = "%03d".format(num)
+                            val audio = "https://cdn.equran.id/audio-full/Misyari-Rasyid-Al-Afasi/$formattedNumber.mp3"
+
+                            Surah(
+                                id = num,
+                                nameArabic = sanitizeQuranicArabicText(dto.nama ?: ""),
+                                nameLatin = dto.namaLatin ?: "Surah $num",
+                                translationIndonesian = dto.arti ?: "",
+                                verseCount = dto.jumlahAyat ?: 0,
+                                revelationType = dto.tempatTurun ?: "Mekah",
+                                audioUrl = audio
+                            )
+                        }
+                        cacheManager?.saveSurahs(mappedSurahs)
+                        liveSurahList.value = mappedSurahs
+                    }
+                }
+            } catch (e2: Exception) {
+                Log.e(TAG, "Fallback myQuran API failed: ${e2.message}")
             }
         }
+    }
+
+    override fun refreshSurahs() {
+        fetchSurahsFromApi()
+    }
+
+    override fun refreshSurahDetail(surahId: Int) {
+        fetchSurahDetailFromApi(surahId)
     }
 
     override fun getSurahs(): Flow<List<Surah>> {
@@ -267,7 +307,7 @@ class LocalQuranRepository(
     }
 
     override fun getAyahsBySurahId(surahId: Int): Flow<List<Ayah>> {
-        if (!liveAyahsMap.containsKey(surahId)) {
+        if (!liveAyahsMap.containsKey(surahId) || liveAyahsMap[surahId]?.value.isNullOrEmpty()) {
             val cachedAyahs = cacheManager?.getSurahAyahs(surahId)
             val initialList = cachedAyahs ?: emptyList()
             liveAyahsMap[surahId] = MutableStateFlow(initialList)
@@ -340,11 +380,46 @@ class LocalQuranRepository(
                         }
 
                         cacheManager?.saveSurahAyahs(surahId, mappedAyahs)
-                        liveAyahsMap[surahId]?.value = mappedAyahs
+                        if (!liveAyahsMap.containsKey(surahId)) {
+                            liveAyahsMap[surahId] = MutableStateFlow(mappedAyahs)
+                        } else {
+                            liveAyahsMap[surahId]?.value = mappedAyahs
+                        }
+                        return@launch
                     }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error fetching verses for Surah $surahId: ${e.message}")
+                Log.e(TAG, "Error fetching verses from EQuran API for Surah $surahId: ${e.message}. Trying fallback myQuran API...")
+            }
+
+            // Fallback to myQuran API
+            try {
+                val fallbackResp = ApiClient.apiService.getSurahDetail(surahId)
+                if (fallbackResp.isSuccessful && fallbackResp.body()?.status == true) {
+                    val surahDto = fallbackResp.body()?.data
+                    val ayatList = surahDto?.ayatList ?: emptyList()
+                    if (ayatList.isNotEmpty()) {
+                        val mappedAyahs = ayatList.map { dto ->
+                            val verseNum = dto.nomor ?: 1
+                            Ayah(
+                                id = surahId * 1000 + verseNum,
+                                surahId = surahId,
+                                verseNumber = verseNum,
+                                arabicText = sanitizeQuranicArabicText(dto.ar ?: ""),
+                                latinText = dto.tr ?: "",
+                                indonesianTranslation = dto.idn ?: ""
+                            )
+                        }
+                        cacheManager?.saveSurahAyahs(surahId, mappedAyahs)
+                        if (!liveAyahsMap.containsKey(surahId)) {
+                            liveAyahsMap[surahId] = MutableStateFlow(mappedAyahs)
+                        } else {
+                            liveAyahsMap[surahId]?.value = mappedAyahs
+                        }
+                    }
+                }
+            } catch (e2: Exception) {
+                Log.e(TAG, "Fallback myQuran API failed for Surah $surahId: ${e2.message}")
             }
         }
     }
