@@ -27,12 +27,38 @@ interface MyQuranApiService {
     @GET("quran/surah/semua")
     suspend fun getAllSurahs(): Response<List<SurahDto>>
 
+    @GET("quran")
+    suspend fun getAllSurahsV3(): Response<MyQuranResponse<List<SurahDto>>>
+
     @GET("quran/surah/{number}")
-    suspend fun getSurahDetail(@Path("number") number: Int): Response<MyQuranResponse<SurahDto>>
+    suspend fun getSurahDetail(
+        @Path("number") number: Int,
+        @Query("limit") limit: Int = 300,
+        @Query("page") page: Int = 1
+    ): Response<MyQuranResponse<SurahDto>>
+
+    @GET("quran/{number}")
+    suspend fun getSurahDetailV3(
+        @Path("number") number: Int,
+        @Query("limit") limit: Int = 300,
+        @Query("page") page: Int = 1
+    ): Response<MyQuranResponse<SurahDto>>
 
     // 4. Doa & Dzikir Endpoints
     @GET("doa/semua")
     suspend fun getAllDoas(): Response<MyQuranResponse<List<DoaDto>>>
+
+    @GET("doa/sumber/quran")
+    suspend fun getDoasQuran(): Response<MyQuranResponse<List<DoaDto>>>
+
+    @GET("doa/sumber/hadits")
+    suspend fun getDoasHadits(): Response<MyQuranResponse<List<DoaDto>>>
+
+    @GET("doa/sumber/pilihan")
+    suspend fun getDoasPilihan(): Response<MyQuranResponse<List<DoaDto>>>
+
+    @GET("doa/sumber/harian")
+    suspend fun getDoasHarian(): Response<MyQuranResponse<List<DoaDto>>>
 
     // 5. Hadis Endpoints
     @GET("hadis/enc/explore")

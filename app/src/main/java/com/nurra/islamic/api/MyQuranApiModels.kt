@@ -53,9 +53,16 @@ data class AyahDto(
     @SerializedName("id") val id: Int? = null,
     @SerializedName("surah") val surah: Int? = null,
     @SerializedName("nomor") val nomor: Int? = null,
+    @SerializedName("nomorAyat") val nomorAyat: Int? = null,
     @SerializedName("ar") val ar: String? = null,
+    @SerializedName("teksArab") val teksArab: String? = null,
+    @SerializedName("arabic") val arabic: String? = null,
     @SerializedName("tr") val tr: String? = null,
-    @SerializedName("idn") val idn: String? = null
+    @SerializedName("teksLatin") val teksLatin: String? = null,
+    @SerializedName("latin") val latin: String? = null,
+    @SerializedName("idn") val idn: String? = null,
+    @SerializedName("teksIndonesia") val teksIndonesia: String? = null,
+    @SerializedName("terjemah") val terjemah: String? = null
 )
 
 // Official EQuran.id DTOs
@@ -111,11 +118,18 @@ data class HadithDto(
 data class DoaDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("judul") val judul: String? = null,
+    @SerializedName("nama") val nama: String? = null,
     @SerializedName("doa") val doa: String? = null,
+    @SerializedName("ar") val ar: String? = null,
+    @SerializedName("arabic") val arabic: String? = null,
     @SerializedName("ayat") val ayat: String? = null,
     @SerializedName("latin") val latin: String? = null,
+    @SerializedName("tr") val tr: String? = null,
     @SerializedName("artinya") val artinya: String? = null,
-    @SerializedName("source") val source: String? = null
+    @SerializedName("idn") val idn: String? = null,
+    @SerializedName("terjemah") val terjemah: String? = null,
+    @SerializedName("source") val source: String? = null,
+    @SerializedName("sumber") val sumber: String? = null
 )
 
 // Hijri Calendar DTO
