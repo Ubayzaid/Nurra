@@ -800,7 +800,7 @@ fun AppUpdateScreen(
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = if (latestRelease != null) "${latestRelease?.tagName ?: "v1.0.3-beta"} • ${formatGitHubReleaseDate(latestRelease?.publishedAt)}" else "Memuat data...",
+                                            text = if (latestRelease != null) "${latestRelease?.tagName ?: "v${com.nurra.islamic.BuildConfig.VERSION_NAME}"} • ${formatGitHubReleaseDate(latestRelease?.publishedAt)}" else "Memuat data...",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.Bold

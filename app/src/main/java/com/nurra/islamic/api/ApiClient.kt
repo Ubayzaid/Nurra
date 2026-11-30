@@ -26,7 +26,7 @@ object ApiClient {
     private val githubOkHttpClient = OkHttpClient.Builder()
         .addInterceptor { chain ->
             val request = chain.request().newBuilder()
-                .header("User-Agent", "Nurra-Android-App/1.0.3-beta")
+                .header("User-Agent", "Nurra-Android-App/${com.nurra.islamic.BuildConfig.VERSION_NAME}")
                 .header("Accept", "application/vnd.github.v3+json")
                 .build()
             chain.proceed(request)

@@ -13,8 +13,8 @@ android {
         applicationId = "com.nurra.islamic"
         minSdk = 27
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.0.3-beta"
+        versionCode = 4
+        versionName = "1.0.4-beta"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
