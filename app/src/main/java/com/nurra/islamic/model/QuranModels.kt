@@ -1,5 +1,8 @@
 package com.nurra.islamic.model
 
+import androidx.annotation.Keep
+
+@Keep
 data class Surah(
     val id: Int,
     val nameArabic: String,
@@ -11,6 +14,7 @@ data class Surah(
     val isBookmarked: Boolean = false
 )
 
+@Keep
 data class Ayah(
     val id: Int,
     val surahId: Int,
@@ -22,6 +26,7 @@ data class Ayah(
     val isPlaying: Boolean = false
 )
 
+@Keep
 data class FeaturedAyah(
     val arabicText: String,
     val latinText: String,

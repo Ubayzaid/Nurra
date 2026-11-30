@@ -1,20 +1,36 @@
 # R8 / ProGuard rules for Nurra
 
-# Preserve Kotlin internal sequences to prevent IllegalAccessError (kotlin.sequences.d)
--keep class kotlin.sequences.** { *; }
--keepclassmembers class kotlin.sequences.** { *; }
--dontwarn kotlin.sequences.**
+# Preserve ALL package classes, models, DTOs, and member fields for Nurra
+-keep class com.nurra.islamic.** { *; }
+-keepclassmembers class com.nurra.islamic.** { *; }
 
-# Preserve Kotlin coroutines continuation and scopes
--keep class kotlin.coroutines.** { *; }
--keepclassmembers class kotlin.coroutines.** { *; }
--dontwarn kotlin.coroutines.**
-
-# Retrofit & Gson models
+# Preserve Gson models, annotations, and reflection
 -keepattributes Signature, InnerClasses, EnclosingMethod, *Annotation*
 -keepclassmembers class * {
     @com.google.gson.annotations.SerializedName <fields>;
 }
+-keep class com.google.gson.** { *; }
+-dontwarn com.google.gson.**
+
+# Preserve Retrofit interfaces, annotations, and response types
+-keep class retrofit2.** { *; }
+-keepclasseswithmembers class * {
+    @retrofit2.http.* <methods>;
+}
+-dontwarn retrofit2.**
+
+# Preserve OkHttp
+-keep class okhttp3.** { *; }
+-dontwarn okhttp3.**
+
+# Preserve Kotlin internal sequences and coroutines
+-keep class kotlin.sequences.** { *; }
+-keepclassmembers class kotlin.sequences.** { *; }
+-dontwarn kotlin.sequences.**
+
+-keep class kotlin.coroutines.** { *; }
+-keepclassmembers class kotlin.coroutines.** { *; }
+-dontwarn kotlin.coroutines.**
 
 # Room Database
 -keep class * extends androidx.room.RoomDatabase

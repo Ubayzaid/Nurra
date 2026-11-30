@@ -1,8 +1,10 @@
 package com.nurra.islamic.api
 
+import androidx.annotation.Keep
 import com.google.gson.annotations.SerializedName
 
 // Generic API Response Wrapper
+@Keep
 data class MyQuranResponse<T>(
     @SerializedName("status") val status: Boolean = false,
     @SerializedName("data") val data: T? = null,
@@ -10,12 +12,14 @@ data class MyQuranResponse<T>(
 )
 
 // City Item DTO
+@Keep
 data class CityDto(
     @SerializedName("id") val id: String,
     @SerializedName("lokasi") val lokasi: String
 )
 
 // Prayer Schedule Detail DTO
+@Keep
 data class PrayerScheduleDetailDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("lokasi") val lokasi: String? = null,
@@ -23,6 +27,7 @@ data class PrayerScheduleDetailDto(
     @SerializedName("jadwal") val jadwal: PrayerTimesDto? = null
 )
 
+@Keep
 data class PrayerTimesDto(
     @SerializedName("tanggal") val tanggal: String? = null,
     @SerializedName("imsak") val imsak: String? = null,
@@ -37,6 +42,7 @@ data class PrayerTimesDto(
 )
 
 // Surah List & Detail DTO
+@Keep
 data class SurahDto(
     @SerializedName("id") val id: Int,
     @SerializedName("nomor") val nomor: Int? = null,
@@ -49,6 +55,7 @@ data class SurahDto(
     @SerializedName("ayat") val ayatList: List<AyahDto>? = null
 )
 
+@Keep
 data class AyahDto(
     @SerializedName("id") val id: Int? = null,
     @SerializedName("surah") val surah: Int? = null,
@@ -66,12 +73,14 @@ data class AyahDto(
 )
 
 // Official EQuran.id DTOs
+@Keep
 data class EQuranListResponse(
     @SerializedName("code") val code: Int = 0,
     @SerializedName("message") val message: String = "",
     @SerializedName("data") val data: List<EQuranSurahDto> = emptyList()
 )
 
+@Keep
 data class EQuranSurahDto(
     @SerializedName("nomor") val nomor: Int = 0,
     @SerializedName("nama") val nama: String = "",
@@ -83,12 +92,14 @@ data class EQuranSurahDto(
     @SerializedName("audioFull") val audioFull: Any? = null
 )
 
+@Keep
 data class EQuranDetailResponse(
     @SerializedName("code") val code: Int = 0,
     @SerializedName("message") val message: String = "",
     @SerializedName("data") val data: EQuranSurahDetailDto? = null
 )
 
+@Keep
 data class EQuranSurahDetailDto(
     @SerializedName("nomor") val nomor: Int = 0,
     @SerializedName("nama") val nama: String = "",
@@ -101,6 +112,7 @@ data class EQuranSurahDetailDto(
     @SerializedName("ayat") val ayat: List<EQuranAyatDto> = emptyList()
 )
 
+@Keep
 data class EQuranAyatDto(
     @SerializedName("nomorAyat") val nomorAyat: Int = 0,
     @SerializedName("teksArab") val teksArab: String = "",
@@ -110,6 +122,7 @@ data class EQuranAyatDto(
 )
 
 // Hadith DTO
+@Keep
 data class HadithDto(
     @SerializedName("id") val id: Any? = null,
     @SerializedName("title") val title: String? = null,
@@ -120,6 +133,7 @@ data class HadithDto(
 )
 
 // Doa DTO
+@Keep
 data class DoaDto(
     @SerializedName("id") val id: Any? = null,
     @SerializedName("judul") val judul: String? = null,
@@ -138,6 +152,7 @@ data class DoaDto(
 )
 
 // Hijri Calendar DTO
+@Keep
 data class HijriDateDto(
     @SerializedName("date") val dateMasehi: String? = null,
     @SerializedName("hijri") val hijriDateFormatted: String? = null,
@@ -145,6 +160,7 @@ data class HijriDateDto(
 )
 
 // Qibla Bearing DTO
+@Keep
 data class QiblaBearingDto(
     @SerializedName("degree") val degree: Float? = null,
     @SerializedName("direction") val direction: String? = null

@@ -1,10 +1,12 @@
 package com.nurra.islamic.api
 
+import androidx.annotation.Keep
 import com.google.gson.annotations.SerializedName
 import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Query
 
+@Keep
 data class GitHubReleaseDto(
     @SerializedName("tag_name") val tagName: String? = null,
     @SerializedName("name") val name: String? = null,
@@ -16,6 +18,7 @@ data class GitHubReleaseDto(
     @SerializedName("assets") val assets: List<GitHubAssetDto>? = null
 )
 
+@Keep
 data class GitHubAssetDto(
     @SerializedName("name") val name: String? = null,
     @SerializedName("browser_download_url") val browserDownloadUrl: String? = null

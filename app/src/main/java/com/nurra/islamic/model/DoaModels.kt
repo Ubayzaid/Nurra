@@ -1,5 +1,8 @@
 package com.nurra.islamic.model
 
+import androidx.annotation.Keep
+
+@Keep
 enum class DoaCategory(val displayName: String) {
     SEMUA("Semua"),
     HARIAN("Doa Harian"),
@@ -9,6 +12,7 @@ enum class DoaCategory(val displayName: String) {
     QURAN("Doa Al-Quran")
 }
 
+@Keep
 data class DoaItem(
     val id: String,
     val title: String,
@@ -21,6 +25,7 @@ data class DoaItem(
     val isFavorite: Boolean = false
 )
 
+@Keep
 data class DhikrPreset(
     val id: String,
     val nameLatin: String,
