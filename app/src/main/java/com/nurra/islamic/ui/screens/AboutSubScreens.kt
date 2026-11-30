@@ -77,6 +77,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Warning
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
@@ -88,6 +93,72 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+
+object UpdateVersionUtils {
+    fun cleanVersion(versionStr: String): String {
+        return versionStr.trim().trimStart('v', 'V')
+    }
+
+    private fun parseVersionComponents(versionStr: String): Pair<List<Int>, String> {
+        val clean = cleanVersion(versionStr)
+        val parts = clean.split("-", limit = 2)
+        val numbers = parts[0].split(".").mapNotNull { it.toIntOrNull() }
+        val suffix = if (parts.size > 1) parts[1].lowercase() else ""
+        return Pair(numbers, suffix)
+    }
+
+    private fun suffixWeight(suffix: String): Int {
+        if (suffix.isEmpty()) return 10000 // Stable release
+        if (suffix.startsWith("rc")) {
+            val num = suffix.removePrefix("rc").toIntOrNull() ?: 1
+            return 5000 + num
+        }
+        if (suffix.startsWith("beta")) {
+            val num = suffix.removePrefix("beta").toIntOrNull() ?: 1
+            return 1000 + num
+        }
+        if (suffix.startsWith("alpha")) {
+            val num = suffix.removePrefix("alpha").toIntOrNull() ?: 1
+            return 100 + num
+        }
+        return 500
+    }
+
+    fun compare(v1: String, v2: String): Int {
+        val (nums1, suffix1) = parseVersionComponents(v1)
+        val (nums2, suffix2) = parseVersionComponents(v2)
+
+        val maxLen = maxOf(nums1.size, nums2.size)
+        for (i in 0 until maxLen) {
+            val n1 = nums1.getOrElse(i) { 0 }
+            val n2 = nums2.getOrElse(i) { 0 }
+            if (n1 != n2) {
+                return n1.compareTo(n2)
+            }
+        }
+
+        val w1 = suffixWeight(suffix1)
+        val w2 = suffixWeight(suffix2)
+        return w1.compareTo(w2)
+    }
+}
+
+fun formatGitHubReleaseDate(isoDateStr: String?): String {
+    if (isoDateStr.isNullOrBlank()) return "Tanggal rilis tidak tersedia"
+    return try {
+        val inputFormat = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }
+        val date = inputFormat.parse(isoDateStr)
+        if (date != null) {
+            java.text.SimpleDateFormat("dd MMMM yyyy, HH:mm", java.util.Locale("id", "ID")).format(date)
+        } else {
+            isoDateStr.take(10)
+        }
+    } catch (e: Exception) {
+        isoDateStr.take(10)
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,13 +173,19 @@ fun AppUpdateScreen(
     val settings = settingsState?.value ?: AppSettings()
 
     var selectedTabIndex by remember { mutableStateOf(0) }
-    var isChecking by remember { mutableStateOf(false) }
-    var isUpdateAvailable by remember { mutableStateOf(false) }
-    var updateStatusTitle by remember { mutableStateOf("Versi Terbaru Terpasang") }
-    var updateStatusMessage by remember { mutableStateOf("Aplikasi Nurra (v1.0.0) terhubung dengan Repository GitHub Ubayzaid/Nurra.") }
+    var isChecking by remember { mutableStateOf(true) }
+    var isError by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    var releasesList by remember { mutableStateOf<List<com.nurra.islamic.api.GitHubReleaseDto>>(emptyList()) }
+    var latestRelease by remember { mutableStateOf<com.nurra.islamic.api.GitHubReleaseDto?>(null) }
+
+    var updateStatusType by remember { mutableStateOf(0) } // 0: loading, 1: update available, 2: up to date, 3: unreleased newer
+    var updateStatusTitle by remember { mutableStateOf("Memeriksa GitHub Releases...") }
+    var updateStatusMessage by remember { mutableStateOf("Menghubungi https://api.github.com/repos/ubayzaid/Nurra/releases...") }
     var downloadApkUrl by remember { mutableStateOf<String?>(null) }
-    var releaseBodyText by remember { mutableStateOf<String?>(null) }
-    var latestTagName by remember { mutableStateOf<String?>("v1.0.0") }
+
+    var expandedReleaseTags by remember { mutableStateOf(setOf<String>()) }
 
     val logoBitmap = remember(context) {
         try {
@@ -142,7 +219,7 @@ fun AppUpdateScreen(
                     val sourceApk = File(context.applicationInfo.sourceDir)
                     if (!sourceApk.exists()) return@withContext null
 
-                    val apkFileName = "Nurra_v1.0.0.apk"
+                    val apkFileName = "Nurra_v${com.nurra.islamic.BuildConfig.VERSION_NAME}.apk"
                     val destFile = File(context.cacheDir, apkFileName)
                     sourceApk.copyTo(destFile, overwrite = true)
 
@@ -165,7 +242,7 @@ fun AppUpdateScreen(
                         putExtra(Intent.EXTRA_SUBJECT, "Aplikasi Nurra (APK)")
                         putExtra(
                             Intent.EXTRA_TEXT,
-                            "Berikut adalah file instalasi APK Nurra - Teman ibadah dalam keseharian."
+                            "Berikut adalah file instalasi APK Nurra v${com.nurra.islamic.BuildConfig.VERSION_NAME} - Teman ibadah Muslim modern."
                         )
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
@@ -180,34 +257,11 @@ fun AppUpdateScreen(
         }
     }
 
-    fun parseVersionTuple(versionStr: String): Triple<Int, Int, Int> {
-        val clean = versionStr.trimStart('v', 'V').split("-")[0]
-        val parts = clean.split(".").mapNotNull { it.toIntOrNull() }
-        val major = parts.getOrNull(0) ?: 0
-        val minor = parts.getOrNull(1) ?: 0
-        val patch = parts.getOrNull(2) ?: 0
-        return Triple(major, minor, patch)
-    }
-
-    fun parseBetaWeight(versionStr: String): Int {
-        val lower = versionStr.lowercase()
-        if (!lower.contains("beta")) return 999
-        val match = "beta(\\d+)".toRegex().find(lower)
-        return match?.groupValues?.get(1)?.toIntOrNull() ?: 1
-    }
-
-    fun isRemoteNewer(remoteTag: String, currentTag: String): Boolean {
-        val r = parseVersionTuple(remoteTag)
-        val c = parseVersionTuple(currentTag)
-        if (r.first != c.first) return r.first > c.first
-        if (r.second != c.second) return r.second > c.second
-        if (r.third != c.third) return r.third > c.third
-        return parseBetaWeight(remoteTag) > parseBetaWeight(currentTag)
-    }
-
     fun checkGitHubRelease() {
         coroutineScope.launch {
             isChecking = true
+            isError = false
+            errorMessage = null
             updateStatusTitle = "Memeriksa GitHub Releases..."
             updateStatusMessage = "Menghubungi https://api.github.com/repos/ubayzaid/Nurra/releases..."
 
@@ -217,63 +271,65 @@ fun AppUpdateScreen(
                 try {
                     val response = ApiClient.gitHubApiService.getAllReleases(20)
                     withContext(Dispatchers.Main) {
-                        if (response.isSuccessful && !response.body().isNullOrEmpty()) {
-                            val releases = response.body()!!.filter { it.draft != true }
-                            val latestRelease = releases.firstOrNull()
+                        if (response.isSuccessful && response.body() != null) {
+                            val validReleases = response.body()!!.filter { it.draft != true }
+                            releasesList = validReleases
+                            val topRelease = validReleases.firstOrNull()
+                            latestRelease = topRelease
 
-                            if (latestRelease != null) {
-                                val tagName = latestRelease.tagName ?: "v$currentVersion"
-                                latestTagName = tagName
-                                releaseBodyText = latestRelease.body ?: "Pembaruan rilis resmi untuk aplikasi Nurra."
+                            if (topRelease != null) {
+                                val remoteTag = topRelease.tagName ?: "v$currentVersion"
+                                val cmp = UpdateVersionUtils.compare(currentVersion, remoteTag)
+                                val downloadUrl = topRelease.htmlUrl
+                                    ?: topRelease.assets?.firstOrNull()?.browserDownloadUrl
+                                    ?: "https://github.com/ubayzaid/Nurra/releases"
 
-                                val isNewer = isRemoteNewer(tagName, currentVersion)
-
-                                if (isNewer) {
-                                    isUpdateAvailable = true
-                                    updateStatusTitle = "🎉 Pembaruan $tagName Tersedia!"
-                                    updateStatusMessage = "Versi baru $tagName telah dirilis di GitHub Releases! Silakan perbarui untuk menikmati performa dan fitur terbaru."
-                                    downloadApkUrl = latestRelease.htmlUrl ?: "https://github.com/ubayzaid/Nurra/releases"
-                                    Toast.makeText(context, "Versi $tagName tersedia di GitHub!", Toast.LENGTH_LONG).show()
-                                } else {
-                                    isUpdateAvailable = false
+                                if (cmp < 0) {
+                                    // Remote is newer
+                                    updateStatusType = 1
+                                    updateStatusTitle = "🎉 Pembaruan $remoteTag Tersedia!"
+                                    updateStatusMessage = "Versi baru $remoteTag telah dirilis di GitHub! Silakan perbarui aplikasi Anda untuk menikmati fitur dan perbaikan terbaru."
+                                    downloadApkUrl = downloadUrl
+                                } else if (cmp == 0) {
+                                    // Installed == Remote
+                                    updateStatusType = 2
                                     updateStatusTitle = "✅ Anda Menggunakan Versi Terbaru ($currentVersion)"
-                                    updateStatusMessage = "Versi terpasang ($currentVersion) lebih baru atau sama dengan rilis publik di GitHub ($tagName)."
+                                    updateStatusMessage = "Versi terpasang ($currentVersion) sama dengan versi rilis publik terbaru di GitHub Repository."
                                     downloadApkUrl = null
-                                    Toast.makeText(context, "Aplikasi Anda ($currentVersion) versi paling baru", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    // Installed > Remote
+                                    updateStatusType = 3
+                                    updateStatusTitle = "⚡ Versi Terpasang Belum Dipublikasikan ($currentVersion)"
+                                    updateStatusMessage = "Versi terpasang ($currentVersion) lebih baru daripada rilis publik di GitHub ($remoteTag) atau merupakan build pengembang."
+                                    downloadApkUrl = null
                                 }
+                                expandedReleaseTags = setOf(remoteTag)
                             } else {
-                                isUpdateAvailable = false
-                                latestTagName = "v$currentVersion"
-                                releaseBodyText = null
+                                updateStatusType = 2
                                 updateStatusTitle = "✅ Anda Menggunakan Versi Terbaru ($currentVersion)"
-                                updateStatusMessage = "Terhubung ke Repository GitHub ubayzaid/Nurra. Versi $currentVersion saat ini sudah paling baru."
+                                updateStatusMessage = "Terhubung ke Repository GitHub ubayzaid/Nurra. Belum ada rilis publik."
                                 downloadApkUrl = null
                             }
                         } else {
-                            isUpdateAvailable = false
-                            latestTagName = "v$currentVersion"
-                            releaseBodyText = null
-                            updateStatusTitle = "✅ Anda Menggunakan Versi Terbaru ($currentVersion)"
-                            updateStatusMessage = "Terhubung ke Repository GitHub ubayzaid/Nurra. Versi $currentVersion saat ini sudah paling baru."
-                            downloadApkUrl = null
+                            isError = true
+                            errorMessage = "Gagal memuat rilis dari GitHub (HTTP ${response.code()})"
                         }
                     }
                 } catch (e: Exception) {
-                    android.util.Log.e("NurraUpdate", "GitHub check exception: ${e.javaClass.simpleName} - ${e.localizedMessage ?: e.message}", e)
+                    android.util.Log.e("NurraUpdate", "GitHub releases fetch exception: ${e.javaClass.simpleName} - ${e.message}", e)
                     withContext(Dispatchers.Main) {
-                        isUpdateAvailable = false
-                        latestTagName = "v$currentVersion"
-                        releaseBodyText = null
-                        updateStatusTitle = "⚠️ Gagal Memeriksa Pembaruan"
-                        updateStatusMessage = "Periksa koneksi internet Anda (${e.javaClass.simpleName})."
-                        downloadApkUrl = null
-                        Toast.makeText(context, "Gagal terhubung ke server: ${e.localizedMessage ?: e.message}", Toast.LENGTH_SHORT).show()
+                        isError = true
+                        errorMessage = "Gagal terhubung ke server GitHub: ${e.localizedMessage ?: e.message}"
                     }
                 }
             }
-
             isChecking = false
         }
+    }
+
+    // Automatically check releases when screen is opened
+    LaunchedEffect(Unit) {
+        checkGitHubRelease()
     }
 
     Scaffold(
@@ -304,19 +360,19 @@ fun AppUpdateScreen(
                 Tab(
                     selected = selectedTabIndex == 0,
                     onClick = { selectedTabIndex = 0 },
-                    text = { Text("Update & Pengaturan", fontWeight = FontWeight.Bold) },
+                    text = { Text("Pembaruan & Status", fontWeight = FontWeight.Bold) },
                     icon = { Icon(imageVector = Icons.Default.SystemUpdate, contentDescription = null) }
                 )
                 Tab(
                     selected = selectedTabIndex == 1,
                     onClick = { selectedTabIndex = 1 },
-                    text = { Text("Catatan Perubahan", fontWeight = FontWeight.Bold) },
+                    text = { Text("Catatan & Riwayat Rilis", fontWeight = FontWeight.Bold) },
                     icon = { Icon(imageVector = Icons.Default.Description, contentDescription = null) }
                 )
             }
 
             if (selectedTabIndex == 0) {
-                // TAB 0: Update & Settings
+                // TAB 0: Pembaruan & Status
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -324,7 +380,7 @@ fun AppUpdateScreen(
                     contentPadding = PaddingValues(top = 16.dp, bottom = 90.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // 1. Header Card with Logo and Update Badge
+                    // 1. Header Card with App Info & Update Status
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -339,7 +395,7 @@ fun AppUpdateScreen(
                                     .padding(24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                // App Logo with Update Badge Indicator on Top-Right
+                                // Logo Container
                                 Box(contentAlignment = Alignment.TopEnd) {
                                     Surface(
                                         shape = RoundedCornerShape(22.dp),
@@ -367,7 +423,11 @@ fun AppUpdateScreen(
                                     // Badge indicator
                                     Surface(
                                         shape = CircleShape,
-                                        color = if (isUpdateAvailable) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
+                                        color = when (updateStatusType) {
+                                            1 -> MaterialTheme.colorScheme.tertiaryContainer
+                                            3 -> MaterialTheme.colorScheme.secondaryContainer
+                                            else -> MaterialTheme.colorScheme.primaryContainer
+                                        },
                                         border = BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
                                         modifier = Modifier
                                             .size(26.dp)
@@ -375,9 +435,9 @@ fun AppUpdateScreen(
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Icon(
-                                                imageVector = if (isUpdateAvailable) Icons.Default.NewReleases else Icons.Default.CheckCircle,
+                                                imageVector = if (updateStatusType == 1) Icons.Default.NewReleases else Icons.Default.CheckCircle,
                                                 contentDescription = "Badge Pembaruan",
-                                                tint = if (isUpdateAvailable) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.primary,
+                                                tint = if (updateStatusType == 1) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
@@ -399,29 +459,99 @@ fun AppUpdateScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
-                                Spacer(modifier = Modifier.height(10.dp))
+                                Spacer(modifier = Modifier.height(14.dp))
 
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isUpdateAvailable) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = if (isUpdateAvailable) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer
-                                ) {
-                                    Text(
-                                        text = updateStatusTitle,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
+                                // Dynamic Update Status Card
+                                if (isChecking) {
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center
+                                        ) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(20.dp),
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Text(
+                                                text = "Memeriksa GitHub Releases...",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                } else if (isError) {
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.errorContainer,
+                                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(16.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Warning,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = "Gagal Memeriksa Pembaruan",
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = errorMessage ?: "Periksa koneksi internet Anda.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = when (updateStatusType) {
+                                            1 -> MaterialTheme.colorScheme.primaryContainer
+                                            3 -> MaterialTheme.colorScheme.tertiaryContainer
+                                            else -> MaterialTheme.colorScheme.secondaryContainer
+                                        },
+                                        contentColor = when (updateStatusType) {
+                                            1 -> MaterialTheme.colorScheme.onPrimaryContainer
+                                            3 -> MaterialTheme.colorScheme.onTertiaryContainer
+                                            else -> MaterialTheme.colorScheme.onSecondaryContainer
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(16.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                text = updateStatusTitle,
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            Text(
+                                                text = updateStatusMessage,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        }
+                                    }
                                 }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                Text(
-                                    text = updateStatusMessage,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center
-                                )
 
                                 if (!downloadApkUrl.isNullOrBlank()) {
                                     Spacer(modifier = Modifier.height(16.dp))
@@ -627,7 +757,7 @@ fun AppUpdateScreen(
                     }
                 }
             } else {
-                // TAB 1: Catatan Perubahan (Changelog)
+                // TAB 1: Catatan & Riwayat Rilis
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -635,6 +765,7 @@ fun AppUpdateScreen(
                     contentPadding = PaddingValues(top = 16.dp, bottom = 90.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    // 1. Rilis Terbaru Card (Catatan Perubahan Otomatis)
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -662,79 +793,275 @@ fun AppUpdateScreen(
 
                                     Spacer(modifier = Modifier.width(12.dp))
 
-                                    Column {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Catatan Perubahan",
+                                            text = "Catatan Perubahan Rilis Terbaru",
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold
                                         )
                                         Text(
-                                            text = "Release Notes: ${latestTagName ?: "v1.0.0"}",
+                                            text = if (latestRelease != null) "${latestRelease?.tagName ?: "v1.0.3-beta"} • ${formatGitHubReleaseDate(latestRelease?.publishedAt)}" else "Memuat data...",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.primary,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
+
+                                    latestRelease?.let { rel ->
+                                        val isBeta = rel.prerelease == true || (rel.tagName?.lowercase()?.contains("beta") == true)
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isBeta) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = if (isBeta) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onPrimaryContainer
+                                        ) {
+                                            Text(
+                                                text = if (isBeta) "Beta" else "Stabil",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
                                 }
 
                                 Spacer(modifier = Modifier.height(16.dp))
 
-                                if (!releaseBodyText.isNullOrBlank()) {
+                                if (isChecking) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text("Memuat catatan perubahan dari GitHub...", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                } else if (!latestRelease?.body.isNullOrBlank()) {
                                     Text(
-                                        text = releaseBodyText!!,
+                                        text = latestRelease!!.body!!,
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurface
                                     )
                                 } else {
-                                    // Fallback view when no GitHub release notes available yet
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(16.dp),
-                                        colors = CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                        )
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Column(modifier = Modifier.padding(16.dp)) {
-                                            Text(
-                                                text = "Belum Ada Catatan Perubahan Baru",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
+                                        Text(
+                                            text = "Belum ada catatan perubahan tertulis untuk rilis ini.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(14.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
 
-                                            Spacer(modifier = Modifier.height(6.dp))
+                    // 2. Section Title: Riwayat Pembaruan (Previous Releases History)
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.History,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Riwayat Versi Sebelumnya",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                                Text(
+                                    text = "Daftar rilis resmi dari Repository GitHub (terbaru ke terlama)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
 
-                                            Text(
-                                                text = "Saat ini belum ada catatan rilis versi baru di GitHub Releases (Nurra v1.0.0). Semua fitur unggulan telah disertakan pada versi rilis ini.",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                    // 3. List of Release History Items (Click to Expand Changelog)
+                    if (isChecking && releasesList.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 24.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                            }
+                        }
+                    } else if (releasesList.isEmpty()) {
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = "Belum ada riwayat rilis tersedia di GitHub.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(16.dp),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
+                        items(releasesList) { rel ->
+                            val tag = rel.tagName ?: "v0.0.0"
+                            val isExpanded = expandedReleaseTags.contains(tag)
+                            val isLatest = releasesList.firstOrNull()?.tagName == rel.tagName
+                            val currentInstalledTag = com.nurra.islamic.BuildConfig.VERSION_NAME
+                            val isInstalled = UpdateVersionUtils.cleanVersion(tag) == UpdateVersionUtils.cleanVersion(currentInstalledTag)
+                            val isBeta = rel.prerelease == true || tag.lowercase().contains("beta")
 
-                                            Spacer(modifier = Modifier.height(14.dp))
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(20.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = if (isLatest) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surface
+                                ),
+                                border = BorderStroke(
+                                    width = if (isLatest) 1.5.dp else 1.dp,
+                                    color = if (isLatest) MaterialTheme.colorScheme.primary.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                ),
+                                elevation = CardDefaults.cardElevation(defaultElevation = if (isLatest) 2.dp else 1.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp)
+                                ) {
+                                    // Row Header (Clickable)
+                                    Surface(
+                                        onClick = {
+                                            expandedReleaseTags = if (isExpanded) {
+                                                expandedReleaseTags - tag
+                                            } else {
+                                                expandedReleaseTags + tag
+                                            }
+                                        },
+                                        color = androidx.compose.ui.graphics.Color.Transparent,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Text(
+                                                        text = tag,
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
 
-                                            Text(
-                                                text = "Fitur Rilis Perdana Nurra (v1.0.0):",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                fontWeight = FontWeight.Bold
-                                            )
+                                                    // Badge Beta vs Stabil
+                                                    Surface(
+                                                        shape = RoundedCornerShape(8.dp),
+                                                        color = if (isBeta) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer
+                                                    ) {
+                                                        Text(
+                                                            text = if (isBeta) "Beta" else "Stabil",
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = if (isBeta) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
 
-                                            Spacer(modifier = Modifier.height(6.dp))
+                                                    // Badge Terbaru
+                                                    if (isLatest) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        ) {
+                                                            Text(
+                                                                text = "Rilis Terbaru",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = MaterialTheme.colorScheme.onPrimary,
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            )
+                                                        }
+                                                    }
 
-                                            val features = listOf(
-                                                "📖 Al-Qur'an 30 Juz Lengkap & Audio Murottal",
-                                                "🕌 Jadwal Salat Presisi Kemenag & Alarm Adzan",
-                                                "🧭 Kompas Kiblat Akurat dengan Sensor Kompas",
-                                                "📿 Tasbih Digital Reaktif & Pengatur Getar",
-                                                "🤲 Koleksi 108 Doa Harian & Dzikir Shahih",
-                                                "🎨 Mode Tampilan & Tema Dinamis M3 Expressive"
-                                            )
+                                                    // Badge Terpasang
+                                                    if (isInstalled && !isLatest) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(8.dp),
+                                                            color = MaterialTheme.colorScheme.surfaceVariant
+                                                        ) {
+                                                            Text(
+                                                                text = "Terpasang",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontSize = 10.sp,
+                                                                fontWeight = FontWeight.Bold,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
 
-                                            features.forEach { feat ->
+                                                Spacer(modifier = Modifier.height(2.dp))
+
                                                 Text(
-                                                    text = "• $feat",
+                                                    text = "${rel.name ?: tag} • ${formatGitHubReleaseDate(rel.publishedAt)}",
                                                     style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    modifier = Modifier.padding(vertical = 2.dp)
+                                                    fontSize = 11.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+
+                                            Icon(
+                                                imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                                contentDescription = if (isExpanded) "Tutup" else "Buka",
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+
+                                    // Expanded Body (Catatan Perubahan Lengkap)
+                                    if (isExpanded) {
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Column(modifier = Modifier.padding(14.dp)) {
+                                                Text(
+                                                    text = "Catatan Perubahan ($tag):",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                Text(
+                                                    text = if (!rel.body.isNullOrBlank()) rel.body!! else "Belum ada catatan perubahan tertulis untuk rilis ini.",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurface
                                                 )
                                             }
                                         }

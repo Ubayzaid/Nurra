@@ -1,5 +1,15 @@
 package com.nurra.islamic.ui.components
 
+import android.Manifest
+import android.app.Activity
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,8 +31,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.GpsFixed
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -35,14 +47,22 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.nurra.islamic.model.UserLocation
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,7 +80,58 @@ fun LocationPickerBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val activity = remember(context) {
+        var ctx = context
+        while (ctx is ContextWrapper) {
+            if (ctx is Activity) return@remember ctx
+            ctx = ctx.baseContext
+        }
+        null
+    }
+
+    var showPermissionExplanationDialog by remember { mutableStateOf(false) }
+    var showPermanentlyDeniedDialog by remember { mutableStateOf(false) }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val isFineGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        val isCoarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+
+        if (isFineGranted || isCoarseGranted) {
+            Toast.makeText(context, "Izin lokasi diberikan 📍", Toast.LENGTH_SHORT).show()
+            onDetectGpsLocation()
+        } else {
+            val showRationale = activity?.let { act ->
+                ActivityCompat.shouldShowRequestPermissionRationale(act, Manifest.permission.ACCESS_FINE_LOCATION) ||
+                ActivityCompat.shouldShowRequestPermissionRationale(act, Manifest.permission.ACCESS_COARSE_LOCATION)
+            } ?: true
+
+            if (!showRationale) {
+                showPermanentlyDeniedDialog = true
+            } else {
+                Toast.makeText(context, "Izin lokasi ditolak. Menggunakan lokasi manual.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun handleGpsButtonClick() {
+        val hasFine = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (hasFine || hasCoarse) {
+            onDetectGpsLocation()
+        } else {
+            showPermissionExplanationDialog = true
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -118,7 +189,7 @@ fun LocationPickerBottomSheet(
 
             // Use GPS Location Button
             Button(
-                onClick = onDetectGpsLocation,
+                onClick = { handleGpsButtonClick() },
                 enabled = !isGpsDetecting,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -286,5 +357,76 @@ fun LocationPickerBottomSheet(
                 }
             }
         }
+    }
+
+    if (showPermissionExplanationDialog) {
+        AlertDialog(
+            onDismissRequest = { showPermissionExplanationDialog = false },
+            icon = { Icon(imageVector = Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+            title = { Text("Akses Lokasi Diperlukan 📍", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "Aplikasi Nurra membutuhkan izin lokasi untuk mendeteksi posisi HP Anda secara otomatis demi menentukan jadwal salat 5 waktu dan arah Kiblat yang presisi.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showPermissionExplanationDialog = false
+                        locationPermissionLauncher.launch(
+                            arrayOf(
+                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                Manifest.permission.ACCESS_COARSE_LOCATION
+                            )
+                        )
+                    }
+                ) {
+                    Text("Lanjutkan", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPermissionExplanationDialog = false }) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
+
+    if (showPermanentlyDeniedDialog) {
+        AlertDialog(
+            onDismissRequest = { showPermanentlyDeniedDialog = false },
+            icon = { Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text("Izin Lokasi Dinonaktifkan", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    text = "Izin lokasi ditolak secara permanen di HP Anda. Silakan aktifkan izin lokasi di Pengaturan HP untuk menggunakan fitur GPS otomatis.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showPermanentlyDeniedDialog = false
+                        try {
+                            val intent = Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null)
+                            )
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Gagal membuka Pengaturan", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                ) {
+                    Text("Buka Pengaturan HP", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPermanentlyDeniedDialog = false }) {
+                    Text("Tutup")
+                }
+            }
+        )
     }
 }

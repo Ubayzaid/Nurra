@@ -149,20 +149,71 @@ class LocalLocationRepository(
 
         return withContext(Dispatchers.IO) {
             try {
+                val hasFinePermission = androidx.core.content.ContextCompat.checkSelfPermission(
+                    context, android.Manifest.permission.ACCESS_FINE_LOCATION
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+                val hasCoarsePermission = androidx.core.content.ContextCompat.checkSelfPermission(
+                    context, android.Manifest.permission.ACCESS_COARSE_LOCATION
+                ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+                if (!hasFinePermission && !hasCoarsePermission) {
+                    return@withContext Result.failure(SecurityException("Izin lokasi belum diberikan. Silakan izinkan akses lokasi pada HP."))
+                }
+
                 val locationManager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
                 val isGpsEnabled = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
                 val isNetworkEnabled = locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
 
                 if (!isGpsEnabled && !isNetworkEnabled) {
-                    return@withContext Result.failure(Exception("Layanan GPS / Lokasi tidak aktif. Aktifkan GPS pada HP."))
+                    return@withContext Result.failure(Exception("Layanan GPS / Lokasi tidak aktif. Silakan aktifkan GPS pada HP Anda."))
                 }
 
                 var lastKnownLoc: Location? = null
-                if (isGpsEnabled) {
+                if (hasFinePermission && isGpsEnabled) {
                     lastKnownLoc = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
                 }
                 if (lastKnownLoc == null && isNetworkEnabled) {
                     lastKnownLoc = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                }
+
+                // If lastKnownLoc is null, attempt single location update request with 5s timeout
+                if (lastKnownLoc == null) {
+                    try {
+                        val provider = if (isGpsEnabled) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
+                        val singleLoc = kotlinx.coroutines.withTimeoutOrNull(5000L) {
+                            kotlinx.coroutines.suspendCancellableCoroutine<Location?> { continuation ->
+                                val listener = object : android.location.LocationListener {
+                                    override fun onLocationChanged(location: Location) {
+                                        try {
+                                            locationManager.removeUpdates(this)
+                                        } catch (_: Exception) {}
+                                        if (continuation.isActive) continuation.resume(location, null)
+                                    }
+                                    override fun onProviderDisabled(p: String) {}
+                                    override fun onProviderEnabled(p: String) {}
+                                    @Deprecated("Deprecated in Java")
+                                    override fun onStatusChanged(p: String?, s: Int, e: android.os.Bundle?) {}
+                                }
+                                try {
+                                    val looper = android.os.Looper.getMainLooper()
+                                    locationManager.requestSingleUpdate(provider, listener, looper)
+                                    continuation.invokeOnCancellation {
+                                        try {
+                                            locationManager.removeUpdates(listener)
+                                        } catch (_: Exception) {}
+                                    }
+                                } catch (e: Exception) {
+                                    if (continuation.isActive) continuation.resume(null, null)
+                                }
+                            }
+                        }
+                        if (singleLoc != null) {
+                            lastKnownLoc = singleLoc
+                        }
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Single location update request failed: ${e.message}")
+                    }
                 }
 
                 val lat = lastKnownLoc?.latitude ?: -6.2088
