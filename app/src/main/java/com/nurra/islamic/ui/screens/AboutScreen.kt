@@ -23,7 +23,6 @@ import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -54,7 +53,6 @@ import com.nurra.islamic.R
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(
-    onNavigateToUpdate: () -> Unit = {},
     onNavigateToGitHub: () -> Unit,
     onNavigateToDeveloper: () -> Unit,
     onNavigateToDataSource: () -> Unit,
@@ -209,7 +207,7 @@ fun AboutScreen(
                 }
             }
 
-            // Category Submenu Items Card
+            // Category Submenu Items Card (Only GitHub, Pengembang, Sumber Data, Lisensi Terbuka)
             item {
                 Card(
                     modifier = Modifier

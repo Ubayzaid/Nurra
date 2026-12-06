@@ -1,16 +1,6 @@
 package com.nurra.islamic.ui.screens
 
-import android.Manifest
-import android.app.Activity
-import android.content.ContextWrapper
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,11 +21,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,23 +32,21 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
+import com.nurra.islamic.ui.components.PixelPreferenceDivider
+import com.nurra.islamic.ui.components.PixelPreferenceGroup
+import com.nurra.islamic.ui.components.PixelSectionHeader
+import com.nurra.islamic.ui.components.PixelSwitchPreference
 import com.nurra.islamic.viewmodel.LocationViewModel
 import com.nurra.islamic.viewmodel.SettingsViewModel
 import java.text.SimpleDateFormat
@@ -81,56 +66,6 @@ fun LocationSettingsScreen(
     val settings by settingsViewModel.settings.collectAsState()
     val activeLocation by locationViewModel.activeLocation.collectAsState()
     val locationUiState by locationViewModel.uiState.collectAsState()
-
-    val activity = remember(context) {
-        var ctx = context
-        while (ctx is ContextWrapper) {
-            if (ctx is Activity) return@remember ctx
-            ctx = ctx.baseContext
-        }
-        null
-    }
-
-    var showPermissionExplanationDialog by remember { mutableStateOf(false) }
-    var showPermanentlyDeniedDialog by remember { mutableStateOf(false) }
-
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { permissions ->
-        val isFineGranted = permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true
-        val isCoarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-
-        if (isFineGranted || isCoarseGranted) {
-            Toast.makeText(context, "Izin lokasi diberikan 📍", Toast.LENGTH_SHORT).show()
-            locationViewModel.detectGpsLocation()
-        } else {
-            val showRationale = activity?.let { act ->
-                ActivityCompat.shouldShowRequestPermissionRationale(act, Manifest.permission.ACCESS_FINE_LOCATION) ||
-                ActivityCompat.shouldShowRequestPermissionRationale(act, Manifest.permission.ACCESS_COARSE_LOCATION)
-            } ?: true
-
-            if (!showRationale) {
-                showPermanentlyDeniedDialog = true
-            } else {
-                Toast.makeText(context, "Izin lokasi ditolak. Menggunakan lokasi manual.", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    fun requestLocationPermissionOrDetect() {
-        val hasFine = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        val hasCoarse = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_COARSE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-
-        if (hasFine || hasCoarse) {
-            locationViewModel.detectGpsLocation()
-        } else {
-            showPermissionExplanationDialog = true
-        }
-    }
 
     val formattedDate = SimpleDateFormat("dd MMMM yyyy, HH:mm", Locale("id", "ID")).format(Date(activeLocation.updatedAt))
 
@@ -167,19 +102,11 @@ fun LocationSettingsScreen(
                 .padding(innerPadding),
             contentPadding = PaddingValues(bottom = 90.dp)
         ) {
-            // Section 1: Lokasi Saat Ini
+            // Section 1: Lokasi Aktif Perangkat
             item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
+                PixelSectionHeader("Lokasi Perangkat")
+
+                PixelPreferenceGroup {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -193,48 +120,29 @@ fun LocationSettingsScreen(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Lokasi Aktif Perangkat",
+                                text = "${activeLocation.cityName}, ${activeLocation.administrativeArea}",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
-                                Text(
-                                    text = "${activeLocation.cityName}, ${activeLocation.administrativeArea}",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Text(
-                                    text = "${activeLocation.subAdministrativeArea} • ${activeLocation.countryName}",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Text(
-                                    text = "myQuran City ID: ${activeLocation.apiCityId} • Timezone: ${activeLocation.timezoneId}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = "Koordinat: Lat ${"%.4f".format(activeLocation.latitude)}, Lng ${"%.4f".format(activeLocation.longitude)} (${activeLocation.source})",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontSize = 10.sp
-                                )
-                            }
-                        }
+                        Text(
+                            text = "${activeLocation.subAdministrativeArea} • myQuran City ID: ${activeLocation.apiCityId}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Timezone: ${activeLocation.timezoneId} • Lat ${"%.4f".format(activeLocation.latitude)}, Lng ${"%.4f".format(activeLocation.longitude)} (${activeLocation.source})",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
 
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(16.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -243,16 +151,16 @@ fun LocationSettingsScreen(
                             OutlinedButton(
                                 onClick = onSelectManualLocation,
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp)
+                                shape = RoundedCornerShape(16.dp)
                             ) {
-                                Text("Pilih Manual")
+                                Text("Pilih Manual", fontWeight = FontWeight.Bold)
                             }
 
                             Button(
-                                onClick = { requestLocationPermissionOrDetect() },
+                                onClick = { locationViewModel.detectGpsLocation() },
                                 enabled = !locationUiState.isGpsDetecting,
                                 modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(14.dp),
+                                shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -271,7 +179,7 @@ fun LocationSettingsScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Deteksi GPS")
+                                    Text("Deteksi GPS", fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -281,68 +189,29 @@ fun LocationSettingsScreen(
 
             // Section 2: Deteksi Lokasi Otomatis Switch
             item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Lokasi Otomatis (GPS)",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = "Gunakan GPS perangkat untuk memperbarui jadwal secara otomatis saat Anda berpindah kota",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                PixelSectionHeader("Sistem Deteksi Otomatis")
+
+                PixelPreferenceGroup {
+                    PixelSwitchPreference(
+                        title = "Lokasi Otomatis (GPS)",
+                        subtitle = "Gunakan GPS perangkat untuk memperbarui jadwal secara otomatis saat berpindah kota",
+                        icon = Icons.Default.GpsFixed,
+                        checked = settings.isAutoLocationEnabled,
+                        onCheckedChange = { enabled ->
+                            settingsViewModel.toggleAutoLocation(enabled)
+                            if (enabled) {
+                                locationViewModel.detectGpsLocation()
                             }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            M3IconSwitch(
-                                checked = settings.isAutoLocationEnabled,
-                                onCheckedChange = { enabled ->
-                                    settingsViewModel.toggleAutoLocation(enabled)
-                                    if (enabled) {
-                                        requestLocationPermissionOrDetect()
-                                    }
-                                }
-                            )
                         }
-                    }
+                    )
                 }
             }
 
             // Section 3: Pembaruan Jadwal Salat
             item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
+                PixelSectionHeader("Jadwal Salat Kemenag RI")
+
+                PixelPreferenceGroup {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -356,14 +225,14 @@ fun LocationSettingsScreen(
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Jadwal Salat Kemenag RI",
+                                text = "Pembaruan Jadwal Resmi",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
                             text = "Terakhir Diperbarui: $formattedDate",
@@ -402,39 +271,21 @@ fun LocationSettingsScreen(
 
             // Section 4: Informasi Sumber Data API
             item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Column(
+                PixelSectionHeader("Sumber Data")
+
+                PixelPreferenceGroup {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp)
+                            .padding(20.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Info,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "Sumber Data Resmi",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
                         Text(
                             text = "Jadwal salat dihitung dan bersumber langsung dari myQuran API v2 (Kemenag RI) berdasarkan ID Kabupaten/Kota dan Zona Waktu resmi Indonesia (WIB/WITA/WIT).",
                             style = MaterialTheme.typography.bodySmall,
@@ -444,76 +295,5 @@ fun LocationSettingsScreen(
                 }
             }
         }
-    }
-
-    if (showPermissionExplanationDialog) {
-        AlertDialog(
-            onDismissRequest = { showPermissionExplanationDialog = false },
-            icon = { Icon(imageVector = Icons.Default.LocationOn, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-            title = { Text("Akses Lokasi Diperlukan 📍", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    text = "Aplikasi Nurra membutuhkan izin lokasi untuk mendeteksi posisi HP Anda secara otomatis demi menentukan jadwal salat 5 waktu dan arah Kiblat yang presisi.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showPermissionExplanationDialog = false
-                        locationPermissionLauncher.launch(
-                            arrayOf(
-                                Manifest.permission.ACCESS_FINE_LOCATION,
-                                Manifest.permission.ACCESS_COARSE_LOCATION
-                            )
-                        )
-                    }
-                ) {
-                    Text("Lanjutkan", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPermissionExplanationDialog = false }) {
-                    Text("Batal")
-                }
-            }
-        )
-    }
-
-    if (showPermanentlyDeniedDialog) {
-        AlertDialog(
-            onDismissRequest = { showPermanentlyDeniedDialog = false },
-            icon = { Icon(imageVector = Icons.Default.Info, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-            title = { Text("Izin Lokasi Dinonaktifkan", fontWeight = FontWeight.Bold) },
-            text = {
-                Text(
-                    text = "Izin lokasi ditolak secara permanen di HP Anda. Silakan aktifkan izin lokasi di Pengaturan HP untuk menggunakan fitur GPS otomatis.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showPermanentlyDeniedDialog = false
-                        try {
-                            val intent = Intent(
-                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                Uri.fromParts("package", context.packageName, null)
-                            )
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            Toast.makeText(context, "Gagal membuka Pengaturan", Toast.LENGTH_SHORT).show()
-                        }
-                    }
-                ) {
-                    Text("Buka Pengaturan HP", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPermanentlyDeniedDialog = false }) {
-                    Text("Tutup")
-                }
-            }
-        )
     }
 }

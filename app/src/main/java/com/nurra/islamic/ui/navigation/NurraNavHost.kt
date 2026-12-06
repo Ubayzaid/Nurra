@@ -29,12 +29,14 @@ import com.nurra.islamic.ui.screens.LocationSettingsScreen
 import com.nurra.islamic.ui.screens.ManageDownloadsScreen
 import com.nurra.islamic.ui.screens.NotificationSettingsScreen
 import com.nurra.islamic.ui.screens.PrayerScreen
+import com.nurra.islamic.ui.screens.PrivacyPolicyScreen
 import com.nurra.islamic.ui.screens.QiblaScreen
 import com.nurra.islamic.ui.screens.QuranScreen
 import com.nurra.islamic.ui.screens.SettingsScreen
 import com.nurra.islamic.ui.screens.StorageSettingsScreen
 import com.nurra.islamic.ui.screens.SurahDetailScreen
 import com.nurra.islamic.ui.screens.TasbihScreen
+import com.nurra.islamic.ui.screens.TechStackInfoScreen
 import com.nurra.islamic.viewmodel.DoaViewModel
 import com.nurra.islamic.viewmodel.HomeViewModel
 import com.nurra.islamic.viewmodel.LocationViewModel
@@ -171,7 +173,7 @@ fun NurraNavHost(
                 onNavigateToLocationPicker = { navController.navigate(Screen.LocationSettings.route) },
                 onNavigateToNotification = { navController.navigate(Screen.NotificationSettings.route) },
                 onNavigateToStorage = { navController.navigate(Screen.StorageSettings.route) },
-                onNavigateToAppUpdate = { navController.navigate(Screen.AppUpdate.route) },
+                onNavigateToUpdate = { navController.navigate(Screen.AppUpdate.route) },
                 onNavigateToAbout = { navController.navigate(Screen.AboutSettings.route) }
             )
         }
@@ -216,7 +218,6 @@ fun NurraNavHost(
 
         composable(Screen.AboutSettings.route) {
             AboutScreen(
-                onNavigateToUpdate = { navController.navigate(Screen.AppUpdate.route) },
                 onNavigateToGitHub = { navController.navigate(Screen.GitHubInfo.route) },
                 onNavigateToDeveloper = { navController.navigate(Screen.DeveloperInfo.route) },
                 onNavigateToDataSource = { navController.navigate(Screen.DataSourceInfo.route) },
@@ -250,8 +251,20 @@ fun NurraNavHost(
             )
         }
 
+        composable(Screen.TechStackInfo.route) {
+            TechStackInfoScreen(
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
         composable(Screen.LicensesInfo.route) {
             LicensesInfoScreen(
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.PrivacyPolicy.route) {
+            PrivacyPolicyScreen(
                 onBackClick = { navController.popBackStack() }
             )
         }

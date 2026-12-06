@@ -1,5 +1,8 @@
 package com.nurra.islamic.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,10 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Palette
@@ -53,7 +58,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nurra.islamic.repository.AppThemeColor
 import com.nurra.islamic.repository.AppThemeMode
+import com.nurra.islamic.ui.components.PixelPreferenceDivider
+import com.nurra.islamic.ui.components.PixelPreferenceGroup
+import com.nurra.islamic.ui.components.PixelPreferenceItem
+import com.nurra.islamic.ui.components.PixelSectionHeader
+import com.nurra.islamic.ui.components.PixelSwitchPreference
 import com.nurra.islamic.ui.theme.ArabicTextStyle
 import com.nurra.islamic.viewmodel.SettingsViewModel
 
@@ -61,11 +72,13 @@ import com.nurra.islamic.viewmodel.SettingsViewModel
 fun M3IconSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Switch(
         checked = checked,
         onCheckedChange = onCheckedChange,
+        enabled = enabled,
         thumbContent = {
             if (checked) {
                 Icon(
@@ -95,13 +108,15 @@ fun AppearanceSettingsScreen(
     val settings by viewModel.settings.collectAsState()
     var showThemeBottomSheet by remember { mutableStateOf(false) }
 
+    val isLightMode = settings.themeMode == AppThemeMode.LIGHT || settings.themeMode == AppThemeMode.DYNAMIC_LIGHT
+
     val activeThemeLabel = when (settings.themeMode) {
         AppThemeMode.SYSTEM -> "System Default (Sesuai HP)"
         AppThemeMode.LIGHT -> "Mode Terang (Light)"
         AppThemeMode.DARK -> "Mode Gelap (Dark)"
         AppThemeMode.DYNAMIC_LIGHT -> "Dynamic Light"
         AppThemeMode.DYNAMIC_DARK -> "Dynamic Dark"
-        AppThemeMode.AMOLED -> "AMOLED Black"
+        AppThemeMode.AMOLED -> "AMOLED Black (#000000)"
     }
 
     Scaffold(
@@ -137,165 +152,103 @@ fun AppearanceSettingsScreen(
                 .padding(innerPadding),
             contentPadding = PaddingValues(bottom = 90.dp)
         ) {
-            // Section 1: Dynamic Color & AMOLED Switches
+            // Section 1: Warna & Efek Visual
             item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp)
+                PixelSectionHeader("Warna & Efek Visual")
+
+                PixelPreferenceGroup {
+                    PixelSwitchPreference(
+                        title = "Warna Dinamis (Dynamic Color)",
+                        subtitle = "Gunakan palet warna wallpaper Android 12+ HP secara otomatis",
+                        icon = Icons.Default.Palette,
+                        checked = settings.isDynamicColorEnabled,
+                        onCheckedChange = { viewModel.toggleDynamicColor(it) }
+                    )
+
+                    // Pilihan Warna Tema ketika Dynamic Color OFF
+                    AnimatedVisibility(
+                        visible = !settings.isDynamicColorEnabled,
+                        enter = fadeIn(),
+                        exit = fadeOut()
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(bottom = 14.dp)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Palette,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Pengaturan Warna & Efek",
-                                style = MaterialTheme.typography.titleMedium,
+                                text = "Pilihan Palet Warna Khas Nurra",
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        // Switch 1: Warna Dinamis (M3 Icon Switch)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Warna Dinamis (Dynamic Color)",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            M3IconSwitch(
-                                checked = settings.isDynamicColorEnabled,
-                                onCheckedChange = { viewModel.toggleDynamicColor(it) }
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Switch 2: AMOLED Black (M3 Icon Switch)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "AMOLED Black",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            M3IconSwitch(
-                                checked = settings.isAmoledBlackEnabled,
-                                onCheckedChange = { viewModel.toggleAmoledBlack(it) }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Section 2: Mode Tema Aplikasi (Combined Category Card triggering ModalBottomSheet)
-            item {
-                Card(
-                    onClick = { showThemeBottomSheet = true },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(42.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Smartphone,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(16.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Mode Tema Aplikasi",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = activeThemeLabel,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary
                             )
+                            Spacer(modifier = Modifier.height(10.dp))
+
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                items(AppThemeColor.entries.toTypedArray()) { colorOption ->
+                                    val isSelected = settings.appThemeColor == colorOption
+                                    Surface(
+                                        onClick = { viewModel.updateAppThemeColor(colorOption) },
+                                        shape = CircleShape,
+                                        color = colorOption.primaryColor,
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .border(
+                                                width = if (isSelected) 3.dp else 0.dp,
+                                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else androidx.compose.ui.graphics.Color.Transparent,
+                                                shape = CircleShape
+                                            )
+                                    ) {
+                                        if (isSelected) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = colorOption.displayName,
+                                                    tint = androidx.compose.ui.graphics.Color.White,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.NavigateNext,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(24.dp)
-                        )
                     }
+
+                    PixelPreferenceDivider()
+
+                    PixelSwitchPreference(
+                        title = "AMOLED Black (#000000)",
+                        subtitle = if (isLightMode) "AMOLED Black hanya berlaku saat Mode Gelap aktif" else "Latar belakang hitam murni (#000000) untuk hemat baterai layar AMOLED",
+                        icon = Icons.Default.Smartphone,
+                        checked = settings.isAmoledBlackEnabled && !isLightMode,
+                        enabled = !isLightMode,
+                        onCheckedChange = { viewModel.toggleAmoledBlack(it) }
+                    )
                 }
             }
 
-            // Section 3: Ukuran Teks Al-Qur'an (Arabic Font Size Slider Connected to Quran Reader)
+            // Section 2: Mode Tema Aplikasi
             item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                ) {
+                PixelSectionHeader("Sistem Tema")
+
+                PixelPreferenceGroup {
+                    PixelPreferenceItem(
+                        title = "Mode Tema Aplikasi",
+                        subtitle = activeThemeLabel,
+                        icon = Icons.Default.Smartphone,
+                        onClick = { showThemeBottomSheet = true }
+                    )
+                }
+            }
+
+            // Section 3: Tipografi Al-Qur'an
+            item {
+                PixelSectionHeader("Tipografi Al-Qur'an")
+
+                PixelPreferenceGroup {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()

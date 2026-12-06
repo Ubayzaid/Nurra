@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,10 +51,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nurra.islamic.repository.AppThemeMode
 import com.nurra.islamic.viewmodel.SettingsViewModel
 
-private data class SettingsCategoryItem(
+private data class PixelSettingsItem(
     val title: String,
+    val subtitle: String,
     val icon: ImageVector,
     val onClick: () -> Unit
 )
@@ -65,27 +70,44 @@ fun SettingsScreen(
     onNavigateToLocationPicker: () -> Unit,
     onNavigateToNotification: () -> Unit,
     onNavigateToStorage: () -> Unit,
-    onNavigateToAppUpdate: () -> Unit,
+    onNavigateToUpdate: () -> Unit,
     onNavigateToAbout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val settings by viewModel.settings.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
+
+    val activeThemeSubtitle = when {
+        settings.isAmoledBlackEnabled -> "AMOLED Black (#000000) • Hitam Pekat"
+        settings.themeMode == AppThemeMode.SYSTEM -> "System Default (Sesuai HP)"
+        settings.themeMode == AppThemeMode.LIGHT -> "Mode Terang (Light)"
+        settings.themeMode == AppThemeMode.DARK -> "Mode Gelap (Dark)"
+        else -> "Mengikuti Preferensi Tema"
+    }
+
+    val notifSubtitle = if (settings.isAdhanNotificationEnabled) {
+        "Pengingat adzan aktif (5 waktu)"
+    } else {
+        "Pengingat adzan dinonaktifkan"
+    }
 
     val allCategories = remember(
         onNavigateToAppearance,
         onNavigateToLocationPicker,
         onNavigateToNotification,
         onNavigateToStorage,
-        onNavigateToAppUpdate,
-        onNavigateToAbout
+        onNavigateToUpdate,
+        onNavigateToAbout,
+        activeThemeSubtitle,
+        notifSubtitle
     ) {
         listOf(
-            SettingsCategoryItem("Tampilan", Icons.Default.Palette, onNavigateToAppearance),
-            SettingsCategoryItem("Lokasi & Jadwal Salat", Icons.Default.LocationOn, onNavigateToLocationPicker),
-            SettingsCategoryItem("Notifikasi & Pengingat", Icons.Default.Notifications, onNavigateToNotification),
-            SettingsCategoryItem("Data & Penyimpanan", Icons.Default.Storage, onNavigateToStorage),
-            SettingsCategoryItem("Update Aplikasi", Icons.Default.SystemUpdate, onNavigateToAppUpdate),
-            SettingsCategoryItem("Tentang Nurra", Icons.Default.Info, onNavigateToAbout)
+            PixelSettingsItem("Tampilan", activeThemeSubtitle, Icons.Default.Palette, onNavigateToAppearance),
+            PixelSettingsItem("Lokasi & Jadwal Salat", "Lokasi aktif, zona waktu, ID wilayah Kemenag", Icons.Default.LocationOn, onNavigateToLocationPicker),
+            PixelSettingsItem("Notifikasi & Pengingat", notifSubtitle, Icons.Default.Notifications, onNavigateToNotification),
+            PixelSettingsItem("Data & Penyimpanan", "Cache Al-Qur'an, unduhan offline & riwayat", Icons.Default.Storage, onNavigateToStorage),
+            PixelSettingsItem("Pembaruan Aplikasi", "Versi 1.0.6-beta • Periksa rilis GitHub", Icons.Default.SystemUpdate, onNavigateToUpdate),
+            PixelSettingsItem("Tentang Nurra", "Informasi aplikasi, pengembang, lisensi & privasi", Icons.Default.Info, onNavigateToAbout)
         )
     }
 
@@ -94,7 +116,8 @@ fun SettingsScreen(
             allCategories
         } else {
             allCategories.filter { item ->
-                item.title.contains(searchQuery.trim(), ignoreCase = true)
+                item.title.contains(searchQuery.trim(), ignoreCase = true) ||
+                        item.subtitle.contains(searchQuery.trim(), ignoreCase = true)
             }
         }
     }
@@ -106,7 +129,7 @@ fun SettingsScreen(
                 title = {
                     Text(
                         text = "Setelan",
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
@@ -123,7 +146,7 @@ fun SettingsScreen(
                 .padding(innerPadding),
             contentPadding = PaddingValues(bottom = 90.dp)
         ) {
-            // 1. Material 3 Search Bar
+            // 1. Pixel Style Search Bar
             item {
                 OutlinedTextField(
                     value = searchQuery,
@@ -136,7 +159,7 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = "Cari",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     },
                     trailingIcon = {
@@ -151,23 +174,25 @@ fun SettingsScreen(
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
                     )
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // 2. Filtered Categories List or Empty State
+            // 2. Pixel Grouped Preference List Container
             item {
                 if (filteredCategories.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 40.dp),
+                            .padding(vertical = 48.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -175,7 +200,7 @@ fun SettingsScreen(
                                 imageVector = Icons.Default.SearchOff,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                modifier = Modifier.size(48.dp)
+                                modifier = Modifier.size(52.dp)
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
@@ -191,24 +216,33 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp),
-                        shape = RoundedCornerShape(24.dp),
+                        shape = RoundedCornerShape(28.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surface
                         ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.20f)),
                         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp)
+                                .padding(vertical = 6.dp)
                         ) {
-                            filteredCategories.forEach { category ->
-                                SettingsCategoryListItem(
+                            filteredCategories.forEachIndexed { index, category ->
+                                PixelPreferenceListItem(
                                     title = category.title,
+                                    subtitle = category.subtitle,
                                     icon = category.icon,
                                     onClick = category.onClick
                                 )
+
+                                if (index < filteredCategories.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 72.dp, end = 20.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                        thickness = 0.8.dp
+                                    )
+                                }
                             }
                         }
                     }
@@ -219,8 +253,9 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsCategoryListItem(
+private fun PixelPreferenceListItem(
     title: String,
+    subtitle: String,
     icon: ImageVector,
     onClick: () -> Unit
 ) {
@@ -232,11 +267,12 @@ private fun SettingsCategoryListItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // Circular M3 Icon Badge
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(42.dp)
@@ -253,13 +289,21 @@ private fun SettingsCategoryListItem(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             Spacer(modifier = Modifier.width(8.dp))
 

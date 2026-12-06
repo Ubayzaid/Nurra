@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nurra.islamic.repository.AppSettings
+import com.nurra.islamic.repository.AppThemeColor
 import com.nurra.islamic.repository.AppThemeMode
 import com.nurra.islamic.repository.LocalSettingsRepository
 import com.nurra.islamic.repository.SettingsRepository
@@ -22,6 +23,10 @@ class SettingsViewModel(
 
     fun updateThemeMode(mode: AppThemeMode) {
         repository.updateThemeMode(mode)
+    }
+
+    fun updateAppThemeColor(color: AppThemeColor) {
+        repository.updateAppThemeColor(color)
     }
 
     fun toggleDynamicColor(enabled: Boolean) {
@@ -70,13 +75,5 @@ class SettingsViewModel(
 
     fun toggleTasbihVibration(enabled: Boolean) {
         repository.toggleTasbihVibration(enabled)
-    }
-
-    fun toggleAutoCheckUpdate(enabled: Boolean) {
-        repository.toggleAutoCheckUpdate(enabled)
-    }
-
-    fun toggleUpdateNotification(enabled: Boolean) {
-        repository.toggleUpdateNotification(enabled)
     }
 }
