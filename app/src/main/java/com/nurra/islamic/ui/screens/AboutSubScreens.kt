@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -553,18 +554,124 @@ fun AppUpdateScreen(
                                     }
                                 }
 
-                                if (!downloadApkUrl.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                    Button(
-                                        onClick = { openUrl(downloadApkUrl!!) },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(16.dp)
-                                    ) {
-                                        Icon(imageVector = Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Unduh APK Resmi di GitHub", fontWeight = FontWeight.Bold)
-                                    }
-                                }
+    var isDownloadingApk by remember { mutableStateOf(false) }
+    var downloadProgressFloat by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var downloadStatusMessage by remember { mutableStateOf("") }
+
+    fun installApkFile(ctx: android.content.Context, apkFile: File) {
+        try {
+            val apkUri = FileProvider.getUriForFile(
+                ctx,
+                "${ctx.packageName}.fileprovider",
+                apkFile
+            )
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(ctx, "Gagal membuka instalasi APK: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun downloadAndInstallApkInApp(apkUrl: String) {
+        coroutineScope.launch {
+            isDownloadingApk = true
+            downloadProgressFloat = 0f
+            downloadStatusMessage = "Menghubungi server..."
+
+            val downloadedFile = withContext(Dispatchers.IO) {
+                try {
+                    val url = URL(apkUrl)
+                    val connection = url.openConnection() as HttpURLConnection
+                    connection.connect()
+
+                    if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                        return@withContext null
+                    }
+
+                    val fileLength = connection.contentLength
+                    val destFile = File(context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "Nurra_Update.apk")
+
+                    val input = connection.inputStream
+                    val output = java.io.FileOutputStream(destFile)
+
+                    val data = ByteArray(8192)
+                    var total: Long = 0
+                    var count: Int
+
+                    while (input.read(data).also { count = it } != -1) {
+                        total += count
+                        if (fileLength > 0) {
+                            val progress = total.toFloat() / fileLength.toFloat()
+                            withContext(Dispatchers.Main) {
+                                downloadProgressFloat = progress
+                                val percent = (progress * 100).toInt()
+                                downloadStatusMessage = "Mengunduh APK ($percent%)..."
+                            }
+                        }
+                        output.write(data, 0, count)
+                    }
+
+                    output.flush()
+                    output.close()
+                    input.close()
+                    destFile
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                    null
+                }
+            }
+
+            isDownloadingApk = false
+
+            if (downloadedFile != null && downloadedFile.exists()) {
+                Toast.makeText(context, "Unduhan APK selesai! Membuka pamasang paket...", Toast.LENGTH_SHORT).show()
+                installApkFile(context, downloadedFile)
+            } else {
+                Toast.makeText(context, "Gagal mengunduh APK. Silakan periksa koneksi internet.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    if (!downloadApkUrl.isNullOrBlank()) {
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (isDownloadingApk) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = downloadStatusMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { downloadProgressFloat },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .then(Modifier.clip(RoundedCornerShape(4.dp))),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        } else {
+            Button(
+                onClick = { downloadAndInstallApkInApp(downloadApkUrl!!) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Icon(imageVector = Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Unduh & Pasang Pembaruan Langsung", fontWeight = FontWeight.Bold)
+            }
+        }
+    }
 
                                 Spacer(modifier = Modifier.height(16.dp))
 
