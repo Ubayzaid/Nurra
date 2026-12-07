@@ -3,12 +3,12 @@ package com.nurra.islamic.ui.screens
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -343,29 +343,23 @@ private fun AdhanSoundSelectionBottomSheet(
             mediaPlayer = null
 
             try {
-                if (option.rawResId != null) {
-                    val player = MediaPlayer.create(context, option.rawResId)
-                    if (player != null) {
-                        mediaPlayer = player
-                        playingOptionId = option.id
-                        player.setOnCompletionListener {
-                            playingOptionId = null
-                        }
-                        player.start()
-                        Toast.makeText(context, "Memutar preview ${option.name}", Toast.LENGTH_SHORT).show()
-                    }
+                val player = if (option.rawResId != null) {
+                    MediaPlayer.create(context, option.rawResId)
                 } else {
-                    val defaultUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
-                    val player = MediaPlayer.create(context, defaultUri)
-                    if (player != null) {
-                        mediaPlayer = player
-                        playingOptionId = option.id
-                        player.setOnCompletionListener {
-                            playingOptionId = null
-                        }
-                        player.start()
-                        Toast.makeText(context, "Memutar nada ringkas system", Toast.LENGTH_SHORT).show()
+                    val defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                    MediaPlayer.create(context, defaultUri)
+                }
+
+                if (player != null) {
+                    mediaPlayer = player
+                    playingOptionId = option.id
+                    player.setOnCompletionListener {
+                        playingOptionId = null
                     }
+                    player.start()
+                    Toast.makeText(context, "Memutar preview ${option.name}", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(context, "Gagal memuat audio ${option.name}", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 Toast.makeText(context, "Gagal memutar preview adzan: ${e.message}", Toast.LENGTH_SHORT).show()
@@ -410,7 +404,12 @@ private fun AdhanSoundSelectionBottomSheet(
                 val isPlaying = playingOptionId == option.id
 
                 Surface(
-                    onClick = { onSelectOption(option) },
+                    onClick = {
+                        mediaPlayer?.stop()
+                        mediaPlayer?.release()
+                        mediaPlayer = null
+                        onSelectOption(option)
+                    },
                     shape = RoundedCornerShape(18.dp),
                     color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
@@ -431,7 +430,12 @@ private fun AdhanSoundSelectionBottomSheet(
                     ) {
                         RadioButton(
                             selected = isSelected,
-                            onClick = { onSelectOption(option) }
+                            onClick = {
+                                mediaPlayer?.stop()
+                                mediaPlayer?.release()
+                                mediaPlayer = null
+                                onSelectOption(option)
+                            }
                         )
 
                         Spacer(modifier = Modifier.width(10.dp))

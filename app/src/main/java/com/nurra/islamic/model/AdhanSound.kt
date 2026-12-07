@@ -24,10 +24,16 @@ val AVAILABLE_ADHAN_SOUNDS = listOf(
         rawResId = R.raw.adhan_madinah
     ),
     AdhanSoundOption(
-        id = "ALAFASY",
-        name = "Adzan Misyari Rasyid Al-Afasi",
-        description = "Lantunan Adzan merdu oleh Sheikh Misyari Rasyid Al-Afasi",
-        rawResId = R.raw.adhan_alafasy
+        id = "ALAQSA",
+        name = "Adzan Al-Aqsa (Palestina)",
+        description = "Lantunan Adzan merdu dari Kompleks Masjid Al-Aqsa",
+        rawResId = R.raw.adhan_alaqsa
+    ),
+    AdhanSoundOption(
+        id = "INDONESIA",
+        name = "Adzan Nusantara (Indonesia)",
+        description = "Lantunan Adzan khusyu khas muadzin Nusantara Indonesia",
+        rawResId = R.raw.adhan_indonesia
     ),
     AdhanSoundOption(
         id = "DEFAULT",
