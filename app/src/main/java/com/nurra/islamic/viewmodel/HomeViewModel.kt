@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -70,8 +71,16 @@ class HomeViewModel(
     val activeLocationState: StateFlow<UserLocation> = locationRepository.getActiveLocation()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UserLocation())
 
-    val prayerScheduleState: StateFlow<DailyPrayerSchedule?> = activeLocationState.flatMapLatest { loc ->
-        prayerRepository.getDailySchedule(loc.apiCityId, loc.timezoneId, "today")
+    private val selectedDateOffset = MutableStateFlow(0)
+    val selectedDateOffsetState: StateFlow<Int> = selectedDateOffset.asStateFlow()
+
+    val prayerScheduleState: StateFlow<DailyPrayerSchedule?> = combine(
+        activeLocationState,
+        selectedDateOffset
+    ) { loc, offset ->
+        Pair(loc, offset)
+    }.flatMapLatest { (loc, offset) ->
+        prayerRepository.getDailySchedule(loc.apiCityId, loc.timezoneId, offset.toString())
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -109,6 +118,14 @@ class HomeViewModel(
 
     init {
         startLiveCountdownTicker()
+    }
+
+    fun changeDateOffset(delta: Int) {
+        selectedDateOffset.value = selectedDateOffset.value + delta
+    }
+
+    fun resetDateToToday() {
+        selectedDateOffset.value = 0
     }
 
     fun startLiveCountdownTicker() {

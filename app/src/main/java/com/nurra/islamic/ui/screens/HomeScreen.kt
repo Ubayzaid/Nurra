@@ -51,6 +51,7 @@ fun HomeScreen(
     val activeLocation by locationViewModel.activeLocation.collectAsState()
     val locationState by locationViewModel.uiState.collectAsState()
     val settings by settingsViewModel.settings.collectAsState()
+    val dateOffset by viewModel.selectedDateOffsetState.collectAsState()
 
     val currentHadith by viewModel.currentHadithState.collectAsState()
     val isHadithLoading by viewModel.isHadithLoadingState.collectAsState()
@@ -72,11 +73,13 @@ fun HomeScreen(
 
     // Real-time calculation of active/next, completed, and DataStore-synced notification status
     val nowMs = System.currentTimeMillis()
+    val isToday = dateOffset == 0
+
     val realTimePrayerList = prayerSchedule?.prayerList?.map { item ->
-        val isNext = item.name.equals(liveCountdown.nextPrayerName, ignoreCase = true)
+        val isNext = isToday && item.name.equals(liveCountdown.nextPrayerName, ignoreCase = true)
 
         val timeParts = item.time.replace(" WIB", "").replace(" WITA", "").replace(" WIT", "").trim().split(":")
-        val isCompleted = if (timeParts.size == 2) {
+        val isCompleted = if (isToday && timeParts.size == 2) {
             val hour = timeParts[0].toIntOrNull() ?: 0
             val minute = timeParts[1].toIntOrNull() ?: 0
             val cal = Calendar.getInstance().apply {
@@ -86,7 +89,11 @@ fun HomeScreen(
                 set(Calendar.MILLISECOND, 0)
             }
             nowMs >= cal.timeInMillis
-        } else false
+        } else if (dateOffset < 0) {
+            true
+        } else {
+            false
+        }
 
         // Sync bell notification state with DataStore Preferences in Settings
         val isNotifEnabledInSettings = when (item.name.lowercase()) {
@@ -135,18 +142,18 @@ fun HomeScreen(
                 )
             }
 
-            // 2. Date Stepper Navigation Bar (Hijriah PRIMARY, Masehi SECONDARY)
+            // 2. Date Stepper Navigation Bar with Active < and > Buttons
             item {
                 DateStepperBar(
                     dateMasehi = currentSchedule?.dateMasehi ?: "Rabu, 26 Februari 2025",
                     dateHijriah = currentSchedule?.dateHijriah ?: "27 Sya'ban 1446 H",
-                    onPreviousDay = { },
-                    onNextDay = { },
-                    onTodayReset = { }
+                    onPreviousDay = { viewModel.changeDateOffset(-1) },
+                    onNextDay = { viewModel.changeDateOffset(1) },
+                    onTodayReset = { viewModel.resetDateToToday() }
                 )
             }
 
-            // 3. Real-Time Prayer Times Schedule Table (Synced Bell Notification Toggle)
+            // 3. Real-Time Prayer Times Schedule Table (Cleaned without title & without bells on Imsak/Terbit)
             currentSchedule?.let { s ->
                 item {
                     PrayerScheduleTable(
@@ -181,7 +188,7 @@ fun HomeScreen(
                 }
             }
 
-            // 4. Hadits Hari Ini (with Reload Button beside Share)
+            // 4. Hadits Hari Ini (with Reload Button)
             item {
                 HadithCard(
                     hadith = currentHadith,

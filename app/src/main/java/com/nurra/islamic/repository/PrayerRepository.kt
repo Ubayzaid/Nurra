@@ -20,7 +20,7 @@ import java.util.Locale
 import java.util.TimeZone
 
 interface PrayerRepository {
-    fun getDailySchedule(cityId: String = "1301", timezoneId: String = "Asia/Jakarta", dateStr: String = "today"): Flow<DailyPrayerSchedule>
+    fun getDailySchedule(cityId: String = "1301", timezoneId: String = "Asia/Jakarta", dateStr: String = "0"): Flow<DailyPrayerSchedule>
     fun getAvailableLocations(): List<LocationInfo>
     fun updateLocation(location: LocationInfo)
     fun togglePrayerNotification(prayerType: PrayerType)
@@ -62,16 +62,27 @@ class LocalPrayerRepository(
 
     override fun getDailySchedule(cityId: String, timezoneId: String, dateStr: String): Flow<DailyPrayerSchedule> {
         val tz = TimeZone.getTimeZone(timezoneId)
-        val today = Calendar.getInstance(tz)
+        val dayOffset = dateStr.toIntOrNull() ?: 0
+
+        val targetCal = Calendar.getInstance(tz).apply {
+            add(Calendar.DAY_OF_YEAR, dayOffset)
+        }
+
         val dateFormat = SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID")).apply {
             timeZone = tz
         }
-        val dateMasehi = dateFormat.format(today.time)
-        val dateHijriah = "27 Sya'ban 1446 H"
+        val dateMasehi = dateFormat.format(targetCal.time)
 
-        val year = SimpleDateFormat("yyyy", Locale.US).apply { timeZone = tz }.format(today.time)
-        val month = SimpleDateFormat("MM", Locale.US).apply { timeZone = tz }.format(today.time)
-        val day = SimpleDateFormat("dd", Locale.US).apply { timeZone = tz }.format(today.time)
+        // Simple Hijriah date approximation offset
+        val hijriCal = (targetCal.clone() as Calendar).apply {
+            add(Calendar.DAY_OF_YEAR, -1) // Approximate Hijriah shift
+        }
+        val hijriDay = hijriCal.get(Calendar.DAY_OF_MONTH)
+        val dateHijriah = "$hijriDay Sya'ban 1446 H"
+
+        val year = SimpleDateFormat("yyyy", Locale.US).apply { timeZone = tz }.format(targetCal.time)
+        val month = SimpleDateFormat("MM", Locale.US).apply { timeZone = tz }.format(targetCal.time)
+        val day = SimpleDateFormat("dd", Locale.US).apply { timeZone = tz }.format(targetCal.time)
 
         val cacheKey = "${cityId}_$year-$month-$day"
         val cached = cacheManager?.getPrayerSchedule(cacheKey)
@@ -83,8 +94,7 @@ class LocalPrayerRepository(
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 Log.d(TAG, "=== PRAYER API DIAGNOSTICS ===")
-                Log.d(TAG, "Requesting Prayer Schedule -> myQuran City ID: $cityId, Timezone: $timezoneId, Date: $year/$month/$day")
-                Log.d(TAG, "Current Location: ${currentLocation.value.cityName}, Lat: ${currentLocation.value.latitude}, Lng: ${currentLocation.value.longitude}")
+                Log.d(TAG, "Requesting Prayer Schedule -> myQuran City ID: $cityId, Timezone: $timezoneId, Date: $year/$month/$day (offset $dayOffset)")
 
                 val response = ApiClient.apiService.getPrayerSchedule(cityId, year, month, day)
 
@@ -111,13 +121,13 @@ class LocalPrayerRepository(
                         }
 
                         val updatedList = listOf(
-                            PrayerTimeItem(PrayerType.IMSAK, "Imsak", "$imsakStr $tzSuffix", isNext = false, isCompleted = true, notificationEnabled = notificationStates.value[PrayerType.IMSAK] ?: false),
-                            PrayerTimeItem(PrayerType.SUBUH, "Subuh", "$subuhStr $tzSuffix", isNext = false, isCompleted = true, notificationEnabled = notificationStates.value[PrayerType.SUBUH] ?: true),
-                            PrayerTimeItem(PrayerType.SYURUQ, "Terbit", "$terbitStr $tzSuffix", isNext = false, isCompleted = true, notificationEnabled = notificationStates.value[PrayerType.SYURUQ] ?: false),
-                            PrayerTimeItem(PrayerType.DZUHUR, "Dzuhur", "$dzuhurStr $tzSuffix", isNext = true, isCompleted = false, notificationEnabled = notificationStates.value[PrayerType.DZUHUR] ?: true),
-                            PrayerTimeItem(PrayerType.ASHAR, "Ashar", "$asharStr $tzSuffix", isNext = false, isCompleted = false, notificationEnabled = notificationStates.value[PrayerType.ASHAR] ?: true),
-                            PrayerTimeItem(PrayerType.MAGHRIB, "Maghrib", "$maghribStr $tzSuffix", isNext = false, isCompleted = false, notificationEnabled = notificationStates.value[PrayerType.MAGHRIB] ?: true),
-                            PrayerTimeItem(PrayerType.ISYA, "Isya", "$isyaStr $tzSuffix", isNext = false, isCompleted = false, notificationEnabled = notificationStates.value[PrayerType.ISYA] ?: true)
+                            PrayerTimeItem(PrayerType.IMSAK, "Imsak", "$imsakStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = false),
+                            PrayerTimeItem(PrayerType.SUBUH, "Subuh", "$subuhStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.SUBUH] ?: true),
+                            PrayerTimeItem(PrayerType.SYURUQ, "Terbit", "$terbitStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = false),
+                            PrayerTimeItem(PrayerType.DZUHUR, "Dzuhur", "$dzuhurStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.DZUHUR] ?: true),
+                            PrayerTimeItem(PrayerType.ASHAR, "Ashar", "$asharStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.ASHAR] ?: true),
+                            PrayerTimeItem(PrayerType.MAGHRIB, "Maghrib", "$maghribStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.MAGHRIB] ?: true),
+                            PrayerTimeItem(PrayerType.ISYA, "Isya", "$isyaStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.ISYA] ?: true)
                         )
 
                         val newSchedule = DailyPrayerSchedule(
@@ -155,9 +165,9 @@ class LocalPrayerRepository(
         location: LocationInfo
     ): DailyPrayerSchedule {
         val prayers = listOf(
-            PrayerTimeItem(PrayerType.IMSAK, "Imsak", "04:34 WIB", isNext = false, isCompleted = true, notificationEnabled = notificationStates.value[PrayerType.IMSAK] ?: false),
+            PrayerTimeItem(PrayerType.IMSAK, "Imsak", "04:34 WIB", isNext = false, isCompleted = true, notificationEnabled = false),
             PrayerTimeItem(PrayerType.SUBUH, "Subuh", "04:44 WIB", isNext = false, isCompleted = true, notificationEnabled = notificationStates.value[PrayerType.SUBUH] ?: true),
-            PrayerTimeItem(PrayerType.SYURUQ, "Terbit", "05:57 WIB", isNext = false, isCompleted = true, notificationEnabled = notificationStates.value[PrayerType.SYURUQ] ?: false),
+            PrayerTimeItem(PrayerType.SYURUQ, "Terbit", "05:57 WIB", isNext = false, isCompleted = true, notificationEnabled = false),
             PrayerTimeItem(PrayerType.DZUHUR, "Dzuhur", "12:10 WIB", isNext = true, isCompleted = false, notificationEnabled = notificationStates.value[PrayerType.DZUHUR] ?: true),
             PrayerTimeItem(PrayerType.ASHAR, "Ashar", "15:16 WIB", isNext = false, isCompleted = false, notificationEnabled = notificationStates.value[PrayerType.ASHAR] ?: true),
             PrayerTimeItem(PrayerType.MAGHRIB, "Maghrib", "18:17 WIB", isNext = false, isCompleted = false, notificationEnabled = notificationStates.value[PrayerType.MAGHRIB] ?: true),

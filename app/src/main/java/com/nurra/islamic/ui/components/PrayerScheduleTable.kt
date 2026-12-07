@@ -1,6 +1,6 @@
 package com.nurra.islamic.ui.components
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,33 +40,23 @@ fun PrayerScheduleTable(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                shape = RoundedCornerShape(24.dp)
-            ),
-        shape = RoundedCornerShape(24.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(26.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.20f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp)
+                .padding(vertical = 10.dp)
         ) {
-            Text(
-                text = "Jadwal 6 Waktu Salat & Sunnah",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-            )
-
             prayerList.forEach { prayer ->
                 val isNext = prayer.isNext
+                val isNotificationSupported = prayer.type != PrayerType.IMSAK && prayer.type != PrayerType.SYURUQ
+
                 val rowContainer = if (isNext) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
@@ -133,17 +123,22 @@ fun PrayerScheduleTable(
                                 fontWeight = if (isNext) FontWeight.Black else FontWeight.Bold,
                                 color = rowContent
                             )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            IconButton(
-                                onClick = { onNotificationToggle(prayer.type) },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (prayer.notificationEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
-                                    contentDescription = "Notifikasi",
-                                    tint = if (prayer.notificationEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                    modifier = Modifier.size(18.dp)
-                                )
+
+                            if (isNotificationSupported) {
+                                Spacer(modifier = Modifier.width(12.dp))
+                                IconButton(
+                                    onClick = { onNotificationToggle(prayer.type) },
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (prayer.notificationEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
+                                        contentDescription = "Notifikasi",
+                                        tint = if (prayer.notificationEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else {
+                                Spacer(modifier = Modifier.width(40.dp)) // Uniform spacing alignment
                             }
                         }
                     }
