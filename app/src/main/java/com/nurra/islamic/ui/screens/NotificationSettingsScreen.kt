@@ -2,10 +2,14 @@ package com.nurra.islamic.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,39 +19,54 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Mosque
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.nurra.islamic.model.AVAILABLE_ADHAN_SOUNDS
+import com.nurra.islamic.model.AdhanSoundOption
 import com.nurra.islamic.ui.components.PixelPreferenceDivider
 import com.nurra.islamic.ui.components.PixelPreferenceGroup
+import com.nurra.islamic.ui.components.PixelPreferenceItem
 import com.nurra.islamic.ui.components.PixelSectionHeader
 import com.nurra.islamic.ui.components.PixelSwitchPreference
 import com.nurra.islamic.viewmodel.SettingsViewModel
@@ -61,6 +80,10 @@ fun NotificationSettingsScreen(
 ) {
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsState()
+    var showAdhanSoundBottomSheet by remember { mutableStateOf(false) }
+
+    val activeSoundOption = AVAILABLE_ADHAN_SOUNDS.find { it.id.equals(settings.notificationSoundType, ignoreCase = true) }
+        ?: AVAILABLE_ADHAN_SOUNDS.first()
 
     // Android 13+ Notification Permission Launcher
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -236,11 +259,21 @@ fun NotificationSettingsScreen(
                 }
             }
 
-            // Section 3: Suara & Getaran
+            // Section 3: Suara Adzan, Nada & Getaran
             item {
-                PixelSectionHeader("Suara & Getaran Haptik")
+                PixelSectionHeader("Suara Adzan & Getaran")
 
                 PixelPreferenceGroup {
+                    // Pilihan Suara Adzan Muadzin (Triggers ModalBottomSheet)
+                    PixelPreferenceItem(
+                        title = "Suara Adzan Muadzin",
+                        subtitle = activeSoundOption.name,
+                        icon = Icons.Default.MusicNote,
+                        onClick = { showAdhanSoundBottomSheet = true }
+                    )
+
+                    PixelPreferenceDivider()
+
                     PixelSwitchPreference(
                         title = "Suara Notifikasi",
                         subtitle = "Bunyikan nada saat adzan atau pengingat shalat tiba",
@@ -258,6 +291,185 @@ fun NotificationSettingsScreen(
                         checked = settings.isTasbihVibrationEnabled,
                         onCheckedChange = { viewModel.toggleTasbihVibration(it) }
                     )
+                }
+            }
+        }
+    }
+
+    // Modal Bottom Sheet for Adhan Sound / Muadzin Selection
+    if (showAdhanSoundBottomSheet) {
+        AdhanSoundSelectionBottomSheet(
+            currentSoundId = settings.notificationSoundType,
+            onSelectOption = { option ->
+                viewModel.updateNotificationSoundType(option.id)
+                showAdhanSoundBottomSheet = false
+            },
+            onDismissRequest = { showAdhanSoundBottomSheet = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AdhanSoundSelectionBottomSheet(
+    currentSoundId: String,
+    onSelectOption: (AdhanSoundOption) -> Unit,
+    onDismissRequest: () -> Unit
+) {
+    val context = LocalContext.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var playingOptionId by remember { mutableStateOf<String?>(null) }
+    var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            mediaPlayer?.stop()
+            mediaPlayer?.release()
+            mediaPlayer = null
+        }
+    }
+
+    fun togglePreviewSound(option: AdhanSoundOption) {
+        if (playingOptionId == option.id) {
+            mediaPlayer?.stop()
+            mediaPlayer?.release()
+            mediaPlayer = null
+            playingOptionId = null
+            Toast.makeText(context, "Preview adzan dihentikan", Toast.LENGTH_SHORT).show()
+        } else {
+            mediaPlayer?.stop()
+            mediaPlayer?.release()
+            mediaPlayer = null
+
+            try {
+                if (option.rawResId != null) {
+                    val player = MediaPlayer.create(context, option.rawResId)
+                    if (player != null) {
+                        mediaPlayer = player
+                        playingOptionId = option.id
+                        player.setOnCompletionListener {
+                            playingOptionId = null
+                        }
+                        player.start()
+                        Toast.makeText(context, "Memutar preview ${option.name}", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    val defaultUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+                    val player = MediaPlayer.create(context, defaultUri)
+                    if (player != null) {
+                        mediaPlayer = player
+                        playingOptionId = option.id
+                        player.setOnCompletionListener {
+                            playingOptionId = null
+                        }
+                        player.start()
+                        Toast.makeText(context, "Memutar nada ringkas system", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                Toast.makeText(context, "Gagal memutar preview adzan: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = {
+            mediaPlayer?.stop()
+            mediaPlayer?.release()
+            mediaPlayer = null
+            onDismissRequest()
+        },
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp)
+        ) {
+            Text(
+                text = "Pilih Suara Adzan",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Text(
+                text = "Pilih suara adzan resmi yang akan dikumandangkan saat waktu salat tiba",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            AVAILABLE_ADHAN_SOUNDS.forEach { option ->
+                val isSelected = currentSoundId.equals(option.id, ignoreCase = true)
+                val isPlaying = playingOptionId == option.id
+
+                Surface(
+                    onClick = { onSelectOption(option) },
+                    shape = RoundedCornerShape(18.dp),
+                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 5.dp)
+                        .border(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                            shape = RoundedCornerShape(18.dp)
+                        )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = { onSelectOption(option) }
+                        )
+
+                        Spacer(modifier = Modifier.width(10.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = option.name,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = option.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        IconButton(
+                            onClick = { togglePreviewSound(option) },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isPlaying) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = if (isPlaying) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onPrimaryContainer
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = "Preview Adzan",
+                                    modifier = Modifier.padding(8.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

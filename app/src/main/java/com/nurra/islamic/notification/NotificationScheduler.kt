@@ -27,7 +27,7 @@ class NotificationScheduler(private val context: Context) {
             return
         }
 
-        val tz = TimeZone.getTimeZone(schedule.location.countryName) // or WIB/WITA/WIT
+        val tz = TimeZone.getTimeZone(schedule.location.countryName)
         val now = Calendar.getInstance()
 
         schedule.prayerList.forEach { item ->
@@ -68,6 +68,7 @@ class NotificationScheduler(private val context: Context) {
 
                 val intent = Intent(context, AdhanAlarmReceiver::class.java).apply {
                     putExtra("EXTRA_PRAYER_NAME", prayerName)
+                    putExtra("EXTRA_SOUND_ID", settings.notificationSoundType)
                     putExtra("EXTRA_IS_PRE_PRAYER", false)
                 }
 
@@ -92,7 +93,7 @@ class NotificationScheduler(private val context: Context) {
                             pendingIntent
                         )
                     }
-                    Log.d(TAG, "Scheduled Adhan Alarm for $prayerName at ${prayerCal.time}")
+                    Log.d(TAG, "Scheduled Adhan Alarm for $prayerName (${settings.notificationSoundType}) at ${prayerCal.time}")
                 } catch (e: Exception) {
                     Log.e(TAG, "Error scheduling alarm for $prayerName: ${e.message}")
                 }
@@ -105,6 +106,7 @@ class NotificationScheduler(private val context: Context) {
                     if (preCal.timeInMillis > now.timeInMillis) {
                         val preIntent = Intent(context, AdhanAlarmReceiver::class.java).apply {
                             putExtra("EXTRA_PRAYER_NAME", prayerName)
+                            putExtra("EXTRA_SOUND_ID", settings.notificationSoundType)
                             putExtra("EXTRA_IS_PRE_PRAYER", true)
                             putExtra("EXTRA_PRE_MINUTES", settings.prePrayerMinutes)
                         }
