@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nurra — Teman Ibadah dalam Keseharian | Material 3 Expressive</title>
+  <meta name="description" content="Unduh Nurra APK untuk Android — aplikasi Islami modern berbasis Material 3 Expressive dengan jadwal salat akurat, pengingat notifikasi, dan Al-Qur'an. Created by bayyzaid." />
+  <meta name="theme-color" content="#027A30" />
+  <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
+  <link rel="apple-touch-icon" href="assets/logo.jpg" />
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- M3 Expressive Ambient Tonal Backdrop -->
+  <div class="m3-backdrop" aria-hidden="true">
+    <div class="tonal-blob blob-primary"></div>
+    <div class="tonal-blob blob-tertiary"></div>
+    <div class="tonal-grid"></div>
+  </div>
+
+  <!-- M3 Top App Bar -->
+  <header class="top-app-bar" id="navbar">
+    <div class="container nav-inner">
+      <a href="#hero" class="brand" aria-label="Nurra Beranda">
+        <div class="brand-squircle">
+          <img src="assets/logo.jpg" alt="Logo Nurra" class="brand-logo" />
+        </div>
+        <div class="brand-meta">
+          <span class="brand-name">Nurra</span>
+          <span class="m3-version-chip" id="nav-version-badge">v1.0.7-beta</span>
+        </div>
+      </a>
+
+      <!-- M3 Pill Navigation Rail (Desktop) -->
+      <nav class="nav-pill-bar" aria-label="Navigasi utama">
+        <a href="#fitur" class="nav-pill-link">Fitur</a>
+        <a href="#tampilan" class="nav-pill-link">Tampilan</a>
+        <a href="#rilis" class="nav-pill-link">Rilis</a>
+        <a href="#instalasi" class="nav-pill-link">Instalasi</a>
+        <a href="#komunitas" class="nav-pill-link">Sosmed &amp; Donasi</a>
+      </nav>
+
+      <div class="nav-actions">
+        <!-- M3 Expressive Segmented Theme Switcher -->
+        <div class="m3-segmented" role="group" aria-label="Pilih tema tampilan">
+          <button class="seg-btn" data-theme-value="light" title="Light Mode" aria-label="Light Mode">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          </button>
+          <button class="seg-btn active" data-theme-value="dark" title="Dark Mode" aria-label="Dark Mode">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+          <button class="seg-btn" data-theme-value="amoled" title="AMOLED Black" aria-label="AMOLED Mode">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>
+          </button>
+        </div>
+
+        <a href="https://github.com/Ubayzaid/Nurra" target="_blank" rel="noopener noreferrer" class="m3-icon-btn" title="GitHub Ubayzaid/Nurra" aria-label="GitHub Repository">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>
+        </a>
+
+        <a href="#rilis" class="m3-btn-tonal-nav">Unduh APK</a>
+
+        <button class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Buka menu navigasi" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- M3 Mobile Navigation Sheet -->
+    <div class="mobile-sheet" id="mobile-drawer">
+      <div class="mobile-sheet-links">
+        <a href="#fitur" class="mobile-sheet-link">✨ Fitur Utama</a>
+        <a href="#tampilan" class="mobile-sheet-link">📱 Preview Aplikasi</a>
+        <a href="#rilis" class="mobile-sheet-link">📦 Rilis &amp; Unduhan APK</a>
+        <a href="#instalasi" class="mobile-sheet-link">🛠️ Panduan Instalasi</a>
+        <a href="#komunitas" class="mobile-sheet-link">💛 Sosmed &amp; Donate Tako</a>
+      </div>
+      <div class="mobile-sheet-footer">
+        <a href="https://tako.id/bayyzaid" target="_blank" rel="noopener noreferrer" class="mobile-quick-pill tako">Donate by Tako ↗</a>
+        <a href="https://github.com/Ubayzaid/Nurra" target="_blank" rel="noopener noreferrer" class="mobile-quick-pill">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section -->
+    <section class="hero" id="hero">
+      <canvas id="hero-particles" aria-hidden="true"></canvas>
+
+      <div class="container hero-grid">
+        <div class="hero-content">
+          <!-- Expressive Assist Chips -->
+          <div class="chip-row animate-in" style="--delay: 0ms;">
+            <span class="m3-assist-chip chip-live">
+              <span class="pulse-dot"></span>
+              <span id="hero-status-text">Rilis Beta Terbaru • Android 8.0+</span>
+            </span>
+            <a href="#komunitas" class="m3-assist-chip chip-creator">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6.2 4.5 2.4 7.4L12 16.8l-6.2 4.5 2.4-7.4L2 9.4h7.6z"/></svg>
+              <span>Created by <strong>bayyzaid</strong></span>
+            </a>
+          </div>
+
+          <!-- Expressive Logo + Display Headline -->
+          <div class="hero-identity animate-in" style="--delay: 70ms;">
+            <div class="expressive-badge-shape">
+              <div class="shape-scallop" aria-hidden="true"></div>
+              <img src="assets/logo.jpg" alt="Logo Aplikasi Nurra" class="hero-app-icon" />
+            </div>
+            <div class="hero-titles">
+              <span class="m3-kicker">Material 3 Expressive • Kotlin</span>
+              <h1 class="hero-display">
+                Nurra
+                <span class="display-highlight">Teman Ibadah</span>
+              </h1>
+              <p class="hero-tagline">dalam Keseharian.</p>
+            </div>
+          </div>
+
+          <p class="hero-body animate-in" style="--delay: 140ms;">
+            Aplikasi Islami modern untuk Android yang dirancang dengan <strong>Jetpack Compose</strong> dan <strong>Material 3 Expressive</strong>. Menghadirkan jadwal salat berdasarkan lokasi, navigasi tanggal harian, hitung mundur waktu salat, pengingat notifikasi cerdas, dan Al-Qur'an dalam antarmuka yang tenang.
+          </p>
+
+          <!-- Expressive Extended FAB + Secondary Tonal Pill -->
+          <div class="hero-actions animate-in" style="--delay: 210ms;">
+            <a id="hero-download-btn"
+               href="https://github.com/Ubayzaid/Nurra/releases/download/v1.0.7-beta/Nurra.v1.0.7-beta.apk"
+               class="m3-fab-extended"
+               data-download-trigger="true">
+              <span class="fab-shine" aria-hidden="true"></span>
+              <span class="fab-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </span>
+              <span class="fab-text">
+                <span class="fab-title">Unduh Nurra APK</span>
+                <span class="fab-sub" id="hero-btn-meta">v1.0.7-beta • 8.37 MB • Android</span>
+              </span>
+            </a>
+
+            <a href="https://github.com/Ubayzaid/Nurra/releases" target="_blank" rel="noopener noreferrer" class="m3-btn-outlined">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+              <span>GitHub Releases</span>
+            </a>
+          </div>
+
+          <!-- Tonal Metrics Strip -->
+          <div class="m3-metrics-card animate-in" style="--delay: 280ms;">
+            <div class="metric-cell">
+              <span class="metric-label">Versi Terbaru</span>
+              <span class="metric-val mono" id="stat-version">v1.0.7-beta</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Ukuran APK</span>
+              <span class="metric-val mono" id="stat-size">8.37 MB</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Total Unduhan</span>
+              <span class="metric-val mono" id="stat-downloads">—</span>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Minimum OS</span>
+              <span class="metric-val">Android 8.0+</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive M3 Expressive Android Device Mockup -->
+        <div class="hero-mockup-col animate-in" style="--delay: 160ms;" id="tampilan">
+          <div class="mockup-aura" aria-hidden="true"></div>
+          <div class="phone-frame" id="phone-device">
+            <div class="phone-camera-pill">
+              <span class="camera-lens"></span>
+            </div>
+
+            <div class="phone-screen">
+              <!-- Status Bar -->
+              <div class="app-statusbar">
+                <span id="mock-clock">20:58</span>
+                <div class="app-status-icons">
+                  <span>5G</span>
+                  <span class="battery-badge">94%</span>
+                </div>
+              </div>
+
+              <!-- App Top Bar -->
+              <div class="app-topbar">
+                <div class="app-topbar-left">
+                  <img src="assets/logo.jpg" alt="Nurra" class="app-mini-icon" />
+                  <div>
+                    <div class="app-name-sm">Nurra</div>
+                    <div class="app-sub-sm">Jakarta Pusat • myQuran v3</div>
+                  </div>
+                </div>
+                <span class="app-theme-pill" id="mock-theme-label">Dark</span>
+              </div>
+
+              <!-- M3 Segmented Tab inside Mockup -->
+              <div class="mock-segmented">
+                <button class="mock-seg active" data-mock-tab="salat">Jadwal Salat</button>
+                <button class="mock-seg" data-mock-tab="quran">Al-Qur'an</button>
+              </div>
+
+              <!-- Panel 1: Jadwal Salat + Date Nav (v1.0.7-beta feature!) -->
+              <div class="mock-panel active" id="mock-panel-salat">
+                <div class="m3-prayer-hero">
+                  <div class="prayer-hero-head">
+                    <span class="prayer-next-pill">Menuju Subuh</span>
+                    <span class="prayer-notif-badge">🔔 Pengingat Aktif</span>
+                  </div>
+                  <div class="prayer-timer mono" id="mock-countdown">07:14:22</div>
+                  <div class="prayer-next-sub">04:12 WIB • Bersiap lebih tenang</div>
+                </div>
+
+                <!-- Date Navigation Bar matching v1.0.7-beta -->
+                <div class="mock-date-nav">
+                  <button class="date-arrow" id="mock-prev-day" type="button" aria-label="Hari sebelumnya">‹</button>
+                  <span class="date-label" id="mock-date-label">Hari Ini • Senin</span>
+                  <button class="date-arrow" id="mock-next-day" type="button" aria-label="Hari berikutnya">›</button>
+                </div>
+
+                <!-- Minimalist Prayer List (Imsak/Terbit without notif icon per v1.0.7-beta) -->
+                <div class="prayer-rows" id="mock-prayer-rows">
+                  <div class="p-row muted">
+                    <span>Imsak</span>
+                    <span class="mono">04:02</span>
+                  </div>
+                  <div class="p-row active-next">
+                    <span>Subuh 🔔</span>
+                    <span class="mono">04:12</span>
+                  </div>
+                  <div class="p-row">
+                    <span>Dzuhur 🔔</span>
+                    <span class="mono">11:46</span>
+                  </div>
+                  <div class="p-row">
+                    <span>Ashar 🔔</span>
+                    <span class="mono">15:10</span>
+                  </div>
+                  <div class="p-row">
+                    <span>Maghrib 🔔</span>
+                    <span class="mono">17:58</span>
+                  </div>
+                  <div class="p-row">
+                    <span>Isya 🔔</span>
+                    <span class="mono">19:12</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Panel 2: Al-Qur'an -->
+              <div class="mock-panel" id="mock-panel-quran">
+                <div class="quran-hero-card">
+                  <span class="quran-chip">Terakhir Dibaca</span>
+                  <div class="quran-title">QS. Al-Kahfi • Ayat 10</div>
+                  <div class="quran-ar">رَبَّنَآ آتِنَا مِن لَّدُنكَ رَحْمَةً</div>
+                  <div class="quran-id">"Wahai Tuhan kami, berikanlah rahmat kepada kami dari sisi-Mu..."</div>
+                </div>
+
+                <div class="quran-items">
+                  <div class="q-item">
+                    <span class="q-num">1</span>
+                    <div class="q-meta">
+                      <strong>Al-Fatihah</strong>
+                      <small>Pembukaan • 7 Ayat</small>
+                    </div>
+                    <span class="q-ar">الفاتحة</span>
+                  </div>
+                  <div class="q-item">
+                    <span class="q-num">36</span>
+                    <div class="q-meta">
+                      <strong>Yasin</strong>
+                      <small>Makkiyah • 83 Ayat</small>
+                    </div>
+                    <span class="q-ar">يس</span>
+                  </div>
+                  <div class="q-item">
+                    <span class="q-num">67</span>
+                    <div class="q-meta">
+                      <strong>Al-Mulk</strong>
+                      <small>Kerajaan • 30 Ayat</small>
+                    </div>
+                    <span class="q-ar">الملك</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Clean M3 Expressive Navigation Bar -->
+              <div class="mock-navbar-m3">
+                <div class="mock-nav-btn active">
+                  <span class="nav-indicator">🕌</span>
+                  <small>Beranda</small>
+                </div>
+                <div class="mock-nav-btn">
+                  <span class="nav-indicator">📖</span>
+                  <small>Qur'an</small>
+                </div>
+                <div class="mock-nav-btn">
+                  <span class="nav-indicator">⚙️</span>
+                  <small>Setelan</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p class="mockup-hint">
+            Interaktif: Coba ganti hari (<strong>‹ ›</strong>), tab <strong>Al-Qur'an</strong>, atau tema <strong>Light / Dark / AMOLED</strong> di atas
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section (M3 Expressive Tonal Bento) -->
+    <section class="section" id="fitur">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="m3-eyebrow">Fitur Unggulan</span>
+          <h2 class="section-title">Dirancang dengan Material 3 Expressive</h2>
+          <p class="section-sub">
+            Perpaduan bentuk organik yang ekspresif, tipografi tegas, dan kontainer tonal agar ibadah harian terasa lebih fokus dan menyenangkan.
+          </p>
+        </div>
+
+        <div class="bento-features">
+          <article class="m3-card feature-card reveal" style="--stagger: 0;">
+            <div class="card-icon-badge tone-primary">🕌</div>
+            <h3>Jadwal Salat &amp; Navigasi Hari</h3>
+            <p>Jadwal salat berbasis lokasi melalui <strong>myQuran API v3</strong>, kini dilengkapi navigasi tanggal ke hari sebelumnya dan berikutnya serta hitung mundur langsung.</p>
+          </article>
+
+          <article class="m3-card feature-card reveal" style="--stagger: 1;">
+            <div class="card-icon-badge tone-tertiary">🔔</div>
+            <h3>Pengingat &amp; Aksi Cepat</h3>
+            <p>Notifikasi tepat waktu dengan tombol tindakan cepat untuk menandai <em>sudah salat</em> atau mengingatkan kembali, dengan tampilan bersih tanpa ikon berlebih di Imsak &amp; Terbit.</p>
+          </article>
+
+          <article class="m3-card feature-card reveal" style="--stagger: 2;">
+            <div class="card-icon-badge tone-secondary">📖</div>
+            <h3>Al-Qur'an &amp; Mode Offline</h3>
+            <p>Baca Al-Qur'an langsung dari aplikasi dengan pengelolaan data offline yang hemat ruang penyimpanan dan cepat diakses kapan saja.</p>
+          </article>
+
+          <article class="m3-card feature-card reveal" style="--stagger: 3;">
+            <div class="card-icon-badge tone-primary">🎨</div>
+            <h3>Tema Adaptif &amp; AMOLED</h3>
+            <p>Mendukung penuh <strong>Light Mode</strong>, <strong>Dark Mode</strong>, <strong>Dynamic Color</strong> (Material You), serta <strong>AMOLED Black</strong> murni.</p>
+          </article>
+
+          <article class="m3-card feature-card reveal" style="--stagger: 4;">
+            <div class="card-icon-badge tone-tertiary">📍</div>
+            <h3>Lokasi &amp; Pengaturan Rapi</h3>
+            <p>Atur kota/wilayah, preferensi alarm notifikasi, serta kelola cache dan penyimpanan lokal dengan kontrol yang sederhana.</p>
+          </article>
+
+          <article class="m3-card feature-card reveal" style="--stagger: 5;">
+            <div class="card-icon-badge tone-secondary">⚡</div>
+            <h3>100% Native Kotlin &amp; Compose</h3>
+            <p>Dibangun menggunakan <strong>Kotlin</strong> dan <strong>Jetpack Compose</strong> agar animasi transisi mulus, responsif, dan ringan di Android 8.0+.</p>
+          </article>
+        </div>
+
+        <div class="tech-row reveal">
+          <span class="tech-label">Teknologi:</span>
+          <div class="tech-chips">
+            <span class="m3-chip-static">Kotlin</span>
+            <span class="m3-chip-static">Jetpack Compose</span>
+            <span class="m3-chip-static">Material 3 Expressive</span>
+            <span class="m3-chip-static">Android SDK 26+</span>
+            <span class="m3-chip-static">myQuran API v3</span>
+            <span class="m3-chip-static">Open Source</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GitHub Releases Hub -->
+    <section class="section" id="rilis">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="m3-eyebrow">GitHub Releases</span>
+          <h2 class="section-title">Unduh Rilis Terbaru</h2>
+          <p class="section-sub">
+            Tersinkron otomatis dengan repositori resmi <a href="https://github.com/Ubayzaid/Nurra/releases" target="_blank" rel="noopener noreferrer" class="m3-inline-link">Ubayzaid/Nurra</a>.
+          </p>
+        </div>
+
+        <div class="m3-release-sheet reveal">
+          <div class="release-header">
+            <div class="release-brand">
+              <img src="assets/logo.jpg" alt="Nurra" class="release-icon" />
+              <div>
+                <div class="release-chips">
+                  <span class="r-chip chip-ver mono" id="release-tag">v1.0.7-beta</span>
+                  <span class="r-chip chip-beta">Beta Channel</span>
+                  <span class="r-chip chip-sync" id="release-sync-status">Rilis Resmi GitHub</span>
+                </div>
+                <h3 class="release-heading" id="release-title">Nurra v1.0.7-beta</h3>
+                <p class="release-subdate" id="release-date">Dirilis pada 7 Desember 2026 • Platform Android</p>
+              </div>
+            </div>
+
+            <a id="release-download-btn"
+               href="https://github.com/Ubayzaid/Nurra/releases/download/v1.0.7-beta/Nurra.v1.0.7-beta.apk"
+               class="m3-fab-extended m3-fab-release"
+               data-download-trigger="true">
+              <span class="fab-shine" aria-hidden="true"></span>
+              <span class="fab-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </span>
+              <span class="fab-text">
+                <span class="fab-title" id="release-asset-name">Nurra.v1.0.7-beta.apk</span>
+                <span class="fab-sub" id="release-asset-meta">8.37 MB • Ketuk untuk unduh APK</span>
+              </span>
+            </a>
+          </div>
+
+          <div class="release-split">
+            <div class="release-changelog-card">
+              <div class="card-top-bar">
+                <span>Catatan Rilis (Changelog)</span>
+                <a id="release-github-link" href="https://github.com/Ubayzaid/Nurra/releases/tag/v1.0.7-beta" target="_blank" rel="noopener noreferrer">Lihat di GitHub ↗</a>
+              </div>
+              <div class="changelog-body" id="release-notes-content">
+                <!-- Synced dynamically by app.js -->
+              </div>
+            </div>
+
+            <aside class="release-meta-card">
+              <div>
+                <h4>Detail Paket APK</h4>
+                <dl class="m3-meta-list">
+                  <div>
+                    <dt>Nama File</dt>
+                    <dd class="mono" id="aside-filename">Nurra.v1.0.7-beta.apk</dd>
+                  </div>
+                  <div>
+                    <dt>Versi</dt>
+                    <dd class="mono" id="aside-version">1.0.7-beta</dd>
+                  </div>
+                  <div>
+                    <dt>Ukuran</dt>
+                    <dd class="mono" id="aside-size">8.37 MB</dd>
+                  </div>
+                  <div>
+                    <dt>Minimum Android</dt>
+                    <dd>Android 8.0 (API 26)</dd>
+                  </div>
+                  <div>
+                    <dt>Total Unduhan</dt>
+                    <dd class="mono" id="aside-downloads">Memuat...</dd>
+                  </div>
+                  <div>
+                    <dt>Pengembang</dt>
+                    <dd class="creator-text">bayyzaid (Ubayzaid)</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div class="m3-beta-callout">
+                <strong>Catatan Beta:</strong> Nurra terus diperbarui. Jika menemukan bug atau punya saran fitur, kirim melalui <a href="https://github.com/Ubayzaid/Nurra/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>.
+              </div>
+            </aside>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Installation Steps -->
+    <section class="section" id="instalasi">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="m3-eyebrow">Cara Pasang</span>
+          <h2 class="section-title">Instal dalam 3 Langkah Mudah</h2>
+          <p class="section-sub">
+            Ikuti panduan singkat ini untuk memasang Nurra APK di perangkat Android Anda.
+          </p>
+        </div>
+
+        <div class="steps-grid">
+          <article class="m3-step-card reveal" style="--stagger: 0;">
+            <span class="step-pill">01</span>
+            <h3>Unduh File APK</h3>
+            <p>Ketuk tombol <strong>Unduh Nurra APK</strong> untuk mengunduh versi terbaru langsung dari GitHub Releases.</p>
+          </article>
+
+          <article class="m3-step-card reveal" style="--stagger: 1;">
+            <span class="step-pill">02</span>
+            <h3>Izinkan Sumber Aplikasi</h3>
+            <p>Buka file APK yang terunduh. Jika muncul peringatan, aktifkan opsi <em>"Izinkan dari sumber ini"</em> di setelan Android.</p>
+          </article>
+
+          <article class="m3-step-card reveal" style="--stagger: 2;">
+            <span class="step-pill">03</span>
+            <h3>Instal &amp; Mulai Ibadah</h3>
+            <p>Ketuk <strong>Instal</strong>, buka aplikasi Nurra, pilih lokasi Anda, dan aktifkan pengingat waktu salat.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Creator, Social Media & Donate by Tako Section -->
+    <section class="section section-community" id="komunitas">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="m3-eyebrow">Kreator &amp; Dukungan</span>
+          <h2 class="section-title">Terhubung &amp; Dukung bayyzaid</h2>
+          <p class="section-sub">
+            Ikuti perkembangan proyek Nurra di media sosial atau bantu dukung pengembangan aplikasi secara langsung melalui Tako.
+          </p>
+        </div>
+
+        <div class="community-bento">
+          <!-- Creator & GitHub Profile Tile -->
+          <a href="https://github.com/Ubayzaid" target="_blank" rel="noopener noreferrer" class="m3-community-card card-creator reveal" style="--stagger: 0;">
+            <div class="social-card-head">
+              <div class="creator-avatar-wrap">
+                <img id="creator-github-avatar" src="assets/github-avatar.jpg" alt="Foto Profil GitHub Ubayzaid" class="creator-avatar" />
+                <span class="gh-mini-badge" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>
+                </span>
+              </div>
+              <span class="social-arrow">↗</span>
+            </div>
+            <div class="social-card-body">
+              <span class="social-platform">Developer &amp; Designer</span>
+              <strong class="social-handle">bayyzaid • @Ubayzaid</strong>
+              <p>Pengembang di balik <strong>Nurra</strong>. Hanya bikin software &amp; website untuk open source.</p>
+            </div>
+            <span class="social-cta-pill creator-pill">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>
+              <span>Profil GitHub</span>
+            </span>
+          </a>
+
+          <!-- Instagram Card -->
+          <a href="https://www.instagram.com/sie.ubyyy_/" target="_blank" rel="noopener noreferrer" class="m3-community-card card-instagram reveal" style="--stagger: 1;">
+            <div class="social-card-head">
+              <span class="social-icon-wrap ig-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+              </span>
+              <span class="social-arrow">↗</span>
+            </div>
+            <div class="social-card-body">
+              <span class="social-platform">Instagram</span>
+              <strong class="social-handle">@sie.ubyyy_</strong>
+              <p>Lihat update desain, progres fitur baru, dan keseharian di balik layar.</p>
+            </div>
+            <span class="social-cta-pill">Ikuti di Instagram</span>
+          </a>
+
+          <!-- TikTok Card -->
+          <a href="https://www.tiktok.com/@bayyzaid" target="_blank" rel="noopener noreferrer" class="m3-community-card card-tiktok reveal" style="--stagger: 2;">
+            <div class="social-card-head">
+              <span class="social-icon-wrap tt-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3Z"/></svg>
+              </span>
+              <span class="social-arrow">↗</span>
+            </div>
+            <div class="social-card-body">
+              <span class="social-platform">TikTok</span>
+              <strong class="social-handle">@bayyzaid</strong>
+              <p>Tonton video demo antarmuka Nurra, tips Android, dan konten kreatif lainnya.</p>
+            </div>
+            <span class="social-cta-pill">Lihat TikTok</span>
+          </a>
+
+          <!-- Donate By Tako Card -->
+          <a href="https://tako.id/bayyzaid" target="_blank" rel="noopener noreferrer" class="m3-community-card card-tako reveal" style="--stagger: 3;">
+            <div class="social-card-head">
+              <span class="social-icon-wrap tako-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+              </span>
+              <span class="tako-badge">Dukung Kreator</span>
+            </div>
+            <div class="social-card-body">
+              <span class="social-platform">Donate By Tako</span>
+              <strong class="social-handle">tako.id/bayyzaid</strong>
+              <p>Suka dengan Nurra? Berikan dukungan atau traktir kopi agar pengembangan tetap berjalan lancar.</p>
+            </div>
+            <span class="social-cta-pill tako-pill">Donate via Tako ↗</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- M3 Expressive Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/logo.jpg" alt="Logo Nurra" class="footer-logo" />
+        <div>
+          <div class="footer-title">Nurra — Teman Ibadah dalam Keseharian</div>
+          <div class="footer-sub">Aplikasi Islami Android • Kotlin &amp; Material 3 Expressive</div>
+        </div>
+      </div>
+
+      <div class="footer-right">
+        <div class="footer-social-icons" aria-label="Tautan sosial media dan donasi">
+          <a href="https://www.instagram.com/sie.ubyyy_/"
+             target="_blank"
+             rel="noopener noreferrer"
+             class="footer-app-icon icon-ig"
+             title="Instagram @sie.ubyyy_"
+             aria-label="Instagram @sie.ubyyy_">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>
+          </a>
+          <a href="https://www.tiktok.com/@bayyzaid"
+             target="_blank"
+             rel="noopener noreferrer"
+             class="footer-app-icon icon-tt"
+             title="TikTok @bayyzaid"
+             aria-label="TikTok @bayyzaid">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15a6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.34-6.34V8.87a8.16 8.16 0 0 0 4.76 1.52v-3.4a4.85 4.85 0 0 1-1-.3Z"/></svg>
+          </a>
+          <a href="https://github.com/Ubayzaid/Nurra"
+             target="_blank"
+             rel="noopener noreferrer"
+             class="footer-app-icon icon-gh"
+             title="GitHub Ubayzaid/Nurra"
+             aria-label="GitHub Ubayzaid/Nurra">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>
+          </a>
+          <a href="https://tako.id/bayyzaid"
+             target="_blank"
+             rel="noopener noreferrer"
+             class="footer-pill pill-tako"
+             title="Donate by Tako (tako.id/bayyzaid)"
+             aria-label="Donate by Tako">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+            <span>Donate by Tako</span>
+          </a>
+        </div>
+
+        <div class="footer-credit-row">
+          <span class="created-chip">
+            <span class="crescent-float" aria-hidden="true">🌙</span>
+            Created by <strong>bayyzaid</strong>
+          </span>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Download Confirmation Toast -->
+  <div class="m3-snackbar" id="download-toast" role="status" aria-live="polite">
+    <img src="assets/logo.jpg" alt="" class="snackbar-logo" />
+    <div class="snackbar-text">
+      <strong>Mengunduh Nurra APK...</strong>
+      <span id="toast-msg">Terima kasih telah mencoba Nurra!</span>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
