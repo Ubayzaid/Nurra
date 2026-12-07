@@ -1,6 +1,10 @@
 package com.nurra.islamic.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,11 +34,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -43,7 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nurra.islamic.ui.components.PixelPreferenceDivider
+import androidx.core.content.ContextCompat
 import com.nurra.islamic.ui.components.PixelPreferenceGroup
 import com.nurra.islamic.ui.components.PixelSectionHeader
 import com.nurra.islamic.ui.components.PixelSwitchPreference
@@ -68,6 +72,50 @@ fun LocationSettingsScreen(
     val locationUiState by locationViewModel.uiState.collectAsState()
 
     val formattedDate = SimpleDateFormat("dd MMMM yyyy, HH:mm", Locale("id", "ID")).format(Date(activeLocation.updatedAt))
+
+    // Android Location Permission Launcher for Settings GPS detection
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val isGranted = permissions.values.any { it }
+        if (isGranted) {
+            locationViewModel.detectGpsLocation()
+            Toast.makeText(context, "Mendeteksi lokasi GPS...", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(context, "Izin lokasi ditolak. Silakan izinkan akses lokasi pada HP.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun requestLocationPermissionAndDetect() {
+        val hasFinePermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val hasCoarsePermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (hasFinePermission || hasCoarsePermission) {
+            locationViewModel.detectGpsLocation()
+            Toast.makeText(context, "Mendeteksi lokasi GPS...", Toast.LENGTH_SHORT).show()
+        } else {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        }
+    }
+
+    // Show error message if GPS detection fails
+    LaunchedEffect(locationUiState.errorMessage) {
+        locationUiState.errorMessage?.let { error ->
+            Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+        }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -157,7 +205,7 @@ fun LocationSettingsScreen(
                             }
 
                             Button(
-                                onClick = { locationViewModel.detectGpsLocation() },
+                                onClick = { requestLocationPermissionAndDetect() },
                                 enabled = !locationUiState.isGpsDetecting,
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(16.dp),
@@ -200,7 +248,7 @@ fun LocationSettingsScreen(
                         onCheckedChange = { enabled ->
                             settingsViewModel.toggleAutoLocation(enabled)
                             if (enabled) {
-                                locationViewModel.detectGpsLocation()
+                                requestLocationPermissionAndDetect()
                             }
                         }
                     )
