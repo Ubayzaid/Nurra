@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Nurra Website Script — GitHub Releases Sync, Animations & Mockup
+   Nurra Website Script — Material 3 Expressive & GitHub Releases Sync
    Created by bayyzaid
    ========================================================================== */
 
@@ -10,48 +10,37 @@
   const GITHUB_REPO = 'Nurra';
   const RELEASES_API = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
 
-  // Exact fallback matching Ubayzaid/Nurra v0.1.0-beta
+  // Exact fallback matching Ubayzaid/Nurra v1.0.7-beta
   const FALLBACK_RELEASE = {
-    tag_name: 'v0.1.0-beta',
-    name: 'Nurra v0.1.0-beta',
-    published_at: '2026-11-26T10:37:04Z',
-    html_url: 'https://github.com/Ubayzaid/Nurra/releases/tag/v0.1.0-beta',
+    tag_name: 'v1.0.7-beta',
+    name: 'Nurra v1.0.7-beta',
+    published_at: '2026-12-07T13:50:53Z',
+    html_url: 'https://github.com/Ubayzaid/Nurra/releases/tag/v1.0.7-beta',
     prerelease: true,
     assets: [
       {
-        name: 'Nurra-v0.1.0-beta.apk',
-        size: 3681341,
+        name: 'Nurra.v1.0.7-beta.apk',
+        size: 8775186,
         download_count: 0,
         browser_download_url:
-          'https://github.com/Ubayzaid/Nurra/releases/download/v0.1.0-beta/Nurra-v0.1.0-beta.apk',
+          'https://github.com/Ubayzaid/Nurra/releases/download/v1.0.7-beta/Nurra.v1.0.7-beta.apk',
       },
     ],
-    body: `# Nurra v0.1.0-beta
+    body: `# Nurra v1.0.7-beta
 
-🌙 **Selamat datang di Nurra Beta!**
+Pembaruan beta dengan penyempurnaan tampilan dan pengalaman penggunaan Nurra.
 
-Ini merupakan rilis beta pertama Nurra, aplikasi Islami yang dikembangkan untuk membantu aktivitas ibadah sehari-hari dengan tampilan Android modern berbasis Material 3.
+### ✨ What's New
+- Penyempurnaan tampilan Navigation Bar agar lebih bersih dan konsisten.
+- Navigasi tanggal jadwal salat kini dapat berpindah ke hari sebelumnya dan berikutnya.
+- Jadwal salat diperbarui mengikuti tanggal yang dipilih.
+- Tampilan daftar jadwal salat lebih minimalis.
+- Penghapusan ikon notifikasi pada waktu Imsak dan Terbit.
 
-## ✨ Fitur
-
-- Beranda dengan informasi jadwal salat dan hitung mundur waktu salat.
-- Jadwal salat berdasarkan lokasi.
-- Integrasi jadwal salat menggunakan myQuran API v3.
-- Pengingat waktu salat melalui notifikasi.
-- Tombol tindakan notifikasi untuk menandai sudah salat dan mengingatkan kembali.
-- Pengaturan tampilan Light, Dark, Dynamic Color, dan AMOLED.
-- Pengaturan lokasi dan notifikasi.
-- Fitur Al-Qur'an dan pengelolaan data offline.
-
-## 🎨 Tampilan
-
-- Menggunakan Jetpack Compose dan Material 3.
-- Mendukung tema mengikuti sistem Android.
-- Tampilan dirancang agar nyaman digunakan sehari-hari.
-
-## 🧪 Status Beta
-
-Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih memiliki bug atau belum berjalan sempurna.`,
+### 🔧 Improvements
+- Peningkatan konsistensi tampilan Material 3 Expressive.
+- Penyempurnaan pengalaman navigasi di halaman Beranda.
+- Perbaikan beberapa elemen antarmuka.`,
   };
 
   /* ------------------------------------------------------------------------
@@ -81,11 +70,10 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
         year: 'numeric',
       }).format(date);
     } catch {
-      return '26 November 2026';
+      return '7 Desember 2026';
     }
   }
 
-  // Minimal, safe Markdown renderer for GitHub release notes
   function renderReleaseMarkdown(md) {
     if (!md) return '<p>Tidak ada catatan rilis.</p>';
     const lines = md.replace(/\r\n/g, '\n').split('\n');
@@ -119,7 +107,6 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
         closeList();
         html += `<h4>${formatInline(line.slice(3))}</h4>`;
       } else if (line.startsWith('# ')) {
-        // Skip duplicate top-level title if it repeats release title
         closeList();
       } else if (line.startsWith('- ') || line.startsWith('* ')) {
         if (!inList) {
@@ -179,7 +166,7 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
     setText('release-title', release.name || `Nurra ${versionTag}`);
     setText('release-date', `Dirilis pada ${releaseDateText} • Platform Android`);
     setText('release-asset-name', apkAsset.name);
-    setText('release-asset-meta', `${sizeLabel} • Ketuk untuk unduh langsung`);
+    setText('release-asset-meta', `${sizeLabel} • Ketuk untuk unduh APK`);
     setText('aside-filename', apkAsset.name);
     setText('aside-version', cleanVersion);
     setText('aside-size', sizeLabel);
@@ -197,7 +184,6 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
   }
 
   async function syncGitHubReleases() {
-    // Render fallback immediately so page never shows empty placeholders
     applyReleaseData(FALLBACK_RELEASE, 0, false);
 
     try {
@@ -219,16 +205,16 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
 
       applyReleaseData(latest, totalDownloads, true);
     } catch {
-      // Silently keep fallback data when offline or rate-limited
+      // Keep fallback data if offline or rate-limited
     }
   }
 
   /* ------------------------------------------------------------------------
-     Theme Switcher (Dark / Light / AMOLED)
+     M3 Segmented Theme Switcher (Light / Dark / AMOLED)
      ------------------------------------------------------------------------ */
   function initThemeSwitcher() {
     const html = document.documentElement;
-    const buttons = document.querySelectorAll('.theme-btn');
+    const buttons = document.querySelectorAll('.seg-btn');
     const mockLabel = document.getElementById('mock-theme-label');
     const themeNames = { light: 'Light', dark: 'Dark', amoled: 'AMOLED' };
 
@@ -238,7 +224,7 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
       try {
         localStorage.setItem('nurra-web-theme', valid);
       } catch {
-        // Ignore storage errors
+        // Ignore storage error
       }
       buttons.forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.themeValue === valid);
@@ -264,11 +250,11 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
   }
 
   /* ------------------------------------------------------------------------
-     Interactive Phone Mockup (Tabs, Live Countdown & 3D Tilt)
+     Interactive Phone Mockup (Tabs, Date Switcher, Live Clock & 3D Tilt)
      ------------------------------------------------------------------------ */
   function initPhoneMockup() {
-    // Tabs inside phone screen
-    const tabs = document.querySelectorAll('.mock-tab');
+    // Segmented Tabs inside mockup
+    const tabs = document.querySelectorAll('.mock-seg');
     const panels = {
       salat: document.getElementById('mock-panel-salat'),
       quran: document.getElementById('mock-panel-quran'),
@@ -284,16 +270,84 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
       });
     });
 
-    // Live ticking prayer countdown & clock
-    const countdownEl = document.getElementById('mock-countdown');
-    const clockEl = document.getElementById('mock-clock');
-    let remainingSeconds = 2 * 3600 + 27 * 60 + 44;
+    // Interactive Prayer Date Navigation (v1.0.7-beta)
+    let dayOffset = 0;
+    const dateLabelEl = document.getElementById('mock-date-label');
+    const rowsContainer = document.getElementById('mock-prayer-rows');
+    const prevBtn = document.getElementById('mock-prev-day');
+    const nextBtn = document.getElementById('mock-next-day');
+
+    const baseTimes = [
+      { name: 'Imsak', h: 4, m: 2, notif: false, muted: true },
+      { name: 'Subuh', h: 4, m: 12, notif: true, active: true },
+      { name: 'Dzuhur', h: 11, m: 46, notif: true },
+      { name: 'Ashar', h: 15, m: 10, notif: true },
+      { name: 'Maghrib', h: 17, m: 58, notif: true },
+      { name: 'Isya', h: 19, m: 12, notif: true },
+    ];
 
     const pad = (n) => String(n).padStart(2, '0');
 
+    const renderDaySchedule = () => {
+      const d = new Date();
+      d.setDate(d.getDate() + dayOffset);
+      const dayName = new Intl.DateTimeFormat('id-ID', { weekday: 'long' }).format(d);
+      const shortDate = new Intl.DateTimeFormat('id-ID', {
+        day: 'numeric',
+        month: 'short',
+      }).format(d);
+
+      if (dateLabelEl) {
+        if (dayOffset === 0) dateLabelEl.textContent = `Hari Ini • ${dayName}`;
+        else if (dayOffset === 1) dateLabelEl.textContent = `Besok • ${shortDate}`;
+        else if (dayOffset === -1) dateLabelEl.textContent = `Kemarin • ${shortDate}`;
+        else dateLabelEl.textContent = `${dayName} • ${shortDate}`;
+      }
+
+      if (rowsContainer) {
+        rowsContainer.innerHTML = baseTimes
+          .map((item) => {
+            const totalMin = item.h * 60 + item.m + dayOffset;
+            const hh = Math.floor(totalMin / 60);
+            const mm = ((totalMin % 60) + 60) % 60;
+            const cls = [
+              'p-row',
+              item.muted ? 'muted' : '',
+              dayOffset === 0 && item.active ? 'active-next' : '',
+            ]
+              .filter(Boolean)
+              .join(' ');
+            const label = item.notif ? `${item.name} 🔔` : item.name;
+            return `<div class="${cls}"><span>${label}</span><span class="mono">${pad(hh)}:${pad(mm)}</span></div>`;
+          })
+          .join('');
+      }
+    };
+
+    if (prevBtn) {
+      prevBtn.addEventListener('click', () => {
+        dayOffset = Math.max(-7, dayOffset - 1);
+        renderDaySchedule();
+      });
+    }
+
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        dayOffset = Math.min(7, dayOffset + 1);
+        renderDaySchedule();
+      });
+    }
+
+    renderDaySchedule();
+
+    // Live countdown & clock
+    const countdownEl = document.getElementById('mock-countdown');
+    const clockEl = document.getElementById('mock-clock');
+    let remainingSeconds = 7 * 3600 + 14 * 60 + 22;
+
     const tick = () => {
       if (countdownEl) {
-        remainingSeconds = remainingSeconds > 0 ? remainingSeconds - 1 : 3 * 3600;
+        remainingSeconds = remainingSeconds > 0 ? remainingSeconds - 1 : 4 * 3600;
         const h = Math.floor(remainingSeconds / 3600);
         const m = Math.floor((remainingSeconds % 3600) / 60);
         const s = remainingSeconds % 60;
@@ -308,15 +362,15 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
     tick();
     setInterval(tick, 1000);
 
-    // Subtle 3D tilt on pointer move
+    // Subtle 3D tilt on desktop pointers
     const phone = document.getElementById('phone-device');
-    const wrap = document.querySelector('.hero-mockup-wrap');
+    const wrap = document.querySelector('.hero-mockup-col');
     if (phone && wrap && window.matchMedia('(pointer: fine)').matches) {
       wrap.addEventListener('mousemove', (e) => {
         const rect = wrap.getBoundingClientRect();
         const x = (e.clientX - rect.left) / rect.width - 0.5;
         const y = (e.clientY - rect.top) / rect.height - 0.5;
-        phone.style.transform = `rotateY(${x * 14}deg) rotateX(${-y * 12}deg)`;
+        phone.style.transform = `rotateY(${x * 13}deg) rotateX(${-y * 11}deg)`;
       });
       wrap.addEventListener('mouseleave', () => {
         phone.style.transform = 'rotateY(0deg) rotateX(0deg)';
@@ -325,7 +379,7 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
   }
 
   /* ------------------------------------------------------------------------
-     Hero Starlight Particle Canvas
+     Hero Starlight Particles
      ------------------------------------------------------------------------ */
   function initParticles() {
     const canvas = document.getElementById('hero-particles');
@@ -342,16 +396,16 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
     const resize = () => {
       const parent = canvas.parentElement;
       width = canvas.width = parent ? parent.clientWidth : window.innerWidth;
-      height = canvas.height = parent ? parent.clientHeight : 650;
-      const count = Math.min(48, Math.max(18, Math.floor(width / 28)));
+      height = canvas.height = parent ? parent.clientHeight : 620;
+      const count = Math.min(42, Math.max(16, Math.floor(width / 30)));
       particles = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        r: Math.random() * 2.1 + 0.8,
-        vx: (Math.random() - 0.5) * 0.28,
-        vy: -Math.random() * 0.35 - 0.12,
-        alpha: Math.random() * 0.55 + 0.2,
-        gold: Math.random() > 0.42,
+        r: Math.random() * 2 + 0.8,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: -Math.random() * 0.32 - 0.1,
+        alpha: Math.random() * 0.5 + 0.18,
+        gold: Math.random() > 0.45,
       }));
     };
 
@@ -372,7 +426,7 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fillStyle = p.gold
           ? `rgba(247, 195, 72, ${p.alpha})`
-          : `rgba(34, 197, 94, ${p.alpha * 0.85})`;
+          : `rgba(107, 224, 141, ${p.alpha * 0.85})`;
         ctx.fill();
       }
       requestAnimationFrame(draw);
@@ -384,20 +438,18 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
   }
 
   /* ------------------------------------------------------------------------
-     Scroll Reveal, Navbar & Download Toast
+     Scroll Reveal, Top App Bar, Mobile Sheet & Snackbar
      ------------------------------------------------------------------------ */
   function initUIEffects() {
-    // Navbar scroll state
     const navbar = document.getElementById('navbar');
     const onScroll = () => {
       if (navbar) {
-        navbar.classList.toggle('scrolled', window.scrollY > 18);
+        navbar.classList.toggle('scrolled', window.scrollY > 14);
       }
     };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
 
-    // Mobile drawer
     const menuBtn = document.getElementById('mobile-menu-btn');
     const drawer = document.getElementById('mobile-drawer');
     if (menuBtn && drawer) {
@@ -413,7 +465,6 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
       });
     }
 
-    // Scroll reveal
     const reveals = document.querySelectorAll('.reveal');
     if ('IntersectionObserver' in window) {
       const observer = new IntersectionObserver(
@@ -425,14 +476,13 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
             }
           });
         },
-        { threshold: 0.12 }
+        { threshold: 0.1 }
       );
       reveals.forEach((el) => observer.observe(el));
     } else {
       reveals.forEach((el) => el.classList.add('is-visible'));
     }
 
-    // Download toast feedback
     const toast = document.getElementById('download-toast');
     const toastMsg = document.getElementById('toast-msg');
     let toastTimer = null;
@@ -440,7 +490,7 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
     document.querySelectorAll('[data-download-trigger="true"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         if (!toast) return;
-        const version = document.getElementById('stat-version')?.textContent || 'v0.1.0-beta';
+        const version = document.getElementById('stat-version')?.textContent || 'v1.0.7-beta';
         if (toastMsg) {
           toastMsg.textContent = `Mengambil Nurra (${version}) dari GitHub Releases.`;
         }
@@ -453,6 +503,23 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
     });
   }
 
+  async function syncGitHubProfile() {
+    const avatarEl = document.getElementById('creator-github-avatar');
+    if (!avatarEl) return;
+    try {
+      const response = await fetch(`https://api.github.com/users/${GITHUB_OWNER}`, {
+        headers: { Accept: 'application/vnd.github+json' },
+      });
+      if (!response.ok) return;
+      const profile = await response.json();
+      if (profile && profile.avatar_url) {
+        avatarEl.src = profile.avatar_url;
+      }
+    } catch {
+      // Keep local assets/github-avatar.jpg when offline
+    }
+  }
+
   /* ------------------------------------------------------------------------
      Boot
      ------------------------------------------------------------------------ */
@@ -462,5 +529,6 @@ Nurra masih dalam tahap pengembangan dan pengujian. Beberapa fitur mungkin masih
     initParticles();
     initUIEffects();
     syncGitHubReleases();
+    syncGitHubProfile();
   });
 })();
