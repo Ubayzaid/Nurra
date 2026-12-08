@@ -281,15 +281,21 @@ fun AppUpdateScreen(
                             if (topRelease != null) {
                                 val remoteTag = topRelease.tagName ?: "v$currentVersion"
                                 val cmp = UpdateVersionUtils.compare(currentVersion, remoteTag)
-                                val downloadUrl = topRelease.htmlUrl
-                                    ?: topRelease.assets?.firstOrNull()?.browserDownloadUrl
-                                    ?: "https://github.com/ubayzaid/Nurra/releases"
+                                val apkAsset = topRelease.assets?.firstOrNull {
+                                    it.browserDownloadUrl?.endsWith(".apk", ignoreCase = true) == true
+                                } ?: topRelease.assets?.firstOrNull()
+
+                                val downloadUrl = apkAsset?.browserDownloadUrl ?: topRelease.htmlUrl ?: "https://github.com/ubayzaid/Nurra/releases"
 
                                 if (cmp < 0) {
                                     // Remote is newer
                                     updateStatusType = 1
                                     updateStatusTitle = "🎉 Pembaruan $remoteTag Tersedia!"
-                                    updateStatusMessage = "Versi baru $remoteTag telah dirilis di GitHub! Silakan perbarui aplikasi Anda untuk menikmati fitur dan perbaikan terbaru."
+                                    updateStatusMessage = if (apkAsset?.browserDownloadUrl != null) {
+                                        "Versi baru $remoteTag telah dirilis di GitHub! Klik tombol di bawah untuk mengunduh dan memasang APK langsung."
+                                    } else {
+                                        "Versi baru $remoteTag dirilis di GitHub, namun belum ada file APK terlampir. Anda dapat memeriksa rilis di browser."
+                                    }
                                     downloadApkUrl = downloadUrl
                                 } else if (cmp == 0) {
                                     // Installed == Remote
@@ -580,58 +586,105 @@ fun AppUpdateScreen(
         coroutineScope.launch {
             isDownloadingApk = true
             downloadProgressFloat = 0f
-            downloadStatusMessage = "Menghubungi server..."
+            downloadStatusMessage = "Menghubungi server GitHub untuk mengunduh APK..."
+
+            var errorMessageLocal: String? = null
 
             val downloadedFile = withContext(Dispatchers.IO) {
                 try {
-                    val url = URL(apkUrl)
-                    val connection = url.openConnection() as HttpURLConnection
-                    connection.connect()
+                    val client = okhttp3.OkHttpClient.Builder()
+                        .followRedirects(true)
+                        .followSslRedirects(true)
+                        .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+                        .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+                        .build()
 
-                    if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                    val request = okhttp3.Request.Builder()
+                        .url(apkUrl)
+                        .header("User-Agent", "Nurra-Android-App")
+                        .build()
+
+                    val response = client.newCall(request).execute()
+
+                    if (!response.isSuccessful || response.body == null) {
+                        errorMessageLocal = "Gagal mengunduh file dari server (HTTP ${response.code})"
                         return@withContext null
                     }
 
-                    val fileLength = connection.contentLength
-                    val destFile = File(context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "Nurra_Update.apk")
+                    val body = response.body!!
+                    val fileLength = body.contentLength()
 
-                    val input = connection.inputStream
-                    val output = java.io.FileOutputStream(destFile)
+                    val destFile = File(
+                        context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS),
+                        "Nurra_Update.apk"
+                    )
 
-                    val data = ByteArray(8192)
-                    var total: Long = 0
-                    var count: Int
+                    if (destFile.exists()) {
+                        destFile.delete()
+                    }
 
-                    while (input.read(data).also { count = it } != -1) {
-                        total += count
+                    val inputStream = body.byteStream()
+                    val outputStream = java.io.FileOutputStream(destFile)
+
+                    val buffer = ByteArray(8192)
+                    var totalBytesRead: Long = 0
+                    var bytesRead: Int
+
+                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
+                        totalBytesRead += bytesRead
                         if (fileLength > 0) {
-                            val progress = total.toFloat() / fileLength.toFloat()
+                            val progress = totalBytesRead.toFloat() / fileLength.toFloat()
                             withContext(Dispatchers.Main) {
                                 downloadProgressFloat = progress
                                 val percent = (progress * 100).toInt()
-                                downloadStatusMessage = "Mengunduh APK ($percent%)..."
+                                val mbDownloaded = "%.1f".format(totalBytesRead / (1024.0 * 1024.0))
+                                val mbTotal = "%.1f".format(fileLength / (1024.0 * 1024.0))
+                                downloadStatusMessage = "Mengunduh APK: $percent% ($mbDownloaded MB / $mbTotal MB)"
+                            }
+                        } else {
+                            withContext(Dispatchers.Main) {
+                                val mbDownloaded = "%.1f".format(totalBytesRead / (1024.0 * 1024.0))
+                                downloadStatusMessage = "Mengunduh APK: $mbDownloaded MB"
                             }
                         }
-                        output.write(data, 0, count)
+                        outputStream.write(buffer, 0, bytesRead)
                     }
 
-                    output.flush()
-                    output.close()
-                    input.close()
+                    outputStream.flush()
+                    outputStream.close()
+                    inputStream.close()
+                    body.close()
+
                     destFile
                 } catch (e: Exception) {
                     e.printStackTrace()
+                    errorMessageLocal = "Gagal mengunduh: ${e.message}"
                     null
                 }
             }
 
             isDownloadingApk = false
 
-            if (downloadedFile != null && downloadedFile.exists()) {
-                Toast.makeText(context, "Unduhan APK selesai! Membuka pamasang paket...", Toast.LENGTH_SHORT).show()
-                installApkFile(context, downloadedFile)
+            if (downloadedFile != null && downloadedFile.exists() && downloadedFile.length() > 500_000L) {
+                val archiveInfo = try {
+                    context.packageManager.getPackageArchiveInfo(downloadedFile.absolutePath, 0)
+                } catch (e: Exception) {
+                    null
+                }
+
+                if (archiveInfo != null && !archiveInfo.packageName.isNullOrBlank()) {
+                    Toast.makeText(context, "Unduhan APK selesai! Membuka pamasang paket...", Toast.LENGTH_SHORT).show()
+                    installApkFile(context, downloadedFile)
+                } else {
+                    Toast.makeText(
+                        context,
+                        "File unduhan bukan paket APK Android yang valid. Tautan Rilis GitHub mungkin belum memiliki file .apk terlampir.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             } else {
-                Toast.makeText(context, "Gagal mengunduh APK. Silakan periksa koneksi internet.", Toast.LENGTH_LONG).show()
+                val msg = errorMessageLocal ?: "File unduhan terlalu kecil atau tidak lengkap. Silakan coba lagi."
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
             }
         }
     }

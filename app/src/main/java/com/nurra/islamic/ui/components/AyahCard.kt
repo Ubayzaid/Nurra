@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
@@ -127,7 +125,7 @@ fun AyahItemCard(
     ayah: Ayah,
     fontSizeSp: Float = 24f,
     isPureArabicMode: Boolean = false,
-    onBookmarkToggle: () -> Unit,
+    onBookmarkToggle: (() -> Unit)? = null,
     onPlayAudio: () -> Unit,
     onShare: () -> Unit,
     modifier: Modifier = Modifier
@@ -152,7 +150,7 @@ fun AyahItemCard(
                 .fillMaxWidth()
                 .padding(18.dp)
         ) {
-            // Verse Header Bar with Number Badge & Action Buttons
+            // Verse Header Bar with Number Badge & Action Buttons (Play & Share only)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -180,21 +178,13 @@ fun AyahItemCard(
                     )
                 }
 
-                // Action Icons (Play, Bookmark, Share)
+                // Action Icons (Play & Share)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onPlayAudio, modifier = Modifier.size(36.dp)) {
                         Icon(
                             imageVector = Icons.Default.PlayArrow,
                             contentDescription = "Putar Audio",
                             tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    IconButton(onClick = onBookmarkToggle, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            imageVector = if (ayah.isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                            contentDescription = "Bookmark",
-                            tint = if (ayah.isBookmarked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
