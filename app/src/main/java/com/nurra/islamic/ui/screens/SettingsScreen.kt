@@ -51,13 +51,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.nurra.islamic.repository.AppThemeMode
 import com.nurra.islamic.viewmodel.SettingsViewModel
 
 private data class PixelSettingsItem(
     val title: String,
-    val subtitle: String,
     val icon: ImageVector,
     val onClick: () -> Unit
 )
@@ -74,22 +71,7 @@ fun SettingsScreen(
     onNavigateToAbout: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val settings by viewModel.settings.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
-
-    val activeThemeSubtitle = when {
-        settings.isAmoledBlackEnabled -> "AMOLED Black (#000000) • Hitam Pekat"
-        settings.themeMode == AppThemeMode.SYSTEM -> "System Default (Sesuai HP)"
-        settings.themeMode == AppThemeMode.LIGHT -> "Mode Terang (Light)"
-        settings.themeMode == AppThemeMode.DARK -> "Mode Gelap (Dark)"
-        else -> "Mengikuti Preferensi Tema"
-    }
-
-    val notifSubtitle = if (settings.isAdhanNotificationEnabled) {
-        "Pengingat adzan aktif (5 waktu)"
-    } else {
-        "Pengingat adzan dinonaktifkan"
-    }
 
     val allCategories = remember(
         onNavigateToAppearance,
@@ -97,17 +79,15 @@ fun SettingsScreen(
         onNavigateToNotification,
         onNavigateToStorage,
         onNavigateToUpdate,
-        onNavigateToAbout,
-        activeThemeSubtitle,
-        notifSubtitle
+        onNavigateToAbout
     ) {
         listOf(
-            PixelSettingsItem("Tampilan", activeThemeSubtitle, Icons.Default.Palette, onNavigateToAppearance),
-            PixelSettingsItem("Lokasi & Jadwal Salat", "Lokasi aktif, zona waktu, ID wilayah Kemenag", Icons.Default.LocationOn, onNavigateToLocationPicker),
-            PixelSettingsItem("Notifikasi & Pengingat", notifSubtitle, Icons.Default.Notifications, onNavigateToNotification),
-            PixelSettingsItem("Data & Penyimpanan", "Cache Al-Qur'an, unduhan offline & riwayat", Icons.Default.Storage, onNavigateToStorage),
-            PixelSettingsItem("Pembaruan Aplikasi", "Versi 1.0.6-beta • Periksa rilis GitHub", Icons.Default.SystemUpdate, onNavigateToUpdate),
-            PixelSettingsItem("Tentang Nurra", "Informasi aplikasi, pengembang, lisensi & privasi", Icons.Default.Info, onNavigateToAbout)
+            PixelSettingsItem("Tampilan", Icons.Default.Palette, onNavigateToAppearance),
+            PixelSettingsItem("Lokasi & Jadwal Salat", Icons.Default.LocationOn, onNavigateToLocationPicker),
+            PixelSettingsItem("Notifikasi & Pengingat", Icons.Default.Notifications, onNavigateToNotification),
+            PixelSettingsItem("Data & Penyimpanan", Icons.Default.Storage, onNavigateToStorage),
+            PixelSettingsItem("Pembaruan Aplikasi", Icons.Default.SystemUpdate, onNavigateToUpdate),
+            PixelSettingsItem("Tentang Nurra", Icons.Default.Info, onNavigateToAbout)
         )
     }
 
@@ -116,8 +96,7 @@ fun SettingsScreen(
             allCategories
         } else {
             allCategories.filter { item ->
-                item.title.contains(searchQuery.trim(), ignoreCase = true) ||
-                        item.subtitle.contains(searchQuery.trim(), ignoreCase = true)
+                item.title.contains(searchQuery.trim(), ignoreCase = true)
             }
         }
     }
@@ -186,7 +165,7 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            // 2. Pixel Grouped Preference List Container
+            // 2. Clean Grouped Settings List (Title Only, No Subtitles!)
             item {
                 if (filteredCategories.isEmpty()) {
                     Box(
@@ -229,9 +208,8 @@ fun SettingsScreen(
                                 .padding(vertical = 6.dp)
                         ) {
                             filteredCategories.forEachIndexed { index, category ->
-                                PixelPreferenceListItem(
+                                PixelPreferenceMainItem(
                                     title = category.title,
-                                    subtitle = category.subtitle,
                                     icon = category.icon,
                                     onClick = category.onClick
                                 )
@@ -239,7 +217,7 @@ fun SettingsScreen(
                                 if (index < filteredCategories.lastIndex) {
                                     HorizontalDivider(
                                         modifier = Modifier.padding(start = 72.dp, end = 20.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                                         thickness = 0.8.dp
                                     )
                                 }
@@ -253,9 +231,8 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun PixelPreferenceListItem(
+private fun PixelPreferenceMainItem(
     title: String,
-    subtitle: String,
     icon: ImageVector,
     onClick: () -> Unit
 ) {
@@ -267,7 +244,7 @@ private fun PixelPreferenceListItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // Circular M3 Icon Badge
@@ -289,23 +266,13 @@ private fun PixelPreferenceListItem(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
 
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.NavigateNext,

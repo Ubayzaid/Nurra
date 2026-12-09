@@ -1,7 +1,7 @@
 package com.nurra.islamic.ui.screens
 
 import android.content.Intent
-import android.media.MediaPlayer
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -51,11 +51,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -72,11 +70,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nurra.islamic.model.Surah
+import com.nurra.islamic.audio.MurottalAudioService
+import com.nurra.islamic.audio.MurottalPlayerManager
 import com.nurra.islamic.ui.components.AyahItemCard
 import com.nurra.islamic.ui.theme.ArabicHeaderTextStyle
 import com.nurra.islamic.viewmodel.QuranViewModel
-import kotlinx.coroutines.delay
 
 data class QariOption(
     val id: String,
@@ -138,7 +136,7 @@ private fun sanitizeQuranicArabicText(rawText: String): String {
         .trim()
 }
 
-private fun formatTime(millis: Int): String {
+private fun formatTime(millis: Long): String {
     val totalSeconds = millis / 1000
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
@@ -155,6 +153,7 @@ fun SurahDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val playerManager = remember(context) { MurottalPlayerManager.getInstance(context) }
 
     LaunchedEffect(surahId) {
         viewModel.selectSurah(surahId)
@@ -164,88 +163,31 @@ fun SurahDetailScreen(
     val ayahs by viewModel.currentAyahs.collectAsState()
 
     var isPureArabicMode by remember { mutableStateOf(false) }
-    var selectedQari by remember { mutableStateOf(AVAILABLE_QARIS.first()) }
     var showQariBottomSheet by remember { mutableStateOf(false) }
 
-    var isPlayingAudio by remember { mutableStateOf(false) }
-    var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    val isPlayingAudio by playerManager.isPlaying.collectAsState()
+    val currentPositionMs by playerManager.currentPositionMs.collectAsState()
+    val totalDurationMs by playerManager.durationMs.collectAsState()
+    val activeSurahId by playerManager.currentSurahId.collectAsState()
+    val activeQari by playerManager.selectedQari.collectAsState()
 
-    var currentPositionMs by remember { mutableIntStateOf(0) }
-    var totalDurationMs by remember { mutableIntStateOf(0) }
-
-    DisposableEffect(surahId) {
-        onDispose {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-            mediaPlayer = null
-            isPlayingAudio = false
-        }
-    }
-
-    // Progress update ticker
-    LaunchedEffect(isPlayingAudio) {
-        while (isPlayingAudio && mediaPlayer != null) {
-            try {
-                mediaPlayer?.let { player ->
-                    if (player.isPlaying) {
-                        currentPositionMs = player.currentPosition
-                        totalDurationMs = player.duration.coerceAtLeast(1)
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-            delay(500)
-        }
-    }
+    val selectedQari = AVAILABLE_QARIS.find { it.id == activeQari.id } ?: AVAILABLE_QARIS.first()
+    val isThisSurahActive = activeSurahId == surahId
 
     fun toggleSurahAudio() {
         val currentSurah = surah ?: return
-        if (isPlayingAudio) {
-            mediaPlayer?.pause()
-            isPlayingAudio = false
-            Toast.makeText(context, "Audio Murottal dijeda", Toast.LENGTH_SHORT).show()
-        } else {
-            try {
-                if (mediaPlayer == null) {
-                    val formattedNumber = "%03d".format(currentSurah.id)
-                    val audioUrl = "${selectedQari.baseUrl}$formattedNumber.mp3"
-
-                    mediaPlayer = MediaPlayer().apply {
-                        setDataSource(audioUrl)
-                        setOnPreparedListener {
-                            start()
-                            isPlayingAudio = true
-                            currentPositionMs = currentPosition
-                            totalDurationMs = duration.coerceAtLeast(1)
-                            Toast.makeText(context, "Memutar Murottal ${currentSurah.nameLatin} (${selectedQari.name})", Toast.LENGTH_SHORT).show()
-                        }
-                        setOnCompletionListener {
-                            isPlayingAudio = false
-                            currentPositionMs = totalDurationMs
-                            Toast.makeText(context, "Audio Surah selesai", Toast.LENGTH_SHORT).show()
-                        }
-                        setOnErrorListener { mp, what, extra ->
-                            isPlayingAudio = false
-                            mediaPlayer?.release()
-                            mediaPlayer = null
-                            Toast.makeText(context, "Gagal memutar audio dari server. Silakan periksa koneksi.", Toast.LENGTH_SHORT).show()
-                            true
-                        }
-                        prepareAsync()
-                    }
-                } else {
-                    mediaPlayer?.start()
-                    isPlayingAudio = true
-                    Toast.makeText(context, "Melanjutkan murottal", Toast.LENGTH_SHORT).show()
-                }
-            } catch (e: Exception) {
-                isPlayingAudio = false
-                mediaPlayer?.release()
-                mediaPlayer = null
-                Toast.makeText(context, "Gagal memutar audio: ${e.message}", Toast.LENGTH_SHORT).show()
+        try {
+            val serviceIntent = Intent(context, MurottalAudioService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(serviceIntent)
+            } else {
+                context.startService(serviceIntent)
             }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
+
+        playerManager.togglePlayPause(currentSurah.id, currentSurah.nameLatin)
     }
 
     Scaffold(
@@ -312,7 +254,7 @@ fun SurahDetailScreen(
         },
         bottomBar = {
             // INTEGRATED BOTTOM AUDIO PLAYER (Clean & Compact: Qari Selection Pill on LEFT, Duration & Play Button on RIGHT)
-            surah?.let { _ ->
+            surah?.let { s ->
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -372,7 +314,7 @@ fun SurahDetailScreen(
 
                         // RIGHT SIDE: Duration Text + Play/Pause Button [▶]
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (totalDurationMs > 0 || isPlayingAudio) {
+                            if (isThisSurahActive && (totalDurationMs > 0 || isPlayingAudio)) {
                                 Text(
                                     text = "${formatTime(currentPositionMs)} / ${formatTime(totalDurationMs)}",
                                     style = MaterialTheme.typography.labelSmall,
@@ -391,7 +333,7 @@ fun SurahDetailScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = if (isPlayingAudio) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    imageVector = if (isThisSurahActive && isPlayingAudio) Icons.Default.Pause else Icons.Default.PlayArrow,
                                     contentDescription = "Putar Audio",
                                     tint = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.size(24.dp)
@@ -443,12 +385,6 @@ fun SurahDetailScreen(
                                 IconButton(
                                     onClick = {
                                         if (s.id > 1) {
-                                            mediaPlayer?.stop()
-                                            mediaPlayer?.release()
-                                            mediaPlayer = null
-                                            isPlayingAudio = false
-                                            currentPositionMs = 0
-                                            totalDurationMs = 0
                                             viewModel.selectSurah(s.id - 1)
                                         }
                                     },
@@ -467,12 +403,6 @@ fun SurahDetailScreen(
                                 IconButton(
                                     onClick = {
                                         if (s.id < 114) {
-                                            mediaPlayer?.stop()
-                                            mediaPlayer?.release()
-                                            mediaPlayer = null
-                                            isPlayingAudio = false
-                                            currentPositionMs = 0
-                                            totalDurationMs = 0
                                             viewModel.selectSurah(s.id + 1)
                                         }
                                     },
@@ -608,13 +538,9 @@ fun SurahDetailScreen(
         QariSelectionBottomSheet(
             selectedQari = selectedQari,
             onSelectQari = { qari ->
-                selectedQari = qari
-                mediaPlayer?.stop()
-                mediaPlayer?.release()
-                mediaPlayer = null
-                isPlayingAudio = false
-                currentPositionMs = 0
-                totalDurationMs = 0
+                val audioQari = com.nurra.islamic.audio.AVAILABLE_QARIS.find { it.id == qari.id }
+                    ?: com.nurra.islamic.audio.AVAILABLE_QARIS.first()
+                playerManager.setQari(audioQari)
                 showQariBottomSheet = false
                 Toast.makeText(context, "Qari Murottal diubah ke ${qari.name}", Toast.LENGTH_SHORT).show()
             },
