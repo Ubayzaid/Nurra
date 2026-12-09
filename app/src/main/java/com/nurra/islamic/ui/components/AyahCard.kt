@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -126,7 +125,7 @@ fun AyahItemCard(
     fontSizeSp: Float = 24f,
     isPureArabicMode: Boolean = false,
     onBookmarkToggle: (() -> Unit)? = null,
-    onPlayAudio: () -> Unit,
+    onPlayAudio: (() -> Unit)? = null,
     onShare: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -150,7 +149,7 @@ fun AyahItemCard(
                 .fillMaxWidth()
                 .padding(18.dp)
         ) {
-            // Verse Header Bar with Number Badge & Action Buttons (Play & Share only)
+            // Verse Header Bar with Number Badge & Share Action Button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -178,23 +177,13 @@ fun AyahItemCard(
                     )
                 }
 
-                // Action Icons (Play & Share)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onPlayAudio, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.PlayArrow,
-                            contentDescription = "Putar Audio",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    IconButton(onClick = onShare, modifier = Modifier.size(36.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = "Bagikan",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                // Action Icon (Share only)
+                IconButton(onClick = onShare, modifier = Modifier.size(36.dp)) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = "Bagikan",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 

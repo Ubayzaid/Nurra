@@ -44,8 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -220,6 +218,13 @@ fun SurahDetailScreen(
                             currentPositionMs = totalDurationMs
                             Toast.makeText(context, "Audio Surah selesai", Toast.LENGTH_SHORT).show()
                         }
+                        setOnErrorListener { mp, what, extra ->
+                            isPlayingAudio = false
+                            mediaPlayer?.release()
+                            mediaPlayer = null
+                            Toast.makeText(context, "Gagal memutar audio dari server", Toast.LENGTH_SHORT).show()
+                            true
+                        }
                         prepareAsync()
                     }
                 } else {
@@ -228,6 +233,9 @@ fun SurahDetailScreen(
                     Toast.makeText(context, "Melanjutkan murottal", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
+                isPlayingAudio = false
+                mediaPlayer?.release()
+                mediaPlayer = null
                 Toast.makeText(context, "Gagal memutar audio: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
@@ -296,7 +304,7 @@ fun SurahDetailScreen(
             )
         },
         bottomBar = {
-            // INTEGRATED BOTTOM AUDIO PLAYER (Lifts above system gesture bar using navigationBarsPadding!)
+            // INTEGRATED BOTTOM AUDIO PLAYER (Play Button on the RIGHT SIDE, No line seekbar!)
             surah?.let { s ->
                 Surface(
                     modifier = Modifier
@@ -309,117 +317,86 @@ fun SurahDetailScreen(
                     color = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ) {
-                    Column(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // 1. Seekbar Slider at Top with Time Indicators
-                        if (totalDurationMs > 0) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        // LEFT SIDE: Surah Name + Integrated Qari Selection Pill
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = s.nameLatin,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+
+                            Spacer(modifier = Modifier.height(2.dp))
+
+                            // Qari Selection Pill Button
+                            Surface(
+                                onClick = { showQariBottomSheet = true },
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(top = 2.dp)
                             ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = selectedQari.name,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.width(2.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDropDown,
+                                        contentDescription = "Pilih Qari",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        // RIGHT SIDE: Duration Text + Play/Pause Button [▶]
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (totalDurationMs > 0 || isPlayingAudio) {
                                 Text(
-                                    text = formatTime(currentPositionMs),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    text = formatTime(totalDurationMs),
+                                    text = "${formatTime(currentPositionMs)} / ${formatTime(totalDurationMs)}",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Spacer(modifier = Modifier.width(10.dp))
                             }
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Slider(
-                                value = currentPositionMs.toFloat(),
-                                onValueChange = { newPos ->
-                                    currentPositionMs = newPos.toInt()
-                                    mediaPlayer?.seekTo(newPos.toInt())
-                                },
-                                valueRange = 0f..totalDurationMs.toFloat().coerceAtLeast(1f),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary
-                                ),
-                                modifier = Modifier.fillMaxWidth().height(24.dp)
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                        }
 
-                        // 2. Play/Pause & Surah Info Row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                modifier = Modifier.weight(1f),
-                                verticalAlignment = Alignment.CenterVertically
+                            // Play / Pause Audio Button strictly on the RIGHT SIDE
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                    .clickable { toggleSurahAudio() },
+                                contentAlignment = Alignment.Center
                             ) {
-                                // Play / Pause Audio Button
-                                Box(
-                                    modifier = Modifier
-                                        .size(42.dp)
-                                        .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                        .clickable { toggleSurahAudio() },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (isPlayingAudio) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                        contentDescription = "Putar Audio",
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(12.dp))
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = s.nameLatin,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-
-                                    // Integrated Qari Selection Pill
-                                    Surface(
-                                        onClick = { showQariBottomSheet = true },
-                                        shape = RoundedCornerShape(8.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.padding(top = 2.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = selectedQari.name,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.primary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Spacer(modifier = Modifier.width(2.dp))
-                                            Icon(
-                                                imageVector = Icons.Default.ArrowDropDown,
-                                                contentDescription = "Pilih Qari",
-                                                tint = MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                        }
-                                    }
-                                }
+                                Icon(
+                                    imageVector = if (isPlayingAudio) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = "Putar Audio",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(24.dp)
+                                )
                             }
                         }
                     }
@@ -599,7 +576,7 @@ fun SurahDetailScreen(
                         }
                     }
                 } else {
-                    // Mode Per-Ayat: Separate Cards for Verse-by-Verse Reading (No Bookmark icon on toolbar!)
+                    // Mode Per-Ayat: Separate Cards for Verse-by-Verse Reading (No Play button on individual verse toolbars!)
                     items(
                         items = ayahs,
                         key = { it.id }
@@ -608,9 +585,6 @@ fun SurahDetailScreen(
                             ayah = ayah,
                             fontSizeSp = quranFontSizeSp,
                             isPureArabicMode = false,
-                            onPlayAudio = {
-                                Toast.makeText(context, "Memutar audio Ayat ${ayah.verseNumber}", Toast.LENGTH_SHORT).show()
-                            },
                             onShare = {
                                 val sendIntent: Intent = Intent().apply {
                                     action = Intent.ACTION_SEND
