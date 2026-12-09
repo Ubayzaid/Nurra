@@ -14,6 +14,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import com.nurra.islamic.R
 import com.nurra.islamic.model.Surah
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,11 +28,11 @@ data class Qari(
 )
 
 val AVAILABLE_QARIS = listOf(
-    Qari("misyari", "Misyari Rasyid Al-Afasi", "Murattal Merdu", "https://cdn.equran.id/audio-full/Misyari-Rasyid-Al-Afasi/"),
-    Qari("juhany", "Abdullah Al-Juhany", "Imam Masjidil Haram", "https://cdn.equran.id/audio-full/Abdullah-Al-Juhany/"),
-    Qari("basit", "Abdul Basit Abdus Samad", "Klasik Mesir", "https://cdn.equran.id/audio-full/Abdul-Basit-Murattal/"),
-    Qari("ghamidi", "Sa'ad Al-Ghamidi", "Murattal Khas", "https://cdn.equran.id/audio-full/Saad-Al-Ghamidi/"),
-    Qari("dosari", "Yasser Al-Dosari", "Khusyu & Menyentuh", "https://cdn.equran.id/audio-full/Yasser-Ad-Dussary/")
+    Qari("misyari", "Misyari Rasyid Al-Afasi", "Murattal Merdu", "https://server8.mp3quran.net/afs/"),
+    Qari("juhany", "Abdullah Al-Juhany", "Imam Masjidil Haram", "https://server11.mp3quran.net/jhn/"),
+    Qari("sudais", "Abdul Rahman As-Sudais", "Klasik Mesir", "https://server11.mp3quran.net/sds/"),
+    Qari("ghamidi", "Sa'ad Al-Ghamidi", "Murattal Khas", "https://server7.mp3quran.net/s_gmd/"),
+    Qari("yasser", "Yasser Al-Dosari", "Khusyu & Menyentuh", "https://server11.mp3quran.net/yasser/")
 )
 
 @OptIn(UnstableApi::class)
@@ -92,6 +93,11 @@ class MurottalPlayerManager private constructor(context: Context) {
 
     init {
         initExoPlayer()
+    }
+
+    fun getExoPlayer(): ExoPlayer? {
+        initExoPlayer()
+        return exoPlayer
     }
 
     private fun initExoPlayer() {
@@ -169,10 +175,15 @@ class MurottalPlayerManager private constructor(context: Context) {
         _errorMessage.value = null
         _isBuffering.value = true
 
+        val artworkUri = Uri.parse("android.resource://${appContext.packageName}/${R.drawable.ic_nurra_logo}")
+
         val mediaMetadata = MediaMetadata.Builder()
             .setTitle("Surah $surahName")
             .setArtist(qari.name)
-            .setAlbumTitle("Murottal Al-Qur'an Nurra")
+            .setAlbumTitle("Nurra - Teman Ibadah")
+            .setDisplayTitle("Surah $surahName")
+            .setSubtitle(qari.name)
+            .setArtworkUri(artworkUri)
             .build()
 
         val mediaItem = MediaItem.Builder()

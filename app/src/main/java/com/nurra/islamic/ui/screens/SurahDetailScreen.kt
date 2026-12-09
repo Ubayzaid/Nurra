@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
@@ -89,25 +90,31 @@ val AVAILABLE_QARIS = listOf(
         id = "misyari",
         name = "Misyari Rasyid Al-Afasi",
         description = "Lantunan merdu dan penuh tajwid dari Sheikh Misyari Al-Afasi",
-        baseUrl = "https://cdn.equran.id/audio-full/Misyari-Rasyid-Al-Afasi/"
+        baseUrl = "https://server8.mp3quran.net/afs/"
     ),
     QariOption(
         id = "juhany",
         name = "Abdullah Al-Juhany",
         description = "Imam Masjidil Haram Makkah Sheikh Abdullah Al-Juhany",
-        baseUrl = "https://cdn.equran.id/audio-full/Abdullah-Al-Juhany/"
+        baseUrl = "https://server11.mp3quran.net/jhn/"
     ),
     QariOption(
         id = "sudais",
         name = "Abdul Rahman As-Sudais",
         description = "Imam Besar Masjidil Haram Sheikh Abdurrahman As-Sudais",
-        baseUrl = "https://cdn.equran.id/audio-full/Abdurrahman-As-Sudais/"
+        baseUrl = "https://server11.mp3quran.net/sds/"
     ),
     QariOption(
         id = "ghamidi",
         name = "Saad Al-Ghamidi",
         description = "Lantunan adem dan indah Sheikh Saad Al-Ghamidi",
-        baseUrl = "https://cdn.equran.id/audio-full/Saad-Al-Ghamidi/"
+        baseUrl = "https://server7.mp3quran.net/s_gmd/"
+    ),
+    QariOption(
+        id = "yasser",
+        name = "Yasser Al-Dosari",
+        description = "Imam Masjidil Haram Sheikh Yasser Al-Dosari",
+        baseUrl = "https://server11.mp3quran.net/yasser/"
     )
 )
 
@@ -222,7 +229,7 @@ fun SurahDetailScreen(
                             isPlayingAudio = false
                             mediaPlayer?.release()
                             mediaPlayer = null
-                            Toast.makeText(context, "Gagal memutar audio dari server", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "Gagal memutar audio dari server. Silakan periksa koneksi.", Toast.LENGTH_SHORT).show()
                             true
                         }
                         prepareAsync()
@@ -304,8 +311,8 @@ fun SurahDetailScreen(
             )
         },
         bottomBar = {
-            // INTEGRATED BOTTOM AUDIO PLAYER (Play Button on the RIGHT SIDE, No line seekbar!)
-            surah?.let { s ->
+            // INTEGRATED BOTTOM AUDIO PLAYER (Clean & Compact: Qari Selection Pill on LEFT, Duration & Play Button on RIGHT)
+            surah?.let { _ ->
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -320,52 +327,44 @@ fun SurahDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // LEFT SIDE: Surah Name + Integrated Qari Selection Pill
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = s.nameLatin,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-
-                            Spacer(modifier = Modifier.height(2.dp))
-
-                            // Qari Selection Pill Button
-                            Surface(
-                                onClick = { showQariBottomSheet = true },
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(top = 2.dp)
+                        // LEFT SIDE: Integrated Qari Selection Pill Button ONLY
+                        Surface(
+                            onClick = { showQariBottomSheet = true },
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = selectedQari.name,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(modifier = Modifier.width(2.dp))
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowDropDown,
-                                        contentDescription = "Pilih Qari",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Default.GraphicEq,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = selectedQari.name,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.Default.ArrowDropDown,
+                                    contentDescription = "Pilih Qari",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
 
@@ -448,6 +447,8 @@ fun SurahDetailScreen(
                                             mediaPlayer?.release()
                                             mediaPlayer = null
                                             isPlayingAudio = false
+                                            currentPositionMs = 0
+                                            totalDurationMs = 0
                                             viewModel.selectSurah(s.id - 1)
                                         }
                                     },
@@ -470,6 +471,8 @@ fun SurahDetailScreen(
                                             mediaPlayer?.release()
                                             mediaPlayer = null
                                             isPlayingAudio = false
+                                            currentPositionMs = 0
+                                            totalDurationMs = 0
                                             viewModel.selectSurah(s.id + 1)
                                         }
                                     },
@@ -610,6 +613,8 @@ fun SurahDetailScreen(
                 mediaPlayer?.release()
                 mediaPlayer = null
                 isPlayingAudio = false
+                currentPositionMs = 0
+                totalDurationMs = 0
                 showQariBottomSheet = false
                 Toast.makeText(context, "Qari Murottal diubah ke ${qari.name}", Toast.LENGTH_SHORT).show()
             },

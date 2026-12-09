@@ -1,6 +1,5 @@
 package com.nurra.islamic.audio
 
-import android.content.Intent
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
@@ -13,9 +12,11 @@ class MurottalAudioService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        // ExoPlayer instance from singleton manager
         val playerManager = MurottalPlayerManager.getInstance(this)
-        // Service initialization
+        val player = playerManager.getExoPlayer()
+        if (player != null) {
+            mediaSession = MediaSession.Builder(this, player).build()
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
