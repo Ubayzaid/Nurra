@@ -1,6 +1,14 @@
 package com.nurra.islamic.ui.components
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,6 +57,7 @@ fun HadithCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
+            .animateContentSize(animationSpec = tween(250))
             .border(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
@@ -145,51 +154,63 @@ fun HadithCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Hadith Title
-            Text(
-                text = hadith.title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            // Animated Hadith Body Text Block
+            AnimatedContent(
+                targetState = hadith,
+                transitionSpec = {
+                    (fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith
+                    (fadeOut(tween(120)) + scaleOut(targetScale = 0.96f))
+                },
+                label = "HadithBodyTransition"
+            ) { targetHadith ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Hadith Title
+                    Text(
+                        text = targetHadith.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
-            Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-            // Authentic Arabic Text
-            Text(
-                text = hadith.arabicText,
-                style = ArabicTextStyle.copy(fontSize = 22.sp, lineHeight = 42.sp),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth()
-            )
+                    // Authentic Arabic Text
+                    Text(
+                        text = targetHadith.arabicText,
+                        style = ArabicTextStyle.copy(fontSize = 22.sp, lineHeight = 42.sp),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
-            Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-            // Indonesian Translation
-            Text(
-                text = "\"${hadith.indonesianTranslation}\"",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Medium
-            )
+                    // Indonesian Translation
+                    Text(
+                        text = "\"${targetHadith.indonesianTranslation}\"",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Medium
+                    )
 
-            Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-            // Reference Source Note
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-            ) {
-                Text(
-                    text = "${hadith.source} • ${hadith.bookName} No. ${hadith.hadithNumber}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
+                    // Reference Source Note
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ) {
+                        Text(
+                            text = "${targetHadith.source} • ${targetHadith.bookName} No. ${targetHadith.hadithNumber}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
             }
         }
     }

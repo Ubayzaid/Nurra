@@ -1,9 +1,11 @@
 package com.nurra.islamic.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -33,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.nurra.islamic.model.DailyPrayerSchedule
 import com.nurra.islamic.viewmodel.LiveCountdownState
 import java.util.Calendar
+import kotlin.math.sin
 import kotlin.random.Random
 
 enum class SkyPhase {
@@ -53,6 +57,15 @@ enum class SkyPhase {
     ASAR_SENJA,    // 15:00 - 18:30 (Sunset / Dusk)
     MAGHRIB_ISYA   // 18:31 - 02:59 (Night / Isha)
 }
+
+private data class StarData(
+    val xRatio: Float,
+    val yRatio: Float,
+    val baseRadiusDp: Float,
+    val phaseOffset: Float,
+    val speedFactor: Float,
+    val isBrightFocus: Boolean
+)
 
 @Composable
 fun SkyHeroSection(
@@ -72,61 +85,118 @@ fun SkyHeroSection(
         else -> SkyPhase.MAGHRIB_ISYA
     }
 
-    // Infinite transition for battery-friendly twinkling stars
-    val transition = rememberInfiniteTransition(label = "SkyStarTwinkle")
-    val starAlphaBase by transition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.95f,
+    // Fixed deterministic star distribution (40 stars)
+    val stars = remember {
+        val r = Random(1337)
+        List(40) { index ->
+            StarData(
+                xRatio = r.nextFloat(),
+                yRatio = r.nextFloat() * 0.82f,
+                baseRadiusDp = 1.2f + r.nextFloat() * 2.2f,
+                phaseOffset = r.nextFloat() * 6.28f,
+                speedFactor = 0.8f + r.nextFloat() * 1.5f,
+                isBrightFocus = index % 7 == 0
+            )
+        }
+    }
+
+    // Infinite transitions for sky elements
+    val infiniteTransition = rememberInfiniteTransition(label = "SkyHeroInfiniteTransition")
+
+    // Time progress (0..2PI) for smooth organic wave twinkling
+    val animTime by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 6.28318f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
+            animation = tween(durationMillis = 6000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
         ),
-        label = "StarAlpha"
+        label = "SkyAnimTime"
     )
 
-    // Dynamic Time-Based Sky Gradient Colors - High Contrast Ratios
+    // Breathing Crescent Moon Aura
+    val moonGlowAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.20f,
+        targetValue = 0.48f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "MoonGlowAlpha"
+    )
+
+    // Micro Vertical Float for Moon (1.5dp)
+    val moonFloatDp by infiniteTransition.animateFloat(
+        initialValue = -1.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "MoonFloatDp"
+    )
+
+    // Occasional Shooting Star Progress (0..1f over 8 seconds)
+    val shootingStarProgress by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 8000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ShootingStarProgress"
+    )
+
+    // Dynamic Time-Based Sky Gradient Colors
     val targetTopColor = when (skyPhase) {
-        SkyPhase.SUBUH_FAJAR -> Color(0xFF0F172A)
-        SkyPhase.PAGI_SIANG -> Color(0xFF0369A1) // Deep Rich Blue for high contrast text
-        SkyPhase.ASAR_SENJA -> Color(0xFF1E1B4B)
-        SkyPhase.MAGHRIB_ISYA -> Color(0xFF030712)
+        SkyPhase.SUBUH_FAJAR -> Color(0xFF0F172A)  // Deep Midnight Slate
+        SkyPhase.PAGI_SIANG -> Color(0xFF0284C7)   // Deep Sky Blue
+        SkyPhase.ASAR_SENJA -> Color(0xFF1E1B4B)   // Sunset Purple
+        SkyPhase.MAGHRIB_ISYA -> Color(0xFF030712)  // Pure Twilight Pitch Black
     }
 
     val targetMiddleColor = when (skyPhase) {
         SkyPhase.SUBUH_FAJAR -> Color(0xFF1E293B)
-        SkyPhase.PAGI_SIANG -> Color(0xFF0284C7)
-        SkyPhase.ASAR_SENJA -> Color(0xFF9D174D)
+        SkyPhase.PAGI_SIANG -> Color(0xFF0369A1)
+        SkyPhase.ASAR_SENJA -> Color(0xFF9D174D)   // Warm Dusk Crimson
         SkyPhase.MAGHRIB_ISYA -> Color(0xFF0C1B33)
     }
 
     val targetBottomColor = when (skyPhase) {
-        SkyPhase.SUBUH_FAJAR -> Color(0xFF1E3A8A)
-        SkyPhase.PAGI_SIANG -> Color(0xFF0F766E)
-        SkyPhase.ASAR_SENJA -> Color(0xFFB45309)
-        SkyPhase.MAGHRIB_ISYA -> MaterialTheme.colorScheme.background
+        SkyPhase.SUBUH_FAJAR -> Color(0xFF1E3A8A)  // Dawn Horizon Blue
+        SkyPhase.PAGI_SIANG -> Color(0xFF0F766E)   // Fresh Teal Atmosphere
+        SkyPhase.ASAR_SENJA -> Color(0xFFB45309)   // Warm Amber Horizon
+        SkyPhase.MAGHRIB_ISYA -> Color(0xFF0F172A)
     }
 
-    val topColor by animateColorAsState(targetValue = targetTopColor, animationSpec = tween(1200), label = "TopSkyColor")
-    val middleColor by animateColorAsState(targetValue = targetMiddleColor, animationSpec = tween(1200), label = "MidSkyColor")
-    val bottomColor by animateColorAsState(targetValue = targetBottomColor, animationSpec = tween(1200), label = "BotSkyColor")
+    val topColor by animateColorAsState(targetValue = targetTopColor, animationSpec = tween(1400), label = "TopSkyColor")
+    val middleColor by animateColorAsState(targetValue = targetMiddleColor, animationSpec = tween(1400), label = "MidSkyColor")
+    val bottomColor by animateColorAsState(targetValue = targetBottomColor, animationSpec = tween(1400), label = "BotSkyColor")
 
     val skyGradient = Brush.verticalGradient(
         colors = listOf(topColor, middleColor, bottomColor)
     )
 
     val starVisibilityFactor = when (skyPhase) {
-        SkyPhase.SUBUH_FAJAR -> 0.4f
+        SkyPhase.SUBUH_FAJAR -> 0.45f
         SkyPhase.PAGI_SIANG -> 0.0f
-        SkyPhase.ASAR_SENJA -> 0.3f
+        SkyPhase.ASAR_SENJA -> 0.35f
         SkyPhase.MAGHRIB_ISYA -> 1.0f
     }
 
     val moonVisibilityFactor = when (skyPhase) {
-        SkyPhase.SUBUH_FAJAR -> 0.5f
+        SkyPhase.SUBUH_FAJAR -> 0.6f
         SkyPhase.PAGI_SIANG -> 0.0f
-        SkyPhase.ASAR_SENJA -> 0.7f
+        SkyPhase.ASAR_SENJA -> 0.75f
         SkyPhase.MAGHRIB_ISYA -> 1.0f
     }
+
+    // Smooth interpolated progress bar animation
+    val animatedProgress by animateFloatAsState(
+        targetValue = liveCountdown.progress,
+        animationSpec = tween(600, easing = FastOutSlowInEasing),
+        label = "AnimatedTimelineProgress"
+    )
 
     // Full Width Sky Hero Container (Starts at Y=0, true edge-to-edge status bar)
     Box(
@@ -134,36 +204,65 @@ fun SkyHeroSection(
             .fillMaxWidth()
             .background(brush = skyGradient)
     ) {
-        // Starry Night & Celestial Canvas Overlay
+        // Celestial Canvas: Organic Twinkling Stars, Crescent Moon Breathing Glow, & Shooting Star
         Canvas(
             modifier = Modifier.matchParentSize()
         ) {
-            // Draw Stars if night/dusk/fajr
+            // Draw Stars with unique phase offsets
             if (starVisibilityFactor > 0f) {
-                val random = Random(42)
-                for (i in 0..32) {
-                    val x = random.nextFloat() * size.width
-                    val y = random.nextFloat() * (size.height * 0.85f)
-                    val radius = (1.5f + random.nextFloat() * 2.5f).dp.toPx()
-                    val alpha = (((starAlphaBase + random.nextFloat() * 0.3f) % 1.0f) * starVisibilityFactor).coerceIn(0.0f, 1.0f)
+                stars.forEach { star ->
+                    val rawWave = sin(animTime * star.speedFactor + star.phaseOffset)
+                    val alphaMultiplier = 0.35f + 0.65f * ((rawWave + 1f) / 2f)
+                    val starAlpha = (alphaMultiplier * starVisibilityFactor).coerceIn(0f, 1f)
 
-                    if (alpha > 0.05f) {
+                    if (starAlpha > 0.05f) {
+                        val x = star.xRatio * size.width
+                        val y = star.yRatio * size.height
+                        val radius = star.baseRadiusDp.dp.toPx()
+
+                        // Bright focus stars get an extra subtle halo
+                        if (star.isBrightFocus && starAlpha > 0.5f) {
+                            drawCircle(
+                                color = Color.White.copy(alpha = starAlpha * 0.3f),
+                                radius = radius * 2.2f,
+                                center = Offset(x, y)
+                            )
+                        }
+
                         drawCircle(
-                            color = Color.White.copy(alpha = alpha),
+                            color = Color.White.copy(alpha = starAlpha),
                             radius = radius,
                             center = Offset(x, y)
                         )
                     }
                 }
+
+                // Occasional Shooting Star Streak (0.15..0.30 of 8s cycle)
+                if (shootingStarProgress in 0.15f..0.32f) {
+                    val progressLocal = (shootingStarProgress - 0.15f) / 0.17f
+                    val startX = size.width * 0.85f - progressLocal * (size.width * 0.45f)
+                    val startY = size.height * 0.12f + progressLocal * (size.height * 0.22f)
+                    val streakLength = 65.dp.toPx()
+                    val streakAlpha = (sin(progressLocal * 3.14159f) * starVisibilityFactor).coerceIn(0f, 0.85f)
+
+                    if (streakAlpha > 0.05f) {
+                        drawLine(
+                            color = Color.White.copy(alpha = streakAlpha),
+                            start = Offset(startX, startY),
+                            end = Offset(startX - streakLength, startY + streakLength * 0.5f),
+                            strokeWidth = 2.dp.toPx()
+                        )
+                    }
+                }
             }
 
-            // Draw Sun Glow if Daytime
+            // Draw Sun Aura if Daytime
             if (skyPhase == SkyPhase.PAGI_SIANG) {
-                val sunX = size.width - 56.dp.toPx()
+                val sunX = size.width - 60.dp.toPx()
                 val sunY = 75.dp.toPx()
                 drawCircle(
-                    color = Color(0xFFFDE047).copy(alpha = 0.35f),
-                    radius = 42.dp.toPx(),
+                    color = Color(0xFFFDE047).copy(alpha = 0.28f),
+                    radius = 48.dp.toPx(),
                     center = Offset(sunX, sunY)
                 )
                 drawCircle(
@@ -173,19 +272,19 @@ fun SkyHeroSection(
                 )
             }
 
-            // Draw Crescent Moon Illustration
+            // Draw Crescent Moon with Breathing Glow Aura & Floating Offset
             if (moonVisibilityFactor > 0f) {
-                val moonCenterX = size.width - 60.dp.toPx()
-                val moonCenterY = size.height * 0.48f
+                val moonCenterX = size.width - 64.dp.toPx()
+                val moonCenterY = size.height * 0.46f + moonFloatDp.dp.toPx()
 
-                // Outer Glowing Aura Halo
+                // Breathing Outer Halo Aura
                 drawCircle(
-                    color = Color(0xFFFBBF24).copy(alpha = 0.20f * moonVisibilityFactor),
+                    color = Color(0xFFFBBF24).copy(alpha = moonGlowAlpha * moonVisibilityFactor),
                     radius = 42.dp.toPx(),
                     center = Offset(moonCenterX, moonCenterY)
                 )
                 drawCircle(
-                    color = Color(0xFFFDE68A).copy(alpha = 0.35f * moonVisibilityFactor),
+                    color = Color(0xFFFDE68A).copy(alpha = 0.38f * moonVisibilityFactor),
                     radius = 30.dp.toPx(),
                     center = Offset(moonCenterX, moonCenterY)
                 )
@@ -298,7 +397,7 @@ fun SkyHeroSection(
 
                     Spacer(modifier = Modifier.height(2.dp))
 
-                    // 1-LINE HORIZONTAL LIVE COUNTDOWN ROW WITH SECONDS
+                    // 1-LINE HORIZONTAL LIVE COUNTDOWN ROW WITH SECONDS (Tabular Figures to prevent text jump)
                     Row(
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.Start
@@ -412,7 +511,7 @@ fun SkyHeroSection(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 LinearProgressIndicator(
-                    progress = { liveCountdown.progress },
+                    progress = { animatedProgress },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)

@@ -1,5 +1,10 @@
 package com.nurra.islamic.ui.components
 
+import android.content.Context
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -38,12 +43,39 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nurra.islamic.ui.theme.ArabicTextStyle
 import com.nurra.islamic.viewmodel.TasbihUiState
+
+private fun triggerHapticClick(context: Context) {
+    try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            val vibrator = vibratorManager?.defaultVibrator
+            if (vibrator?.hasVibrator() == true) {
+                vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            @Suppress("DEPRECATION")
+            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            if (vibrator?.hasVibrator() == true) {
+                vibrator.vibrate(VibrationEffect.createOneShot(25L, VibrationEffect.DEFAULT_AMPLITUDE))
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            if (vibrator?.hasVibrator() == true) {
+                vibrator.vibrate(25L)
+            }
+        }
+    } catch (e: Exception) {
+        e.printStackTrace()
+    }
+}
 
 @Composable
 fun TasbihWidget(
@@ -54,6 +86,7 @@ fun TasbihWidget(
     onToggleVibration: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val buttonScale by animateFloatAsState(
@@ -127,7 +160,12 @@ fun TasbihWidget(
                     .clickable(
                         interactionSource = interactionSource,
                         indication = null,
-                        onClick = onTapCount
+                        onClick = {
+                            if (state.isVibrationEnabled) {
+                                triggerHapticClick(context)
+                            }
+                            onTapCount()
+                        }
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -229,15 +267,31 @@ fun TasbihWidget(
                     }
                 }
 
-                Row {
-                    IconButton(onClick = onToggleVibration) {
-                        Icon(
-                            imageVector = Icons.Default.Vibration,
-                            contentDescription = "Getar",
-                            tint = if (state.isVibrationEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                        )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Vibration Toggle Button with High Contrast Active State
+                    IconButton(
+                        onClick = {
+                            if (!state.isVibrationEnabled) {
+                                triggerHapticClick(context)
+                            }
+                            onToggleVibration()
+                        }
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (state.isVibrationEnabled) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                            contentColor = if (state.isVibrationEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Vibration,
+                                contentDescription = if (state.isVibrationEnabled) "Getaran Aktif" else "Getaran Nonaktif",
+                                tint = if (state.isVibrationEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.padding(6.dp).size(20.dp)
+                            )
+                        }
                     }
 
+                    // Reset Counter Button
                     IconButton(onClick = onReset) {
                         Icon(
                             imageVector = Icons.Default.Refresh,

@@ -1,7 +1,7 @@
 package com.nurra.islamic.ui.screens
 
 import android.content.Intent
-import android.os.Build
+import android.media.MediaPlayer
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -51,9 +51,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -70,11 +72,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nurra.islamic.audio.MurottalAudioService
 import com.nurra.islamic.audio.MurottalPlayerManager
+import com.nurra.islamic.model.Surah
 import com.nurra.islamic.ui.components.AyahItemCard
 import com.nurra.islamic.ui.theme.ArabicHeaderTextStyle
 import com.nurra.islamic.viewmodel.QuranViewModel
+import kotlinx.coroutines.delay
 
 data class QariOption(
     val id: String,
@@ -176,17 +179,6 @@ fun SurahDetailScreen(
 
     fun toggleSurahAudio() {
         val currentSurah = surah ?: return
-        try {
-            val serviceIntent = Intent(context, MurottalAudioService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(serviceIntent)
-            } else {
-                context.startService(serviceIntent)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-
         playerManager.togglePlayPause(currentSurah.id, currentSurah.nameLatin)
     }
 
@@ -253,23 +245,20 @@ fun SurahDetailScreen(
             )
         },
         bottomBar = {
-            // INTEGRATED BOTTOM AUDIO PLAYER (Clean & Compact: Qari Selection Pill on LEFT, Duration & Play Button on RIGHT)
-            surah?.let { s ->
+            // INTEGRATED BOTTOM AUDIO PLAYER (Clean & Seamless: Border Removed!)
+            surah?.let { _ ->
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding() // ZERO OVERLAP WITH ANDROID SYSTEM GESTURE BAR
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.20f)
-                        ),
+                        .navigationBarsPadding(), // ZERO OVERLAP WITH ANDROID SYSTEM GESTURE BAR
                     color = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    tonalElevation = 3.dp
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {

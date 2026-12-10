@@ -130,7 +130,7 @@ fun HomeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(bottom = 90.dp)
+            contentPadding = PaddingValues(bottom = 16.dp) // Clean 16dp gap above bottom navigation bar!
         ) {
             // 1. Dynamic Sky Hero Canvas with Live Ticker Countdown (Hours : Minutes : Seconds)
             item {

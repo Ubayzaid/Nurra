@@ -1,12 +1,18 @@
 package com.nurra.islamic.viewmodel
 
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.nurra.islamic.model.DhikrPreset
 import com.nurra.islamic.repository.DoaRepository
 import com.nurra.islamic.repository.LocalDoaRepository
+import com.nurra.islamic.repository.LocalSettingsRepository
+import com.nurra.islamic.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 
 data class TasbihUiState(
     val counter: Int = 0,
@@ -19,65 +25,73 @@ data class TasbihUiState(
 )
 
 class TasbihViewModel(
-    private val doaRepository: DoaRepository = LocalDoaRepository()
-) : ViewModel() {
+    application: Application
+) : AndroidViewModel(application) {
 
-    private val _uiState = MutableStateFlow(TasbihUiState())
-    val uiState: StateFlow<TasbihUiState> = _uiState.asStateFlow()
+    private val doaRepository: DoaRepository = LocalDoaRepository()
+    private val settingsRepository: SettingsRepository = LocalSettingsRepository(application.applicationContext)
+
+    private val _counterState = MutableStateFlow(0)
+    private val _lapCountState = MutableStateFlow(0)
+    private val _targetCountState = MutableStateFlow(10)
+    private val _selectedPresetState = MutableStateFlow(DhikrPreset("preset-1", "Subhanallah", "سُبْحَانَ اللَّهِ", "Maha Suci Allah", 10))
+
+    val uiState: StateFlow<TasbihUiState> = combine(
+        _counterState,
+        _lapCountState,
+        _targetCountState,
+        _selectedPresetState,
+        settingsRepository.getSettings()
+    ) { counter, lap, target, preset, settings ->
+        TasbihUiState(
+            counter = counter,
+            lapCount = lap,
+            targetCount = target,
+            selectedPreset = preset,
+            isVibrationEnabled = settings.isTasbihVibrationEnabled,
+            isSoundEnabled = settings.isNotificationSoundEnabled,
+            totalCountEver = 132 + counter
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TasbihUiState())
 
     fun getPresets(): List<DhikrPreset> = doaRepository.getDhikrPresets()
 
     fun incrementCounter() {
-        val current = _uiState.value
-        val nextCount = current.counter + 1
-        val newTotal = current.totalCountEver + 1
+        val nextCount = _counterState.value + 1
+        val target = _targetCountState.value
 
-        if (nextCount >= current.targetCount && current.targetCount > 0) {
-            _uiState.value = current.copy(
-                counter = 0,
-                lapCount = current.lapCount + 1,
-                totalCountEver = newTotal
-            )
+        if (nextCount >= target && target > 0) {
+            _counterState.value = 0
+            _lapCountState.value = _lapCountState.value + 1
         } else {
-            _uiState.value = current.copy(
-                counter = nextCount,
-                totalCountEver = newTotal
-            )
+            _counterState.value = nextCount
         }
     }
 
     fun resetCounter() {
-        _uiState.value = _uiState.value.copy(
-            counter = 0,
-            lapCount = 0
-        )
+        _counterState.value = 0
+        _lapCountState.value = 0
     }
 
     fun setTargetCount(target: Int) {
-        _uiState.value = _uiState.value.copy(
-            targetCount = target,
-            counter = 0
-        )
+        _targetCountState.value = target
+        _counterState.value = 0
     }
 
     fun selectPreset(preset: DhikrPreset) {
-        _uiState.value = _uiState.value.copy(
-            selectedPreset = preset,
-            targetCount = preset.defaultTarget,
-            counter = 0,
-            lapCount = 0
-        )
+        _selectedPresetState.value = preset
+        _targetCountState.value = preset.defaultTarget
+        _counterState.value = 0
+        _lapCountState.value = 0
     }
 
     fun toggleVibration() {
-        _uiState.value = _uiState.value.copy(
-            isVibrationEnabled = !_uiState.value.isVibrationEnabled
-        )
+        val currentVibe = uiState.value.isVibrationEnabled
+        settingsRepository.toggleTasbihVibration(!currentVibe)
     }
 
     fun toggleSound() {
-        _uiState.value = _uiState.value.copy(
-            isSoundEnabled = !_uiState.value.isSoundEnabled
-        )
+        val currentSound = uiState.value.isSoundEnabled
+        settingsRepository.toggleNotificationSound(!currentSound)
     }
 }

@@ -82,9 +82,13 @@ class MurottalPlayerManager private constructor(context: Context) {
     private val updateProgressRunnable = object : Runnable {
         override fun run() {
             exoPlayer?.let { player ->
-                if (player.isPlaying) {
-                    _currentPositionMs.value = player.currentPosition.coerceAtLeast(0L)
-                    _durationMs.value = player.duration.coerceAtLeast(0L)
+                try {
+                    if (player.isPlaying) {
+                        _currentPositionMs.value = player.currentPosition.coerceAtLeast(0L)
+                        _durationMs.value = player.duration.coerceAtLeast(0L)
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error updating progress: ${e.message}")
                 }
             }
             handler.postDelayed(this, 500)
@@ -101,7 +105,16 @@ class MurottalPlayerManager private constructor(context: Context) {
     }
 
     private fun initExoPlayer() {
-        if (exoPlayer != null) return
+        if (exoPlayer != null) {
+            try {
+                // Safely test if current instance is active & valid
+                val state = exoPlayer!!.playbackState
+                return
+            } catch (e: Exception) {
+                Log.w(TAG, "ExoPlayer instance was released or invalidated. Recreating instance...")
+                exoPlayer = null
+            }
+        }
 
         val audioAttributes = AudioAttributes.Builder()
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -199,19 +212,30 @@ class MurottalPlayerManager private constructor(context: Context) {
     }
 
     fun pause() {
-        exoPlayer?.pause()
+        try {
+            exoPlayer?.pause()
+        } catch (e: Exception) {
+            Log.e(TAG, "Error pausing player: ${e.message}")
+        }
         _isPlaying.value = false
     }
 
     fun resume() {
-        if (exoPlayer?.playbackState == Player.STATE_ENDED) {
-            exoPlayer?.seekTo(0)
+        initExoPlayer()
+        try {
+            if (exoPlayer?.playbackState == Player.STATE_ENDED) {
+                exoPlayer?.seekTo(0)
+            }
+            exoPlayer?.play()
+            _isPlaying.value = true
+        } catch (e: Exception) {
+            Log.e(TAG, "Error resuming player: ${e.message}")
+            _isPlaying.value = false
         }
-        exoPlayer?.play()
-        _isPlaying.value = true
     }
 
     fun togglePlayPause(surahId: Int, surahName: String) {
+        initExoPlayer()
         if (_currentSurahId.value == surahId && exoPlayer != null && exoPlayer?.playbackState != Player.STATE_IDLE) {
             if (_isPlaying.value) pause() else resume()
         } else {
@@ -220,8 +244,12 @@ class MurottalPlayerManager private constructor(context: Context) {
     }
 
     fun seekTo(positionMs: Long) {
-        exoPlayer?.seekTo(positionMs)
-        _currentPositionMs.value = positionMs
+        try {
+            exoPlayer?.seekTo(positionMs)
+            _currentPositionMs.value = positionMs
+        } catch (e: Exception) {
+            Log.e(TAG, "Error seeking player: ${e.message}")
+        }
     }
 
     fun setQari(qari: Qari, surahList: List<Surah> = emptyList()) {
@@ -251,8 +279,12 @@ class MurottalPlayerManager private constructor(context: Context) {
 
     fun stopAndRelease() {
         handler.removeCallbacks(updateProgressRunnable)
-        exoPlayer?.stop()
-        exoPlayer?.release()
+        try {
+            exoPlayer?.stop()
+            exoPlayer?.release()
+        } catch (e: Exception) {
+            Log.e(TAG, "Error releasing player: ${e.message}")
+        }
         exoPlayer = null
         _isPlaying.value = false
         _isBuffering.value = false

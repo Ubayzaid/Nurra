@@ -1,5 +1,12 @@
 package com.nurra.islamic.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -71,31 +78,40 @@ fun DateStepperBar(
                 )
             }
 
-            // Dates Info Column: Tanggal Hijriah (PRIMARY), Tanggal Masehi (SECONDARY)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // Primary: Tanggal Hijriah
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ) {
+            // Dates Info Column with AnimatedContent Transition
+            AnimatedContent(
+                targetState = Pair(dateMasehi, dateHijriah),
+                transitionSpec = {
+                    (fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith
+                    (fadeOut(tween(120)) + scaleOut(targetScale = 0.96f))
+                },
+                label = "DateStepperTransition"
+            ) { (masehi, hijriah) ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Primary: Tanggal Hijriah
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Text(
+                            text = "🌙 $hijriah",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(3.dp))
+
+                    // Secondary: Tanggal Masehi
                     Text(
-                        text = "🌙 $dateHijriah",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        text = masehi,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-
-                Spacer(modifier = Modifier.height(3.dp))
-
-                // Secondary: Tanggal Masehi
-                Text(
-                    text = dateMasehi,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
             // Next Day & Today Reset Buttons
