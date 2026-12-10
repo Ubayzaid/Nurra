@@ -1,7 +1,7 @@
 <img src="assets/nurra-logo.png" width="42" height="42" align="center" alt="Logo Nurra"> Nurra
 
 <p align="center">
-  **Aplikasi Islami untuk menemani keseharianmu.**
+  Aplikasi Islami untuk menemani keseharianmu.
   <br>
   Dirancang dengan tampilan modern, sederhana, dan nyaman digunakan.
 </p><p align="center">
