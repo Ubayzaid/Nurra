@@ -121,5 +121,5 @@ Dikembangkan oleh Ubay Zaidaan.
 <p align="center">
   Dibuat dengan ❤️ untuk menemani perjalanan ibadah sehari-hari.
   <br>
-  **Nurra — Teman dalam Kebaikan.**
+  Nurra — Teman dalam Kebaikan.
 </p>
