@@ -42,6 +42,7 @@ fun DateStepperBar(
     onPreviousDay: () -> Unit,
     onNextDay: () -> Unit,
     onTodayReset: () -> Unit,
+    onCalendarClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -114,15 +115,21 @@ fun DateStepperBar(
                 }
             }
 
-            // Next Day & Today Reset Buttons
+            // Next Day & Today Reset Buttons / Calendar Sheet Button
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
-                    onClick = onTodayReset,
+                    onClick = {
+                        if (onCalendarClick != null) {
+                            onCalendarClick()
+                        } else {
+                            onTodayReset()
+                        }
+                    },
                     modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Today,
-                        contentDescription = "Hari Ini",
+                        contentDescription = "Kalender Islam",
                         tint = MaterialTheme.colorScheme.secondary
                     )
                 }

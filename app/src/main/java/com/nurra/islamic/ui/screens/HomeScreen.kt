@@ -17,6 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -24,6 +27,7 @@ import androidx.core.content.ContextCompat
 import com.nurra.islamic.notification.NotificationScheduler
 import com.nurra.islamic.ui.components.DateStepperBar
 import com.nurra.islamic.ui.components.HadithCard
+import com.nurra.islamic.ui.components.IslamicCalendarBottomSheet
 import com.nurra.islamic.ui.components.PrayerScheduleTable
 import com.nurra.islamic.ui.components.SkyHeroSection
 import com.nurra.islamic.viewmodel.HomeViewModel
@@ -55,6 +59,8 @@ fun HomeScreen(
 
     val currentHadith by viewModel.currentHadithState.collectAsState()
     val isHadithLoading by viewModel.isHadithLoadingState.collectAsState()
+
+    var showIslamicCalendarBottomSheet by remember { mutableStateOf(false) }
 
     val notificationScheduler = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -142,14 +148,15 @@ fun HomeScreen(
                 )
             }
 
-            // 2. Date Stepper Navigation Bar with Active < and > Buttons
+            // 2. Date Stepper Navigation Bar with Active < and > Buttons & Calendar Sheet Trigger
             item {
                 DateStepperBar(
                     dateMasehi = currentSchedule?.dateMasehi ?: "Rabu, 26 Februari 2025",
                     dateHijriah = currentSchedule?.dateHijriah ?: "27 Sya'ban 1446 H",
                     onPreviousDay = { viewModel.changeDateOffset(-1) },
                     onNextDay = { viewModel.changeDateOffset(1) },
-                    onTodayReset = { viewModel.resetDateToToday() }
+                    onTodayReset = { viewModel.resetDateToToday() },
+                    onCalendarClick = { showIslamicCalendarBottomSheet = true }
                 )
             }
 
@@ -212,6 +219,13 @@ fun HomeScreen(
             onSelectLocation = { location -> locationViewModel.selectLocation(location) },
             onDetectGpsLocation = { locationViewModel.detectGpsLocation() },
             onDismissRequest = { locationViewModel.setSheetVisible(false) }
+        )
+    }
+
+    // Modal Bottom Sheet for Islamic Calendar
+    if (showIslamicCalendarBottomSheet) {
+        IslamicCalendarBottomSheet(
+            onDismissRequest = { showIslamicCalendarBottomSheet = false }
         )
     }
 }

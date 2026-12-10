@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -200,7 +201,9 @@ fun AdaptiveNavigationContainer(
                 doaViewModel = doaViewModel,
                 tasbihViewModel = tasbihViewModel,
                 settingsViewModel = settingsViewModel,
-                modifier = Modifier.padding(innerPadding)
+                modifier = Modifier
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding) // PREVENTS DOUBLE-PADDING IN CHILD SCAFFOLDS!
             )
         }
     }
