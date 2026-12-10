@@ -1,87 +1,186 @@
-# 🌙 Nurra
+<img src="assets/nurra-logo.png" width="48" height="48" align="center" alt="Nurra Logo"> Nurra
 
-**Teman ibadah dalam keseharian.**
+<h3 align="center">Teman Ibadah Sehari-hari</h3><p align="center">
+  A modern Islamic companion for Android, designed to make everyday worship more comfortable, organized, and accessible.
+</p><p align="center">
+  <a href="https://github.com/Ubayzaid/Nurra/releases">
+    <img src="https://img.shields.io/badge/Get%20it%20on-GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="Get it on GitHub">
+  </a>
+</p><p align="center">
+  <img src="https://img.shields.io/github/v/release/Ubayzaid/Nurra?include_prereleases&label=Latest%20Beta&color=blue" alt="Latest Beta">
+  <img src="https://img.shields.io/github/license/Ubayzaid/Nurra" alt="License">
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white" alt="Android">
+  <img src="https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white" alt="Kotlin">
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white" alt="Jetpack Compose">
+</p>---
 
-Nurra adalah aplikasi Islami untuk Android yang dirancang untuk membantu pengguna menjalankan aktivitas ibadah sehari-hari melalui tampilan modern, sederhana, dan nyaman digunakan.
+About
 
-Saat ini Nurra masih dalam tahap **Beta** dan terus dikembangkan.
+Nurra is an Islamic application for Android that brings essential daily worship features into one place.
 
-## ✨ Fitur
+Built with Kotlin and Jetpack Compose, Nurra combines a modern Material 3 Expressive interface with practical Islamic features, including prayer schedules, Qur'an reading, daily supplications, digital tasbih, and Islamic calendar information.
 
-- 🕌 **Jadwal Salat** — Informasi waktu salat berdasarkan lokasi.
-- ⏳ **Hitung Mundur Salat** — Menampilkan waktu menuju salat berikutnya.
-- 🔔 **Pengingat Salat** — Notifikasi waktu salat dengan pilihan pengingat.
-- 📖 **Al-Qur'an** — Membaca Al-Qur'an melalui integrasi API.
-- 📍 **Lokasi** — Pengaturan lokasi untuk menyesuaikan jadwal salat.
-- 🎨 **Personalisasi Tampilan** — Light Mode, Dark Mode, Dynamic Color, dan AMOLED.
-- ⚙️ **Pengaturan** — Pengelolaan tampilan, lokasi, notifikasi, dan penyimpanan.
+The application is designed with simplicity, accessibility, and personalization in mind.
 
-## 🎨 Tampilan
+Features
 
-Nurra menggunakan pendekatan desain Material 3 Expressive dengan dukungan tema Android.
+🕌 Prayer Times & Home
 
-- Tampilan mengikuti tema sistem.
-- Dynamic Color.
-- Dark Mode.
-- AMOLED Black.
-- Antarmuka berbasis Jetpack Compose.
+- Daily prayer schedules based on the selected location.
+- Countdown to the next prayer.
+- Daily prayer time overview.
+- Hijri and Gregorian date information.
+- Islamic calendar and important Islamic events.
+- Qibla direction.
+- Daily hadith.
 
-## 🛠️ Teknologi
+📖 Al-Qur'an
 
-- Kotlin
-- Jetpack Compose
-- Material 3
-- Android SDK
-- myQuran API v3
+- Complete Qur'an with 114 surahs.
+- Arabic text and Indonesian translation.
+- Murattal audio playback.
+- Qari selection.
+- Continue reading.
+- Saved surahs.
+- Android media controls.
 
-Teknologi dan dependensi tambahan mengikuti implementasi aktual di dalam project.
+🤲 Duas & Dhikr
 
-## 🌐 Sumber Data
+- Daily supplications and dhikr.
+- Organized prayer categories.
+- Search for supplications.
+- Favorite prayers.
+- Share supplications.
 
-Nurra menggunakan myQuran API sebagai salah satu sumber data aplikasi.
+📿 Digital Tasbih
 
-- Dokumentasi API: https://api.myquran.com/v3/doc
-- API Base URL: https://api.myquran.com/v3/
+- Interactive dhikr counter.
+- Custom counting targets.
+- Vibration feedback.
+- Progress tracking.
 
-## 📱 Platform
+🔔 Notifications & Reminders
+
+- Prayer time reminders.
+- Adhan notification settings.
+- Customizable notification preferences.
+
+🎨 Personalization
+
+- Light theme.
+- Dark theme.
+- Dynamic Color following the Android system.
+- AMOLED black theme.
+- Modern Material 3 Expressive interface.
+
+Screenshots
+
+<p align="center">
+  <img src="assets/home.png" width="30%" alt="Nurra Home">
+  <img src="assets/alquran.png" width="30%" alt="Nurra Quran">
+  <img src="assets/doa.png" width="30%" alt="Nurra Duas">
+</p><p align="center">
+  <img src="assets/tasbih.png" width="30%" alt="Nurra Tasbih">
+  <img src="assets/settings.png" width="30%" alt="Nurra Settings">
+</p>Tech Stack
+
+Technology| Purpose
+Kotlin| Main programming language
+Jetpack Compose| Native Android UI
+Material 3| Design system
+Coroutines & Flow| Asynchronous operations
+DataStore| Preferences storage
+Room| Local database
+Retrofit| API communication
+OkHttp| HTTP client
+Media3| Audio playback and media session
+Android SDK| Android platform
+
+Data Sources
+
+Nurra integrates online services to provide Islamic content and information.
+
+- myQuran API v3 — Islamic data services.
+- Android Location Services — Location-based features.
+- GitHub Releases API — Application update information.
+
+API documentation:
+
+- "myQuran API Documentation" (https://api.myquran.com/v3/doc)
+
+Some features require an internet connection.
+
+Requirements
 
 - Platform: Android
-- Minimum Android: Android 8.0 (API 26)
-- Status: Beta
+- Minimum Android version: Android 8.1 (API 27)
+- Internet connection for online features.
+- Location permission for location-based prayer schedules.
+- Notification permission for supported reminders.
 
-## 📦 Instalasi
+Download
 
-1. Buka halaman [Releases](../../releases).
-2. Pilih versi Nurra yang ingin digunakan.
-3. Unduh file APK.
-4. Instal APK pada perangkat Android.
-5. Buka aplikasi Nurra.
+<p align="center">
+  <a href="https://github.com/Ubayzaid/Nurra/releases">
+    <img src="https://img.shields.io/badge/Download%20Nurra-Latest%20Release-238636?style=for-the-badge&logo=github&logoColor=white" alt="Download Nurra">
+  </a>
+</p>Download the latest available version from GitHub Releases.
 
-## 🧪 Status Pengembangan
+1. Open the Releases page.
+2. Select the latest available version.
+3. Download the APK file.
+4. Install it on your Android device.
+5. Open Nurra and configure your preferences.
 
-Nurra masih dalam tahap pengembangan beta.
+Note: Nurra is currently in beta. Features and interface may change during development.
 
-Beberapa fitur mungkin masih memiliki bug atau mengalami perubahan pada pembaruan berikutnya.
+Development Status
 
-Jika menemukan masalah, silakan buat laporan melalui menu [Issues](../../issues).
+Nurra is actively being developed.
 
-## 🗺️ Rencana Pengembangan
+Development priorities include:
 
-- Penyempurnaan tampilan dan pengalaman pengguna.
-- Peningkatan akurasi jadwal salat.
-- Penyempurnaan sistem notifikasi.
-- Pengembangan fitur Al-Qur'an offline.
-- Optimalisasi performa dan penggunaan penyimpanan.
-- Perbaikan bug berdasarkan masukan pengguna.
+- Improving application stability.
+- Refining user experience and animations.
+- Enhancing Qur'an and audio features.
+- Improving notification reliability.
+- Expanding offline capabilities.
+- Optimizing performance and battery usage.
 
-## 📸 Screenshot
+Bug Reports & Feedback
 
+Found a bug or have a suggestion?
 
+Please report it through "GitHub Issues" (https://github.com/Ubayzaid/Nurra/issues).
 
-## 📄 Lisensi
+When submitting a bug report, include:
 
-Informasi lisensi akan ditambahkan setelah lisensi project ditentukan.
+- Nurra version.
+- Android version and device model.
+- Steps to reproduce the issue.
+- Screenshots or screen recordings, if available.
+- Crash logs, if available.
+
+Your feedback helps make Nurra better.
+
+License
+
+This project is licensed under the Apache License 2.0.
+
+See the "LICENSE" (LICENSE) file for details.
+
+Third-party libraries, APIs, and assets remain subject to their respective licenses and terms.
+
+Developer
+
+Ubay Zaidaan
+
+- GitHub: "@Ubayzaid" (https://github.com/Ubayzaid)
 
 ---
 
-**Nurra — Teman ibadah dalam keseharian. 🌙**
+<p align="center">
+  Made with ❤️ for a better daily worship experience.
+  <br><br>
+  <strong>Nurra — Teman Ibadah Sehari-hari 🌙</strong>
+</p>
