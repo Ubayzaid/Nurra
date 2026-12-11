@@ -2,6 +2,8 @@ package com.nurra.islamic.repository
 
 import android.content.Context
 import android.util.Log
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.nurra.islamic.api.ApiClient
 import com.nurra.islamic.model.DhikrPreset
 import com.nurra.islamic.model.DoaCategory
@@ -12,6 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -29,8 +33,46 @@ class LocalDoaRepository(
 
     private val TAG = "NurraDoaRepo"
     private val cacheManager = context?.let { CacheManager(it) }
+    private val KEY_FAVORITE_DOAS = stringPreferencesKey("favorite_doa_ids")
 
     private val favoriteDoaIds = MutableStateFlow<Set<String>>(setOf("doa-1", "doa-5"))
+
+    init {
+        loadFavoritesFromDataStore()
+        fetchDoasFromApi()
+    }
+
+    private fun loadFavoritesFromDataStore() {
+        if (context == null) return
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val prefs = context.dataStore.data.firstOrNull()
+                val rawSetString = prefs?.get(KEY_FAVORITE_DOAS)
+                if (!rawSetString.isNullOrBlank()) {
+                    val loadedSet = rawSetString.split(",").filter { it.isNotBlank() }.toSet()
+                    favoriteDoaIds.value = loadedSet
+                    Log.d(TAG, "Loaded ${loadedSet.size} favorite Doa IDs from DataStore: $loadedSet")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error loading favorite doas: ${e.message}")
+            }
+        }
+    }
+
+    private fun saveFavoritesToDataStore(set: Set<String>) {
+        if (context == null) return
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val rawString = set.joinToString(",")
+                context.dataStore.edit { prefs ->
+                    prefs[KEY_FAVORITE_DOAS] = rawString
+                }
+                Log.d(TAG, "Saved favorite Doa IDs to DataStore: $rawString")
+            } catch (e: Exception) {
+                Log.e(TAG, "Error saving favorite doas: ${e.message}")
+            }
+        }
+    }
 
     // Exact Surah & Verse mapping for Qur'anic Doas
     private val quranDoaVerseMap = mapOf(
@@ -104,10 +146,6 @@ class LocalDoaRepository(
 
     private val liveDoaList = MutableStateFlow<List<DoaItem>>(fallbackDoas)
 
-    init {
-        fetchDoasFromApi()
-    }
-
     private fun fetchDoasFromApi() {
         CoroutineScope(Dispatchers.IO).launch {
             val startTime = System.currentTimeMillis()
@@ -123,7 +161,8 @@ class LocalDoaRepository(
                         Log.d(TAG, "Successfully fetched ${dtos.size} doas from myQuran API v2!")
 
                         val mappedDoas = dtos.mapIndexed { index, dto ->
-                            val cleanId = dto.id?.toString() ?: index.toString()
+                            val rawId = dto.id?.toString()?.trim()
+                            val cleanId = if (!rawId.isNullOrBlank()) rawId else "$index"
                             val title = dto.judul ?: dto.nama ?: "Doa Islami $cleanId"
                             val arabic = dto.doa ?: dto.ar ?: dto.arabic ?: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً"
                             val latin = dto.latin ?: dto.tr ?: ""
@@ -152,7 +191,7 @@ class LocalDoaRepository(
                             }
 
                             DoaItem(
-                                id = "api-doa-$index-$cleanId",
+                                id = "api-doa-$index-$cleanId", // GUARANTEED UNIQUE COMPOSE KEY!
                                 title = title,
                                 arabicText = arabic,
                                 latinText = latin,
@@ -178,8 +217,7 @@ class LocalDoaRepository(
     }
 
     override fun getDoas(): Flow<List<DoaItem>> {
-        return liveDoaList.map { list ->
-            val favorites = favoriteDoaIds.value
+        return combine(liveDoaList, favoriteDoaIds) { list, favorites ->
             list.map { item ->
                 item.copy(isFavorite = favorites.contains(item.id))
             }
@@ -195,10 +233,13 @@ class LocalDoaRepository(
         val current = favoriteDoaIds.value.toMutableSet()
         if (current.contains(id)) {
             current.remove(id)
+            Log.d(TAG, "Removed Doa $id from favorites")
         } else {
             current.add(id)
+            Log.d(TAG, "Added Doa $id to favorites")
         }
         favoriteDoaIds.value = current
+        saveFavoritesToDataStore(current)
     }
 
     override fun refreshDoas() {

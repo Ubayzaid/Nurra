@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,14 +49,6 @@ import androidx.compose.ui.unit.sp
 import com.nurra.islamic.util.HijriCalendarUtils
 import java.time.LocalDate
 import java.time.YearMonth
-
-data class DynamicIslamicEvent(
-    val title: String,
-    val date: LocalDate,
-    val hijriDateStr: String,
-    val masehiDateStr: String,
-    val description: String
-)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,33 +70,6 @@ fun IslamicCalendarBottomSheet(
     val selectedEventName = HijriCalendarUtils.getIslamicEventForDate(selectedDate)
     val selectedHijriStr = HijriCalendarUtils.toHijriDateString(selectedDate)
     val selectedMasehiStr = HijriCalendarUtils.toMasehiDateString(selectedDate)
-
-    // Generate upcoming events for current year & next year
-    val upcomingEvents = remember(currentYearMonth) {
-        val list = mutableListOf<DynamicIslamicEvent>()
-        val startYear = currentYearMonth.year
-        for (y in startYear..(startYear + 1)) {
-            for (m in 1..12) {
-                val ym = YearMonth.of(y, m)
-                for (d in 1..ym.lengthOfMonth()) {
-                    val date = LocalDate.of(y, m, d)
-                    val evt = HijriCalendarUtils.getIslamicEventForDate(date)
-                    if (evt != null) {
-                        list.add(
-                            DynamicIslamicEvent(
-                                title = evt,
-                                date = date,
-                                hijriDateStr = HijriCalendarUtils.toHijriDateString(date),
-                                masehiDateStr = HijriCalendarUtils.toMasehiDateString(date),
-                                description = HijriCalendarUtils.getIslamicEventDescription(evt)
-                            )
-                        )
-                    }
-                }
-            }
-        }
-        list.distinctBy { it.title + it.masehiDateStr }
-    }
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
@@ -431,72 +396,6 @@ fun IslamicCalendarBottomSheet(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                             )
                         }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
-
-                Text(
-                    text = "Daftar Hari Besar & Peristiwa Islam",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(bottom = 10.dp)
-                )
-            }
-
-            // List of Upcoming Dynamic Islamic Events
-            items(
-                items = upcomingEvents,
-                key = { it.title + it.masehiDateStr }
-            ) { event ->
-                val isSelected = selectedEventName == event.title && selectedDate == event.date
-
-                Surface(
-                    onClick = {
-                        selectedDate = event.date
-                        currentYearMonth = YearMonth.from(event.date)
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .border(
-                            width = if (isSelected) 1.5.dp else 1.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
-                            shape = RoundedCornerShape(16.dp)
-                        )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = event.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = "🌙 ${event.hijriDateStr} • 🗓️ ${event.masehiDateStr}",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.NavigateNext,
-                            contentDescription = null,
-                            tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.size(20.dp)
-                        )
                     }
                 }
             }

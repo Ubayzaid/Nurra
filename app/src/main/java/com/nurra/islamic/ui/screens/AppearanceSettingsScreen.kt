@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,9 +28,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Smartphone
-import androidx.compose.material.icons.filled.TextFormat
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,8 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -65,7 +61,6 @@ import com.nurra.islamic.ui.components.PixelPreferenceGroup
 import com.nurra.islamic.ui.components.PixelPreferenceItem
 import com.nurra.islamic.ui.components.PixelSectionHeader
 import com.nurra.islamic.ui.components.PixelSwitchPreference
-import com.nurra.islamic.ui.theme.ArabicTextStyle
 import com.nurra.islamic.viewmodel.SettingsViewModel
 
 @Composable
@@ -116,7 +111,7 @@ fun AppearanceSettingsScreen(
         AppThemeMode.DARK -> "Mode Gelap (Dark)"
         AppThemeMode.DYNAMIC_LIGHT -> "Dynamic Light"
         AppThemeMode.DYNAMIC_DARK -> "Dynamic Dark"
-        AppThemeMode.AMOLED -> "AMOLED Black (#000000)"
+        AppThemeMode.AMOLED -> "AMOLED Black"
     }
 
     Scaffold(
@@ -150,22 +145,23 @@ fun AppearanceSettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(bottom = 90.dp)
+            contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)
         ) {
             // Section 1: Warna & Efek Visual
             item {
                 PixelSectionHeader("Warna & Efek Visual")
 
                 PixelPreferenceGroup {
+                    // Switch 1: Warna Dinamis (Dynamic Color) - Clean No Subtitle
                     PixelSwitchPreference(
                         title = "Warna Dinamis (Dynamic Color)",
-                        subtitle = "Gunakan palet warna wallpaper Android 12+ HP secara otomatis",
+                        subtitle = null,
                         icon = Icons.Default.Palette,
                         checked = settings.isDynamicColorEnabled,
                         onCheckedChange = { viewModel.toggleDynamicColor(it) }
                     )
 
-                    // Pilihan Warna Tema ketika Dynamic Color OFF
+                    // Pilihan Warna Tema Khas Nurra ketika Dynamic Color OFF
                     AnimatedVisibility(
                         visible = !settings.isDynamicColorEnabled,
                         enter = fadeIn(),
@@ -174,43 +170,60 @@ fun AppearanceSettingsScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 10.dp)
+                                .padding(horizontal = 20.dp, vertical = 12.dp)
                         ) {
                             Text(
                                 text = "Pilihan Palet Warna Khas Nurra",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
 
                             LazyRow(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp)
                             ) {
                                 items(AppThemeColor.entries.toTypedArray()) { colorOption ->
                                     val isSelected = settings.appThemeColor == colorOption
-                                    Surface(
-                                        onClick = { viewModel.updateAppThemeColor(colorOption) },
-                                        shape = CircleShape,
-                                        color = colorOption.primaryColor,
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .border(
-                                                width = if (isSelected) 3.dp else 0.dp,
-                                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else androidx.compose.ui.graphics.Color.Transparent,
-                                                shape = CircleShape
-                                            )
+
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.clickable { viewModel.updateAppThemeColor(colorOption) }
                                     ) {
-                                        if (isSelected) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    imageVector = Icons.Default.Check,
-                                                    contentDescription = colorOption.displayName,
-                                                    tint = androidx.compose.ui.graphics.Color.White,
-                                                    modifier = Modifier.size(20.dp)
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = colorOption.primaryColor,
+                                            modifier = Modifier
+                                                .size(46.dp)
+                                                .border(
+                                                    width = if (isSelected) 3.dp else 0.dp,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else androidx.compose.ui.graphics.Color.Transparent,
+                                                    shape = CircleShape
                                                 )
+                                        ) {
+                                            if (isSelected) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Check,
+                                                        contentDescription = colorOption.displayName,
+                                                        tint = androidx.compose.ui.graphics.Color.White,
+                                                        modifier = Modifier.size(22.dp)
+                                                    )
+                                                }
                                             }
                                         }
+
+                                        Spacer(modifier = Modifier.height(6.dp))
+
+                                        Text(
+                                            text = colorOption.displayName,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center
+                                        )
                                     }
                                 }
                             }
@@ -219,9 +232,10 @@ fun AppearanceSettingsScreen(
 
                     PixelPreferenceDivider()
 
+                    // Switch 2: AMOLED Black - Clean Title & No Subtitle
                     PixelSwitchPreference(
-                        title = "AMOLED Black (#000000)",
-                        subtitle = if (isLightMode) "AMOLED Black hanya berlaku saat Mode Gelap aktif" else "Latar belakang hitam murni (#000000) untuk hemat baterai layar AMOLED",
+                        title = "AMOLED Black",
+                        subtitle = null,
                         icon = Icons.Default.Smartphone,
                         checked = settings.isAmoledBlackEnabled && !isLightMode,
                         enabled = !isLightMode,
@@ -241,86 +255,6 @@ fun AppearanceSettingsScreen(
                         icon = Icons.Default.Smartphone,
                         onClick = { showThemeBottomSheet = true }
                     )
-                }
-            }
-
-            // Section 3: Tipografi Al-Qur'an
-            item {
-                PixelSectionHeader("Tipografi Al-Qur'an")
-
-                PixelPreferenceGroup {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(bottom = 12.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.TextFormat,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text(
-                                text = "Ukuran Teks Al-Qur'an",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-
-                        Text(
-                            text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
-                            style = ArabicTextStyle.copy(
-                                fontSize = settings.quranFontSizeSp.sp,
-                                lineHeight = (settings.quranFontSizeSp * 1.8f).sp
-                            ),
-                            color = MaterialTheme.colorScheme.primary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 12.dp)
-                        )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Sedang (20sp)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "${settings.quranFontSizeSp.toInt()} sp",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = "Besar (36sp)",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(6.dp))
-
-                        Slider(
-                            value = settings.quranFontSizeSp,
-                            onValueChange = { viewModel.updateQuranFontSize(it) },
-                            valueRange = 20f..36f,
-                            steps = 7,
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary
-                            )
-                        )
-                    }
                 }
             }
         }

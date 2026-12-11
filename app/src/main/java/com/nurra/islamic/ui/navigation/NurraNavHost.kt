@@ -135,6 +135,7 @@ fun NurraNavHost(
             SurahDetailScreen(
                 surahId = surahId,
                 viewModel = quranViewModel,
+                settingsViewModel = settingsViewModel,
                 quranFontSizeSp = settings.quranFontSizeSp,
                 onBackClick = { navController.popBackStack() }
             )

@@ -76,4 +76,8 @@ class SettingsViewModel(
     fun toggleTasbihVibration(enabled: Boolean) {
         repository.toggleTasbihVibration(enabled)
     }
+
+    fun updateLastUpdateCheckTimestamp(timestampMs: Long) {
+        repository.updateLastUpdateCheckTimestamp(timestampMs)
+    }
 }

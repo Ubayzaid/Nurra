@@ -82,45 +82,7 @@ fun QuranScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // 1. Search Input Box
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { viewModel.setSearchQuery(it) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                placeholder = { Text("Cari nama surah atau nomor...") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Default.Search,
-                        contentDescription = "Cari"
-                    )
-                },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.setSearchQuery("") }) {
-                            Icon(imageVector = Icons.Default.Clear, contentDescription = "Hapus")
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(20.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                )
-            )
-
-            // 2. Resume Quran Card (Terakhir Dibaca) placed right BELOW Search Bar
-            ResumeQuranCard(
-                summary = ibadahSummary,
-                onResumeReading = { surahId -> onNavigateToSurahDetail(surahId) },
-                modifier = Modifier.padding(vertical = 2.dp)
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // 3. PrimaryTabRow M3 Expressive
+            // 1. PrimaryTabRow M3 Expressive placed DIRECTLY UNDER TopAppBar!
             PrimaryTabRow(
                 selectedTabIndex = selectedTab.ordinal,
                 containerColor = MaterialTheme.colorScheme.background,
@@ -150,7 +112,7 @@ fun QuranScreen(
 
             Spacer(modifier = Modifier.height(4.dp))
 
-            // 4. Animated Tab Content (FadeIn + ScaleIn 0.95f -> FadeOut + ScaleOut 0.95f)
+            // 2. Animated Tab Content (FadeIn + ScaleIn 0.95f -> FadeOut + ScaleOut 0.95f)
             AnimatedContent(
                 targetState = selectedTab,
                 transitionSpec = {
@@ -160,10 +122,11 @@ fun QuranScreen(
                 label = "QuranTabAnimation"
             ) { targetTab ->
                 if (targetTab == QuranFilterTab.BOOKMARKS) {
+                    // TAB 2: TERSIMPAN (Search Bar & Resume Card HIDDEN completely!)
                     val bookmarkedSurahs = surahs.filter { it.isBookmarked }
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 12.dp) // Neat 12dp margin right above NavigationBar, NO empty black gap!
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp)
                     ) {
                         // Section 1: Surah Tersimpan
                         if (bookmarkedSurahs.isNotEmpty()) {
@@ -231,19 +194,60 @@ fun QuranScreen(
                         }
                     }
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 12.dp) // Neat 12dp margin right above NavigationBar, NO empty black gap!
-                    ) {
-                        items(
-                            items = surahs,
-                            key = { it.id }
-                        ) { surah ->
-                            SurahListItem(
-                                surah = surah,
-                                onClick = { onNavigateToSurahDetail(surah.id) },
-                                onBookmarkToggle = { viewModel.toggleSurahBookmark(surah.id) }
+                    // TAB 1: SEMUA SURAH (Search Input Box & Resume Card Visible!)
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        // Search Input Box
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { viewModel.setSearchQuery(it) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            placeholder = { Text("Cari nama surah atau nomor...") },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = "Cari"
+                                )
+                            },
+                            trailingIcon = {
+                                if (searchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                                        Icon(imageVector = Icons.Default.Clear, contentDescription = "Hapus")
+                                    }
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(20.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline
                             )
+                        )
+
+                        // Resume Quran Card (Terakhir Dibaca) placed right BELOW Search Bar
+                        ResumeQuranCard(
+                            summary = ibadahSummary,
+                            onResumeReading = { surahId -> onNavigateToSurahDetail(surahId) },
+                            modifier = Modifier.padding(vertical = 2.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(bottom = 12.dp)
+                        ) {
+                            items(
+                                items = surahs,
+                                key = { it.id }
+                            ) { surah ->
+                                SurahListItem(
+                                    surah = surah,
+                                    onClick = { onNavigateToSurahDetail(surah.id) },
+                                    onBookmarkToggle = { viewModel.toggleSurahBookmark(surah.id) }
+                                )
+                            }
                         }
                     }
                 }

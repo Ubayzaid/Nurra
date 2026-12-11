@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.GpsFixed
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Schedule
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.nurra.islamic.ui.components.LocationPickerBottomSheet
 import com.nurra.islamic.ui.components.PixelPreferenceGroup
 import com.nurra.islamic.ui.components.PixelSectionHeader
 import com.nurra.islamic.ui.components.PixelSwitchPreference
@@ -197,7 +197,7 @@ fun LocationSettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             OutlinedButton(
-                                onClick = onSelectManualLocation,
+                                onClick = { locationViewModel.setSheetVisible(true) },
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(16.dp)
                             ) {
@@ -316,32 +316,22 @@ fun LocationSettingsScreen(
                     }
                 }
             }
-
-            // Section 4: Informasi Sumber Data API
-            item {
-                PixelSectionHeader("Sumber Data")
-
-                PixelPreferenceGroup {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "Jadwal salat dihitung dan bersumber langsung dari myQuran API v2 (Kemenag RI) berdasarkan ID Kabupaten/Kota dan Zona Waktu resmi Indonesia (WIB/WITA/WIT).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
         }
+    }
+
+    // Modal Bottom Sheet for Location Picker
+    if (locationUiState.isSheetVisible) {
+        LocationPickerBottomSheet(
+            activeLocation = activeLocation,
+            searchQuery = locationUiState.searchQuery,
+            searchResults = locationUiState.searchResults,
+            isSearching = locationUiState.isSearching,
+            isGpsDetecting = locationUiState.isGpsDetecting,
+            errorMessage = locationUiState.errorMessage,
+            onSearchQueryChange = { locationViewModel.onSearchQueryChanged(it) },
+            onSelectLocation = { location -> locationViewModel.selectLocation(location) },
+            onDetectGpsLocation = { locationViewModel.detectGpsLocation() },
+            onDismissRequest = { locationViewModel.setSheetVisible(false) }
+        )
     }
 }

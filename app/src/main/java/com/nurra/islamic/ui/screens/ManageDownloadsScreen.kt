@@ -20,9 +20,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,8 +54,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.nurra.islamic.util.CacheManager
+import com.nurra.islamic.ui.components.PixelSectionHeader
+import com.nurra.islamic.util.OfflineStorageManager
 import com.nurra.islamic.viewmodel.QuranViewModel
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes <= 0) return "0 KB"
+    val kb = bytes / 1024.0
+    val mb = kb / 1024.0
+    return when {
+        mb >= 1.0 -> "%.2f MB".format(mb)
+        else -> "%.1f KB".format(kb)
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,14 +76,21 @@ fun ManageDownloadsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val cacheManager = remember { CacheManager(context) }
+    val offlineManager = remember { OfflineStorageManager(context) }
     val allSurahs by quranViewModel.surahs.collectAsState()
 
     var downloadedIds by remember { mutableStateOf<List<Int>>(emptyList()) }
-    var showDeleteAllDialog by remember { mutableStateOf(false) }
+    var doaCount by remember { mutableStateOf(0) }
+    var hadithCount by remember { mutableStateOf(0) }
+
+    var showDeleteAllQuranDialog by remember { mutableStateOf(false) }
+    var showDeleteDoasDialog by remember { mutableStateOf(false) }
+    var showDeleteHadithsDialog by remember { mutableStateOf(false) }
 
     fun refreshDownloads() {
-        downloadedIds = cacheManager.getDownloadedSurahIds()
+        downloadedIds = offlineManager.getDownloadedSurahIds()
+        doaCount = offlineManager.getDoas()?.size ?: 0
+        hadithCount = offlineManager.getHadiths()?.size ?: 0
     }
 
     LaunchedEffect(Unit) {
@@ -87,7 +107,7 @@ fun ManageDownloadsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Kelola Unduhan Surah (${downloadedSurahs.size})",
+                        text = "Kelola Unduhan Offline",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
@@ -102,157 +122,202 @@ fun ManageDownloadsScreen(
                         )
                     }
                 },
-                actions = {
-                    if (downloadedSurahs.isNotEmpty()) {
-                        IconButton(onClick = { showDeleteAllDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteForever,
-                                contentDescription = "Hapus Semua Unduhan",
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
                 )
             )
         }
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
         ) {
-            if (downloadedSurahs.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Default.DownloadDone,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier.size(56.dp)
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
+            // Section 1: Al-Qur'an Surah Downloads
+            item {
+                PixelSectionHeader("Surah Al-Qur'an (${downloadedSurahs.size})")
+
+                if (downloadedSurahs.isEmpty()) {
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    ) {
                         Text(
-                            text = "Belum Ada Surah Offline",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Unduh surah pada halaman Data & Penyimpanan agar dapat dibaca tanpa koneksi internet.",
+                            text = "Belum ada Surah Al-Qur'an yang diunduh offline.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
                         )
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = { showDeleteAllQuranDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Icon(imageVector = Icons.Default.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Hapus Semua Unduhan Surah (${downloadedSurahs.size})", fontWeight = FontWeight.Bold)
                     }
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            }
+
+            items(
+                items = downloadedSurahs,
+                key = { "surah-${it.id}" }
+            ) { surah ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
                 ) {
-                    item {
-                        OutlinedButton(
-                            onClick = { showDeleteAllDialog = true },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 6.dp),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
-                            )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.DeleteForever,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Hapus Semua Unduhan Surah (${downloadedSurahs.size})", fontWeight = FontWeight.Bold)
-                        }
-                    }
-
-                    items(
-                        items = downloadedSurahs,
-                        key = { it.id }
-                    ) { surah ->
-                        val fileSize = cacheManager.getSurahFileSize(surah.id)
-                        val formattedSize = cacheManager.formatFileSize(fileSize)
-
-                        Card(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surface
-                            ),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(36.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.weight(1f),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(36.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = "${surah.id}",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.ExtraBold
-                                            )
-                                        }
-                                    }
-
-                                    Spacer(modifier = Modifier.width(12.dp))
-
-                                    Column {
-                                        Text(
-                                            text = surah.nameLatin,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            text = "${surah.translationIndonesian} • ${surah.verseCount} Ayat • $formattedSize",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        cacheManager.deleteDownloadedSurah(surah.id)
-                                        refreshDownloads()
-                                        Toast.makeText(context, "Unduhan Surah ${surah.nameLatin} dihapus", Toast.LENGTH_SHORT).show()
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Delete,
-                                        contentDescription = "Hapus Surah",
-                                        tint = MaterialTheme.colorScheme.error
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "${surah.id}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.ExtraBold
                                     )
                                 }
+                            }
+
+                            Spacer(modifier = Modifier.width(12.dp))
+
+                            Column {
+                                Text(
+                                    text = surah.nameLatin,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "${surah.translationIndonesian} • ${surah.verseCount} Ayat",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        IconButton(
+                            onClick = {
+                                offlineManager.deleteSurah(surah.id)
+                                refreshDownloads()
+                                Toast.makeText(context, "Unduhan Surah ${surah.nameLatin} dihapus", Toast.LENGTH_SHORT).show()
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Hapus Surah",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Section 2: Doa & Dzikir Offline
+            item {
+                Spacer(modifier = Modifier.height(16.dp))
+                PixelSectionHeader("Koleksi Doa & Dzikir ($doaCount)")
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(imageVector = Icons.Default.Book, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("Doa & Dzikir Harian", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Status: ${if (doaCount > 0) "$doaCount Doa tersimpan (${formatBytes(offlineManager.getDoaStorageSize())})" else "Belum diunduh"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+
+                        if (doaCount > 0) {
+                            IconButton(onClick = { showDeleteDoasDialog = true }) {
+                                Icon(imageVector = Icons.Default.Delete, contentDescription = "Hapus Doa", tint = MaterialTheme.colorScheme.error)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Section 3: Hadits Offline
+            item {
+                Spacer(modifier = Modifier.height(16.dp))
+                PixelSectionHeader("Koleksi Hadits Shahih ($hadithCount)")
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(imageVector = Icons.Default.FormatQuote, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("Hadits Shahih Rasulullah", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Status: ${if (hadithCount > 0) "$hadithCount Hadits tersimpan (${formatBytes(offlineManager.getHadithStorageSize())})" else "Belum diunduh"}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+
+                        if (hadithCount > 0) {
+                            IconButton(onClick = { showDeleteHadithsDialog = true }) {
+                                Icon(imageVector = Icons.Default.Delete, contentDescription = "Hapus Hadits", tint = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -261,35 +326,75 @@ fun ManageDownloadsScreen(
         }
     }
 
-    // Delete All Downloads M3 Confirmation Dialog
-    if (showDeleteAllDialog) {
+    // Confirmation Dialogs
+    if (showDeleteAllQuranDialog) {
         AlertDialog(
-            onDismissRequest = { showDeleteAllDialog = false },
-            title = {
-                Text("Hapus Semua Unduhan Surah?", fontWeight = FontWeight.Bold)
-            },
-            text = {
-                Text("Apakah Anda yakin ingin menghapus seluruh ${downloadedSurahs.size} surah offline yang tersimpan? Anda dapat mengunduhnya kembali kapan saja.")
-            },
+            onDismissRequest = { showDeleteAllQuranDialog = false },
+            title = { Text("Hapus Semua Unduhan Surah?", fontWeight = FontWeight.Bold) },
+            text = { Text("Apakah Anda yakin ingin menghapus seluruh ${downloadedSurahs.size} surah offline yang tersimpan?") },
             confirmButton = {
                 Button(
                     onClick = {
-                        cacheManager.deleteAllDownloadedSurahs()
+                        offlineManager.deleteAllSurahs()
                         refreshDownloads()
-                        showDeleteAllDialog = false
+                        showDeleteAllQuranDialog = false
                         Toast.makeText(context, "Seluruh unduhan surah berhasil dihapus!", Toast.LENGTH_SHORT).show()
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
-                    )
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
                     Text("Hapus Semua")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteAllDialog = false }) {
-                    Text("Batal")
+                TextButton(onClick = { showDeleteAllQuranDialog = false }) { Text("Batal") }
+            }
+        )
+    }
+
+    if (showDeleteDoasDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDoasDialog = false },
+            title = { Text("Hapus Koleksi Doa Offline?", fontWeight = FontWeight.Bold) },
+            text = { Text("Hapus file unduhan $doaCount Doa & Dzikir offline? Daftar favorit Doa Anda tidak akan terhapus.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        offlineManager.deleteDoas()
+                        refreshDownloads()
+                        showDeleteDoasDialog = false
+                        Toast.makeText(context, "Koleksi offline Doa & Dzikir dihapus!", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Hapus Offline Doa")
                 }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDoasDialog = false }) { Text("Batal") }
+            }
+        )
+    }
+
+    if (showDeleteHadithsDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteHadithsDialog = false },
+            title = { Text("Hapus Koleksi Hadits Offline?", fontWeight = FontWeight.Bold) },
+            text = { Text("Hapus file unduhan $hadithCount Hadits Shahih offline?") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        offlineManager.deleteHadiths()
+                        refreshDownloads()
+                        showDeleteHadithsDialog = false
+                        Toast.makeText(context, "Koleksi offline Hadits dihapus!", Toast.LENGTH_SHORT).show()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Hapus Offline Hadits")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteHadithsDialog = false }) { Text("Batal") }
             }
         )
     }

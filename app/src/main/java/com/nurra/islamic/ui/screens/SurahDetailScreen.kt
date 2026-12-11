@@ -29,6 +29,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -36,6 +37,8 @@ import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.TextFormat
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +48,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -77,6 +82,7 @@ import com.nurra.islamic.model.Surah
 import com.nurra.islamic.ui.components.AyahItemCard
 import com.nurra.islamic.ui.theme.ArabicHeaderTextStyle
 import com.nurra.islamic.viewmodel.QuranViewModel
+import com.nurra.islamic.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
 
 data class QariOption(
@@ -151,6 +157,7 @@ private fun formatTime(millis: Long): String {
 fun SurahDetailScreen(
     surahId: Int,
     viewModel: QuranViewModel,
+    settingsViewModel: SettingsViewModel? = null,
     quranFontSizeSp: Float = 24f,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -164,9 +171,15 @@ fun SurahDetailScreen(
 
     val surah by viewModel.currentSurahDetail.collectAsState()
     val ayahs by viewModel.currentAyahs.collectAsState()
+    val settings by (settingsViewModel?.settings ?: remember { mutableStateOf(null) }).let {
+        settingsViewModel?.settings?.collectAsState() ?: remember { mutableStateOf(com.nurra.islamic.repository.AppSettings()) }
+    }
+
+    val currentFontSizeSp = settings.quranFontSizeSp
 
     var isPureArabicMode by remember { mutableStateOf(false) }
     var showQariBottomSheet by remember { mutableStateOf(false) }
+    var showFontSizeBottomSheet by remember { mutableStateOf(false) }
 
     val isPlayingAudio by playerManager.isPlaying.collectAsState()
     val currentPositionMs by playerManager.currentPositionMs.collectAsState()
@@ -211,7 +224,7 @@ fun SurahDetailScreen(
                     }
                 },
                 actions = {
-                    // Mode Toggle Icon Button (Mode Per-Ayat vs Mode Mushaf)
+                    // 1. Mode Toggle Icon Button (Mode Per-Ayat vs Mode Mushaf)
                     IconButton(
                         onClick = {
                             isPureArabicMode = !isPureArabicMode
@@ -226,7 +239,18 @@ fun SurahDetailScreen(
                         )
                     }
 
-                    // Bookmark Surah Button
+                    // 2. Text Size Button (Aa)
+                    IconButton(
+                        onClick = { showFontSizeBottomSheet = true }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.TextFormat,
+                            contentDescription = "Ukuran Teks Al-Qur'an",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+
+                    // 3. Bookmark Surah Button
                     IconButton(
                         onClick = {
                             surah?.let { viewModel.toggleSurahBookmark(it.id) }
@@ -245,12 +269,12 @@ fun SurahDetailScreen(
             )
         },
         bottomBar = {
-            // INTEGRATED BOTTOM AUDIO PLAYER (Clean & Seamless: Border Removed!)
+            // INTEGRATED BOTTOM AUDIO PLAYER
             surah?.let { _ ->
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding(), // ZERO OVERLAP WITH ANDROID SYSTEM GESTURE BAR
+                        .navigationBarsPadding(),
                     color = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     tonalElevation = 3.dp
@@ -258,7 +282,7 @@ fun SurahDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -341,7 +365,7 @@ fun SurahDetailScreen(
         ) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 120.dp) // Generous padding so last verse is fully readable above player bar
+                contentPadding = PaddingValues(bottom = 120.dp)
             ) {
                 // Surah Header Bismillah Card with Stepper Arrows (< and >) at top left/right!
                 item {
@@ -458,7 +482,7 @@ fun SurahDetailScreen(
                                     style = SpanStyle(
                                         color = goldColor,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = (quranFontSizeSp * 0.9f).sp
+                                        fontSize = (currentFontSizeSp * 0.9f).sp
                                     )
                                 ) {
                                     append("﴿${ayah.verseNumber.toArabicNumerals()}﴾")
@@ -486,8 +510,8 @@ fun SurahDetailScreen(
                                 Text(
                                     text = combinedArabicText,
                                     style = ArabicHeaderTextStyle.copy(
-                                        fontSize = (quranFontSizeSp * 1.25f).sp,
-                                        lineHeight = (quranFontSizeSp * 2.3f).sp,
+                                        fontSize = (currentFontSizeSp * 1.25f).sp,
+                                        lineHeight = (currentFontSizeSp * 2.3f).sp,
                                         textAlign = TextAlign.End,
                                         textDirection = TextDirection.ContentOrRtl
                                     ),
@@ -498,14 +522,14 @@ fun SurahDetailScreen(
                         }
                     }
                 } else {
-                    // Mode Per-Ayat: Separate Cards for Verse-by-Verse Reading (No Play button on individual verse toolbars!)
+                    // Mode Per-Ayat: Separate Cards for Verse-by-Verse Reading
                     items(
                         items = ayahs,
                         key = { it.id }
                     ) { ayah ->
                         AyahItemCard(
                             ayah = ayah,
-                            fontSizeSp = quranFontSizeSp,
+                            fontSizeSp = currentFontSizeSp,
                             isPureArabicMode = false,
                             onShare = {
                                 val sendIntent: Intent = Intent().apply {
@@ -535,6 +559,139 @@ fun SurahDetailScreen(
             },
             onDismissRequest = { showQariBottomSheet = false }
         )
+    }
+
+    // Modal Bottom Sheet for Font Size Selection
+    if (showFontSizeBottomSheet) {
+        FontSizeSelectionBottomSheet(
+            currentSizeSp = currentFontSizeSp,
+            onSizeChange = { newSize ->
+                settingsViewModel?.updateQuranFontSize(newSize)
+            },
+            onDismissRequest = { showFontSizeBottomSheet = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FontSizeSelectionBottomSheet(
+    currentSizeSp: Float,
+    onSizeChange: (Float) -> Unit,
+    onDismissRequest: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp)
+        ) {
+            Text(
+                text = "Ukuran Teks Al-Qur'an",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Text(
+                text = "Atur besar-kecilnya tampilan tulisan Arab Al-Qur'an",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Bismillah Live Preview Box
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+                        style = ArabicHeaderTextStyle.copy(
+                            fontSize = currentSizeSp.sp,
+                            lineHeight = (currentSizeSp * 1.8f).sp
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Stepper Row (- / Slider / +)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = {
+                        val newSize = (currentSizeSp - 2f).coerceAtLeast(20f)
+                        onSizeChange(newSize)
+                    },
+                    enabled = currentSizeSp > 20f
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Remove,
+                        contentDescription = "Perkecil Teks",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+
+                Text(
+                    text = "${currentSizeSp.toInt()} sp",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                IconButton(
+                    onClick = {
+                        val newSize = (currentSizeSp + 2f).coerceAtMost(36f)
+                        onSizeChange(newSize)
+                    },
+                    enabled = currentSizeSp < 36f
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Perbesar Teks",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Slider(
+                value = currentSizeSp,
+                onValueChange = { onSizeChange(it) },
+                valueRange = 20f..36f,
+                steps = 7,
+                colors = SliderDefaults.colors(
+                    thumbColor = MaterialTheme.colorScheme.primary,
+                    activeTrackColor = MaterialTheme.colorScheme.primary
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }
 

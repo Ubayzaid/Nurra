@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +58,8 @@ data class AppSettings(
     val isTasbihSoundEnabled: Boolean = false,
     val lastReadSurahId: Int = 18,
     val lastReadSurahName: String = "Al-Kahf",
-    val lastReadAyahNumber: Int = 10
+    val lastReadAyahNumber: Int = 10,
+    val lastUpdateCheckTimestamp: Long = 0L
 )
 
 interface SettingsRepository {
@@ -78,6 +80,7 @@ interface SettingsRepository {
     fun toggleTasbihVibration(enabled: Boolean)
     fun toggleTasbihSound(enabled: Boolean)
     fun updateLastReadQuran(surahId: Int, surahName: String, ayahNumber: Int = 1)
+    fun updateLastUpdateCheckTimestamp(timestampMs: Long)
 }
 
 // DataStore Preferences extension on Context
@@ -113,6 +116,7 @@ class LocalSettingsRepository(
     private val KEY_LAST_READ_SURAH_ID = intPreferencesKey("last_read_surah_id")
     private val KEY_LAST_READ_SURAH_NAME = stringPreferencesKey("last_read_surah_name")
     private val KEY_LAST_READ_AYAH_NUMBER = intPreferencesKey("last_read_ayah_number")
+    private val KEY_LAST_UPDATE_CHECK_TIMESTAMP = longPreferencesKey("last_update_check_time")
 
     private val inMemorySettings = MutableStateFlow(AppSettings())
 
@@ -155,7 +159,8 @@ class LocalSettingsRepository(
                 isTasbihVibrationEnabled = prefs[KEY_TASBIH_VIBE] ?: true,
                 lastReadSurahId = prefs[KEY_LAST_READ_SURAH_ID] ?: 18,
                 lastReadSurahName = prefs[KEY_LAST_READ_SURAH_NAME] ?: "Al-Kahf",
-                lastReadAyahNumber = prefs[KEY_LAST_READ_AYAH_NUMBER] ?: 10
+                lastReadAyahNumber = prefs[KEY_LAST_READ_AYAH_NUMBER] ?: 10,
+                lastUpdateCheckTimestamp = prefs[KEY_LAST_UPDATE_CHECK_TIMESTAMP] ?: 0L
             )
         }
     }
@@ -362,6 +367,18 @@ class LocalSettingsRepository(
                 lastReadSurahName = surahName,
                 lastReadAyahNumber = ayahNumber
             )
+        }
+    }
+
+    override fun updateLastUpdateCheckTimestamp(timestampMs: Long) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch {
+                context.dataStore.edit { prefs ->
+                    prefs[KEY_LAST_UPDATE_CHECK_TIMESTAMP] = timestampMs
+                }
+            }
+        } else {
+            inMemorySettings.value = inMemorySettings.value.copy(lastUpdateCheckTimestamp = timestampMs)
         }
     }
 }
