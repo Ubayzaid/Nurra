@@ -13,7 +13,7 @@
   <a href="https://github.com/Ubayzaid/Nurra/releases">
     <img src="https://img.shields.io/badge/Unduh%20Nurra-GitHub%20Releases-blue?style=for-the-badge&logo=github" alt="Unduh Nurra">
   </a>
-</p>---
+</p>
 
 [![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=nurra)
 
