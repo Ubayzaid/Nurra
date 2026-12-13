@@ -15,6 +15,8 @@
   </a>
 </p>---
 
+[![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=nurra)
+
 📖 Tentang Nurra
 
 Nurra adalah aplikasi Islami untuk membantu pengguna menjalankan aktivitas ibadah sehari-hari melalui satu aplikasi.
