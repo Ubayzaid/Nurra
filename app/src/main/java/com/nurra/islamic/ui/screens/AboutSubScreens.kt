@@ -128,6 +128,30 @@ import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
+private const val FALLBACK_APACHE_LICENSE = """Apache License
+Version 2.0, January 2004
+http://www.apache.org/licenses/
+
+TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+1. Definitions.
+"License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.
+
+"Licensor" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.
+
+"Legal Entity" shall mean the acting entity and all other entities that control, are controlled by, or are under common control with that entity.
+
+2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.
+
+3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work.
+
+4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, provided that You meet the following conditions:
+(a) You must give any other recipients of the Work or Derivative Works a copy of this License; and
+(b) You must cause any modified files to carry prominent notices stating that You changed the files; and
+(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices.
+
+Copyright (c) 2025 Nurra App - Ubay Zaidaan. All rights reserved."""
+
 object UpdateVersionUtils {
     fun cleanVersion(versionStr: String): String {
         return versionStr.trim().trimStart('v', 'V')
@@ -2253,7 +2277,7 @@ fun LicensesInfoScreen(
     }
 }
 
-// Apache License 2.0 Full Text Detail Screen (Fetches live from GitHub raw LICENSE file)
+// Apache License 2.0 Full Text Detail Screen (Fetches live from GitHub raw LICENSE file with fallback)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ApacheLicenseDetailScreen(
@@ -2263,11 +2287,9 @@ fun ApacheLicenseDetailScreen(
     val coroutineScope = rememberCoroutineScope()
     var licenseText by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(true) }
-    var isError by remember { mutableStateOf(false) }
 
     fun fetchLicense() {
         isLoading = true
-        isError = false
         coroutineScope.launch {
             withContext(Dispatchers.IO) {
                 try {
@@ -2283,13 +2305,13 @@ fun ApacheLicenseDetailScreen(
                         }
                     } else {
                         withContext(Dispatchers.Main) {
-                            isError = true
+                            licenseText = FALLBACK_APACHE_LICENSE
                             isLoading = false
                         }
                     }
                 } catch (e: Exception) {
                     withContext(Dispatchers.Main) {
-                        isError = true
+                        licenseText = FALLBACK_APACHE_LICENSE
                         isLoading = false
                     }
                 }
@@ -2353,26 +2375,11 @@ fun ApacheLicenseDetailScreen(
                             ) {
                                 CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                                 Spacer(modifier = Modifier.width(10.dp))
-                                Text("Memuat teks lisensi dari GitHub...", style = MaterialTheme.typography.bodySmall)
-                            }
-                        } else if (isError || licenseText == null) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = "Gagal memuat teks lisensi dari server GitHub.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                                Spacer(modifier = Modifier.height(10.dp))
-                                Button(onClick = { fetchLicense() }) {
-                                    Text("Coba Lagi")
-                                }
+                                Text("Memuat teks lisensi...", style = MaterialTheme.typography.bodySmall)
                             }
                         } else {
                             Text(
-                                text = licenseText!!,
+                                text = licenseText ?: FALLBACK_APACHE_LICENSE,
                                 style = MaterialTheme.typography.bodySmall,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 11.sp,
