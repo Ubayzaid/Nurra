@@ -222,14 +222,14 @@ fun AboutScreen(
             // 2. 2-Column x 2-Row Grid Menu Cards
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // Row 1: GitHub Repository & Pengembang
+                    // Row 1: Repository & Website & Pengembang
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         AboutGridMenuItem(
-                            title = "GitHub Repository",
-                            subtitle = "Lihat kode sumber Nurra",
+                            title = "Repository & Website",
+                            subtitle = "Lihat kode sumber dan website Nurra",
                             icon = Icons.Default.Code,
                             iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
