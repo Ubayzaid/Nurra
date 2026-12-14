@@ -1,4 +1,4 @@
-<img src="assets/nurra-logo.png" width="42" height="42" align="center" alt="Logo Nurra"> Nurra
+<img src="assets/nurra-logo.png" width="120" height="125" align="center" alt="Logo Nurra"> Nurra
 
 <p align="center">
   Aplikasi Islami untuk menemani keseharianmu.
