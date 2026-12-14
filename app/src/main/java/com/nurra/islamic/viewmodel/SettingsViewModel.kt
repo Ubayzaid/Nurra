@@ -80,4 +80,16 @@ class SettingsViewModel(
     fun updateLastUpdateCheckTimestamp(timestampMs: Long) {
         repository.updateLastUpdateCheckTimestamp(timestampMs)
     }
+
+    fun toggleAutoCheckUpdate(enabled: Boolean) {
+        repository.toggleAutoCheckUpdate(enabled)
+    }
+
+    fun toggleUpdateNotification(enabled: Boolean) {
+        repository.toggleUpdateNotification(enabled)
+    }
+
+    fun toggleIncludeBetaReleases(enabled: Boolean) {
+        repository.toggleIncludeBetaReleases(enabled)
+    }
 }

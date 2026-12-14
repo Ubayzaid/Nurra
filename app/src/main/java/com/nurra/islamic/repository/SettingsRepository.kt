@@ -59,7 +59,10 @@ data class AppSettings(
     val lastReadSurahId: Int = 18,
     val lastReadSurahName: String = "Al-Kahf",
     val lastReadAyahNumber: Int = 10,
-    val lastUpdateCheckTimestamp: Long = 0L
+    val lastUpdateCheckTimestamp: Long = 0L,
+    val isAutoCheckUpdateEnabled: Boolean = true,
+    val isUpdateNotificationEnabled: Boolean = true,
+    val includeBetaReleases: Boolean = true
 )
 
 interface SettingsRepository {
@@ -81,6 +84,9 @@ interface SettingsRepository {
     fun toggleTasbihSound(enabled: Boolean)
     fun updateLastReadQuran(surahId: Int, surahName: String, ayahNumber: Int = 1)
     fun updateLastUpdateCheckTimestamp(timestampMs: Long)
+    fun toggleAutoCheckUpdate(enabled: Boolean)
+    fun toggleUpdateNotification(enabled: Boolean)
+    fun toggleIncludeBetaReleases(enabled: Boolean)
 }
 
 // DataStore Preferences extension on Context
@@ -117,6 +123,10 @@ class LocalSettingsRepository(
     private val KEY_LAST_READ_SURAH_NAME = stringPreferencesKey("last_read_surah_name")
     private val KEY_LAST_READ_AYAH_NUMBER = intPreferencesKey("last_read_ayah_number")
     private val KEY_LAST_UPDATE_CHECK_TIMESTAMP = longPreferencesKey("last_update_check_time")
+
+    private val KEY_AUTO_CHECK_UPDATE = booleanPreferencesKey("auto_check_update")
+    private val KEY_UPDATE_NOTIF = booleanPreferencesKey("update_notif")
+    private val KEY_INCLUDE_BETA = booleanPreferencesKey("include_beta")
 
     private val inMemorySettings = MutableStateFlow(AppSettings())
 
@@ -160,7 +170,10 @@ class LocalSettingsRepository(
                 lastReadSurahId = prefs[KEY_LAST_READ_SURAH_ID] ?: 18,
                 lastReadSurahName = prefs[KEY_LAST_READ_SURAH_NAME] ?: "Al-Kahf",
                 lastReadAyahNumber = prefs[KEY_LAST_READ_AYAH_NUMBER] ?: 10,
-                lastUpdateCheckTimestamp = prefs[KEY_LAST_UPDATE_CHECK_TIMESTAMP] ?: 0L
+                lastUpdateCheckTimestamp = prefs[KEY_LAST_UPDATE_CHECK_TIMESTAMP] ?: 0L,
+                isAutoCheckUpdateEnabled = prefs[KEY_AUTO_CHECK_UPDATE] ?: true,
+                isUpdateNotificationEnabled = prefs[KEY_UPDATE_NOTIF] ?: true,
+                includeBetaReleases = prefs[KEY_INCLUDE_BETA] ?: true
             )
         }
     }
@@ -170,7 +183,6 @@ class LocalSettingsRepository(
             CoroutineScope(Dispatchers.IO).launch {
                 context.dataStore.edit { prefs ->
                     prefs[KEY_THEME_MODE] = mode.name
-                    // Automatically disable AMOLED Black if user picks Light mode
                     if (mode == AppThemeMode.LIGHT || mode == AppThemeMode.DYNAMIC_LIGHT) {
                         prefs[KEY_AMOLED_BLACK] = false
                     }
@@ -379,6 +391,42 @@ class LocalSettingsRepository(
             }
         } else {
             inMemorySettings.value = inMemorySettings.value.copy(lastUpdateCheckTimestamp = timestampMs)
+        }
+    }
+
+    override fun toggleAutoCheckUpdate(enabled: Boolean) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch {
+                context.dataStore.edit { prefs ->
+                    prefs[KEY_AUTO_CHECK_UPDATE] = enabled
+                }
+            }
+        } else {
+            inMemorySettings.value = inMemorySettings.value.copy(isAutoCheckUpdateEnabled = enabled)
+        }
+    }
+
+    override fun toggleUpdateNotification(enabled: Boolean) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch {
+                context.dataStore.edit { prefs ->
+                    prefs[KEY_UPDATE_NOTIF] = enabled
+                }
+            }
+        } else {
+            inMemorySettings.value = inMemorySettings.value.copy(isUpdateNotificationEnabled = enabled)
+        }
+    }
+
+    override fun toggleIncludeBetaReleases(enabled: Boolean) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch {
+                context.dataStore.edit { prefs ->
+                    prefs[KEY_INCLUDE_BETA] = enabled
+                }
+            }
+        } else {
+            inMemorySettings.value = inMemorySettings.value.copy(includeBetaReleases = enabled)
         }
     }
 }
