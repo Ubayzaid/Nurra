@@ -121,7 +121,7 @@ fun AboutScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "v.${BuildConfig.VERSION_NAME}",
+                        text = "v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.bodySmall,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
@@ -137,7 +137,7 @@ fun AboutScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. Nurra Header Profile Card (NO VERSION TEXT INSIDE!)
+            // 1. Nurra Header Profile Card (NO VERSION TEXT & NO BETA BADGE INSIDE!)
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -180,32 +180,14 @@ fun AboutScreen(
 
                         Spacer(modifier = Modifier.width(18.dp))
 
-                        // App Name, Tagline, & Beta Badge on the RIGHT
+                        // App Name & Tagline on the RIGHT
                         Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "Nurra",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.Black,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    contentColor = MaterialTheme.colorScheme.onSecondary
-                                ) {
-                                    Text(
-                                        text = "Beta",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        fontSize = 10.sp,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                    )
-                                }
-                            }
+                            Text(
+                                text = "Nurra",
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Black,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
 
                             Spacer(modifier = Modifier.height(2.dp))
 
