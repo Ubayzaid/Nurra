@@ -63,7 +63,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -163,6 +165,7 @@ fun SurahDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val playerManager = remember(context) { MurottalPlayerManager.getInstance(context) }
 
     LaunchedEffect(surahId) {
@@ -358,11 +361,22 @@ fun SurahDetailScreen(
             }
         }
     ) { innerPadding ->
-        Box(
+        var isRefreshing by remember { mutableStateOf(false) }
+
+        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                coroutineScope.launch {
+                    isRefreshing = true
+                    delay(500)
+                    isRefreshing = false
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 120.dp)
@@ -571,6 +585,7 @@ fun SurahDetailScreen(
             onDismissRequest = { showFontSizeBottomSheet = false }
         )
     }
+}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

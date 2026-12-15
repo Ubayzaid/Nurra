@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,6 +30,7 @@ import com.nurra.islamic.ui.components.DateStepperBar
 import com.nurra.islamic.ui.components.HadithCard
 import com.nurra.islamic.ui.components.IslamicCalendarBottomSheet
 import com.nurra.islamic.ui.components.PrayerScheduleTable
+import com.nurra.islamic.ui.components.RamadanCountdownCard
 import com.nurra.islamic.ui.components.SkyHeroSection
 import com.nurra.islamic.viewmodel.HomeViewModel
 import com.nurra.islamic.viewmodel.LocationViewModel
@@ -47,6 +49,7 @@ fun HomeScreen(
     onNavigateToGoa: () -> Unit,
     onNavigateToTasbih: () -> Unit,
     onNavigateToQibla: () -> Unit,
+    onNavigateToImsakiyah: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -56,6 +59,7 @@ fun HomeScreen(
     val locationState by locationViewModel.uiState.collectAsState()
     val settings by settingsViewModel.settings.collectAsState()
     val dateOffset by viewModel.selectedDateOffsetState.collectAsState()
+    val isRefreshing by viewModel.isRefreshingState.collectAsState()
 
     val currentHadith by viewModel.currentHadithState.collectAsState()
     val isHadithLoading by viewModel.isHadithLoadingState.collectAsState()
@@ -132,76 +136,88 @@ fun HomeScreen(
         modifier = modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
-        LazyColumn(
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = { viewModel.refreshAllData() },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(bottom = 16.dp) // Clean 16dp gap above bottom navigation bar!
+                .padding(innerPadding)
         ) {
-            // 1. Dynamic Sky Hero Canvas with Live Ticker Countdown (Hours : Minutes : Seconds)
-            item {
-                SkyHeroSection(
-                    prayerSchedule = currentSchedule,
-                    liveCountdown = liveCountdown,
-                    onLocationClick = { locationViewModel.setSheetVisible(true) },
-                    onQiblaClick = onNavigateToQibla
-                )
-            }
-
-            // 2. Date Stepper Navigation Bar with Active < and > Buttons & Calendar Sheet Trigger
-            item {
-                DateStepperBar(
-                    dateMasehi = currentSchedule?.dateMasehi ?: "Rabu, 26 Februari 2025",
-                    dateHijriah = currentSchedule?.dateHijriah ?: "27 Sya'ban 1446 H",
-                    onPreviousDay = { viewModel.changeDateOffset(-1) },
-                    onNextDay = { viewModel.changeDateOffset(1) },
-                    onTodayReset = { viewModel.resetDateToToday() },
-                    onCalendarClick = { showIslamicCalendarBottomSheet = true }
-                )
-            }
-
-            // 3. Real-Time Prayer Times Schedule Table (Cleaned without title & without bells on Imsak/Terbit)
-            currentSchedule?.let { s ->
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 16.dp)
+            ) {
+                // 1. Dynamic Sky Hero Canvas with Live Ticker Countdown (Hours : Minutes : Seconds)
                 item {
-                    PrayerScheduleTable(
-                        prayerList = s.prayerList,
-                        onNotificationToggle = { prayerType ->
-                            val prayerItem = s.prayerList.find { it.type == prayerType }
-                            if (prayerItem != null) {
-                                // Request permission on Android 13+ if notification permission not granted
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    val hasPermission = ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.POST_NOTIFICATIONS
-                                    ) == PackageManager.PERMISSION_GRANTED
-
-                                    if (!hasPermission) {
-                                        notificationScheduler.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                }
-
-                                val newTargetState = !prayerItem.notificationEnabled
-                                settingsViewModel.togglePrayerNotif(prayerItem.name, newTargetState)
-
-                                val toastMsg = if (newTargetState) {
-                                    "Pengingat Adzan ${prayerItem.name} Dikitfkan 🔔"
-                                } else {
-                                    "Pengingat Adzan ${prayerItem.name} Dinonaktifkan 🔕"
-                                }
-                                Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
-                            }
-                        }
+                    SkyHeroSection(
+                        prayerSchedule = currentSchedule,
+                        liveCountdown = liveCountdown,
+                        onLocationClick = { locationViewModel.setSheetVisible(true) },
+                        onQiblaClick = onNavigateToQibla
                     )
                 }
-            }
 
-            // 4. Hadits Hari Ini (with Reload Button)
-            item {
-                HadithCard(
-                    hadith = currentHadith,
-                    isLoading = isHadithLoading,
-                    onRefreshClick = { viewModel.refreshRandomHadith() }
-                )
+                // 2. Date Stepper Navigation Bar with Active < and > Buttons & Calendar Sheet Trigger
+                item {
+                    DateStepperBar(
+                        dateMasehi = currentSchedule?.dateMasehi ?: "Rabu, 26 Februari 2025",
+                        dateHijriah = currentSchedule?.dateHijriah ?: "27 Sya'ban 1446 H",
+                        onPreviousDay = { viewModel.changeDateOffset(-1) },
+                        onNextDay = { viewModel.changeDateOffset(1) },
+                        onTodayReset = { viewModel.resetDateToToday() },
+                        onCalendarClick = { showIslamicCalendarBottomSheet = true }
+                    )
+                }
+
+                // 3. Ramadan Countdown Section Card (Menuju Ramadan & Lihat Imsakiyah Button)
+                item {
+                    RamadanCountdownCard(
+                        onNavigateToImsakiyah = onNavigateToImsakiyah
+                    )
+                }
+
+                // 4. Real-Time Prayer Times Schedule Table
+                currentSchedule?.let { s ->
+                    item {
+                        PrayerScheduleTable(
+                            prayerList = s.prayerList,
+                            onNotificationToggle = { prayerType ->
+                                val prayerItem = s.prayerList.find { it.type == prayerType }
+                                if (prayerItem != null) {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                        val hasPermission = ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.POST_NOTIFICATIONS
+                                        ) == PackageManager.PERMISSION_GRANTED
+
+                                        if (!hasPermission) {
+                                            notificationScheduler.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        }
+                                    }
+
+                                    val newTargetState = !prayerItem.notificationEnabled
+                                    settingsViewModel.togglePrayerNotif(prayerItem.name, newTargetState)
+
+                                    val toastMsg = if (newTargetState) {
+                                        "Pengingat Adzan ${prayerItem.name} Dikitfkan 🔔"
+                                    } else {
+                                        "Pengingat Adzan ${prayerItem.name} Dinonaktifkan 🔕"
+                                    }
+                                    Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        )
+                    }
+                }
+
+                // 5. Hadits Hari Ini (with Reload Button)
+                item {
+                    HadithCard(
+                        hadith = currentHadith,
+                        isLoading = isHadithLoading,
+                        onRefreshClick = { viewModel.refreshRandomHadith() }
+                    )
+                }
             }
         }
     }

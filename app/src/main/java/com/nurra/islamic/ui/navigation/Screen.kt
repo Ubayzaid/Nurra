@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Policy
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Policy
@@ -53,7 +55,7 @@ sealed class Screen(
 
     object AboutSettings : Screen("settings_about", "Tentang Nurra", Icons.Filled.Info, Icons.Outlined.Info)
     object AppUpdate : Screen("settings_app_update", "Update Aplikasi", Icons.Filled.SystemUpdate, Icons.Outlined.SystemUpdate)
-    object GitHubInfo : Screen("settings_about_github", "GitHub Repository", Icons.Filled.Code, Icons.Outlined.Code)
+    object GitHubInfo : Screen("settings_about_github", "Repository & Website", Icons.Filled.Code, Icons.Outlined.Code)
     object DeveloperInfo : Screen("settings_about_developer", "Pengembang", Icons.Filled.Info, Icons.Outlined.Info)
     object DataSourceInfo : Screen("settings_about_datasource", "Sumber Data", Icons.Filled.Storage, Icons.Outlined.Storage)
     object TechStackInfo : Screen("settings_about_tech", "Teknologi", Icons.Filled.Code, Icons.Outlined.Code)
@@ -62,6 +64,7 @@ sealed class Screen(
 
     object Prayer : Screen("prayer", "Jadwal Salat", Icons.Filled.Home, Icons.Outlined.Home)
     object Qibla : Screen("qibla", "Kompas Kiblat", Icons.Filled.Explore, Icons.Outlined.Explore)
+    object Imsakiyah : Screen("imsakiyah", "Jadwal Imsakiyah", Icons.Filled.NightsStay, Icons.Outlined.NightsStay)
 
     object SurahDetail : Screen("surah_detail/{surahId}", "Detail Surah", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook) {
         fun createRoute(surahId: Int) = "surah_detail/$surahId"

@@ -74,6 +74,9 @@ class HomeViewModel(
     private val selectedDateOffset = MutableStateFlow(0)
     val selectedDateOffsetState: StateFlow<Int> = selectedDateOffset.asStateFlow()
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshingState: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
     val prayerScheduleState: StateFlow<DailyPrayerSchedule?> = combine(
         activeLocationState,
         selectedDateOffset
@@ -144,6 +147,16 @@ class HomeViewModel(
             delay(500) // Smooth loading feedback
             _currentHadith.value = hadithRepository.getRandomHadith()
             _isHadithLoading.value = false
+        }
+    }
+
+    fun refreshAllData() {
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            refreshRandomHadith()
+            selectedDateOffset.value = selectedDateOffset.value
+            delay(600)
+            _isRefreshing.value = false
         }
     }
 

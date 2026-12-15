@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -24,6 +25,7 @@ import com.nurra.islamic.ui.screens.DeveloperInfoScreen
 import com.nurra.islamic.ui.screens.DoaScreen
 import com.nurra.islamic.ui.screens.GitHubInfoScreen
 import com.nurra.islamic.ui.screens.HomeScreen
+import com.nurra.islamic.ui.screens.ImsakiyahScreen
 import com.nurra.islamic.ui.screens.LicensesInfoScreen
 import com.nurra.islamic.ui.screens.LocationSettingsScreen
 import com.nurra.islamic.ui.screens.ManageDownloadsScreen
@@ -39,6 +41,7 @@ import com.nurra.islamic.ui.screens.TasbihScreen
 import com.nurra.islamic.ui.screens.TechStackInfoScreen
 import com.nurra.islamic.viewmodel.DoaViewModel
 import com.nurra.islamic.viewmodel.HomeViewModel
+import com.nurra.islamic.viewmodel.ImsakiyahViewModel
 import com.nurra.islamic.viewmodel.LocationViewModel
 import com.nurra.islamic.viewmodel.PrayerViewModel
 import com.nurra.islamic.viewmodel.QiblaViewModel
@@ -114,7 +117,16 @@ fun NurraNavHost(
                 onNavigateToPrayer = { navController.navigate(Screen.Prayer.route) },
                 onNavigateToGoa = { navController.navigate(Screen.Doa.route) },
                 onNavigateToTasbih = { navController.navigate(Screen.Tasbih.route) },
-                onNavigateToQibla = { navController.navigate(Screen.Qibla.route) }
+                onNavigateToQibla = { navController.navigate(Screen.Qibla.route) },
+                onNavigateToImsakiyah = { navController.navigate(Screen.Imsakiyah.route) }
+            )
+        }
+
+        composable(Screen.Imsakiyah.route) {
+            val imsakiyahViewModel: ImsakiyahViewModel = viewModel()
+            ImsakiyahScreen(
+                viewModel = imsakiyahViewModel,
+                onBackClick = { navController.popBackStack() }
             )
         }
 
