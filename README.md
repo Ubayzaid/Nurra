@@ -11,11 +11,9 @@ Dirancang dengan tampilan modern, sederhana, dan nyaman digunakan.
 ![Platform](https://img.shields.io/badge/Platform-Android-green)
 ![Kotlin](https://img.shields.io/badge/Language-Kotlin-purple)
 
-[![Download on GitHub](https://img.shields.io/badge/Download-GitHub%20Releases-blue?style=for-the-badge&logo=github)](https://github.com/Ubayzaid/Nurra/releases)
+[![GitHub Releases](https://img.shields.io/badge/Download-GitHub%20Releases-blue?style=for-the-badge&logo=github)](https://github.com/Ubayzaid/Nurra/releases)
 
-[![Get it on Orion Store](https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png)](https://rookieenough.github.io/Orion-Data/app/?id=nurra)
-
----
+[![Orion Store](https://img.shields.io/badge/Get%20it%20on-Orion%20Store-5865F2?style=flat)](https://rookieenough.github.io/Orion-Data/app/?id=nurra)
 
 ## 📖 Tentang Nurra
 
