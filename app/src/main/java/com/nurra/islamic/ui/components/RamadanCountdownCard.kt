@@ -38,30 +38,72 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
+private fun calculateRamadanDaysInfo(): Triple<Int, String, Boolean> {
+    val zoneId = ZoneId.of("Asia/Jakarta")
+    val today = LocalDate.now(zoneId)
+
+    // Approximations for upcoming Ramadan start dates:
+    // 1446 H: ~1 Maret 2025
+    // 1447 H: ~18 Februari 2026
+    // 1448 H: ~8 Februari 2027
+    // 1449 H: ~28 Januari 2028
+    val r1446Start = LocalDate.of(2025, 3, 1)
+    val r1446End = r1446Start.plusDays(29)
+
+    val r1447Start = LocalDate.of(2026, 2, 18)
+    val r1447End = r1447Start.plusDays(29)
+
+    val r1448Start = LocalDate.of(2027, 2, 8)
+    val r1448End = r1448Start.plusDays(29)
+
+    val formatter = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("id", "ID"))
+
+    return when {
+        // Currently in Ramadan 1446 H
+        !today.isBefore(r1446Start) && !today.isAfter(r1446End) -> {
+            val dayNumber = ChronoUnit.DAYS.between(r1446Start, today).toInt() + 1
+            Triple(dayNumber, "1446 H", true)
+        }
+        // Currently in Ramadan 1447 H
+        !today.isBefore(r1447Start) && !today.isAfter(r1447End) -> {
+            val dayNumber = ChronoUnit.DAYS.between(r1447Start, today).toInt() + 1
+            Triple(dayNumber, "1447 H", true)
+        }
+        // Currently in Ramadan 1448 H
+        !today.isBefore(r1448Start) && !today.isAfter(r1448End) -> {
+            val dayNumber = ChronoUnit.DAYS.between(r1448Start, today).toInt() + 1
+            Triple(dayNumber, "1448 H", true)
+        }
+        // Before 1446 H
+        today.isBefore(r1446Start) -> {
+            val days = ChronoUnit.DAYS.between(today, r1446Start).toInt().coerceAtLeast(0)
+            Triple(days, r1446Start.format(formatter), false)
+        }
+        // Before 1447 H
+        today.isBefore(r1447Start) -> {
+            val days = ChronoUnit.DAYS.between(today, r1447Start).toInt().coerceAtLeast(0)
+            Triple(days, r1447Start.format(formatter), false)
+        }
+        // Before 1448 H
+        today.isBefore(r1448Start) -> {
+            val days = ChronoUnit.DAYS.between(today, r1448Start).toInt().coerceAtLeast(0)
+            Triple(days, r1448Start.format(formatter), false)
+        }
+        else -> {
+            val r1449Start = LocalDate.of(2028, 1, 28)
+            val days = ChronoUnit.DAYS.between(today, r1449Start).toInt().coerceAtLeast(0)
+            Triple(days, r1449Start.format(formatter), false)
+        }
+    }
+}
+
 @Composable
 fun RamadanCountdownCard(
     onNavigateToImsakiyah: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val (daysLeft, targetDateFormatted, isRamadanActive) = remember {
-        val zoneId = ZoneId.of("Asia/Jakarta")
-        val today = LocalDate.now(zoneId)
-
-        // Estimated 1 Ramadan 1446 H (~1 Maret 2025) and 1447 H (~18 Februari 2026)
-        val ramadan1446Start = LocalDate.of(2025, 3, 1)
-        val ramadan1446End = ramadan1446Start.plusDays(29)
-
-        val ramadan1447Start = LocalDate.of(2026, 2, 18)
-
-        if (!today.isBefore(ramadan1446Start) && !today.isAfter(ramadan1446End)) {
-            val dayOfRamadan = ChronoUnit.DAYS.between(ramadan1446Start, today).toInt() + 1
-            Triple(dayOfRamadan, "1446 H", true)
-        } else {
-            val target = if (today.isBefore(ramadan1446Start)) ramadan1446Start else ramadan1447Start
-            val days = ChronoUnit.DAYS.between(today, target).toInt()
-            val formatted = target.format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("id", "ID")))
-            Triple(days, formatted, false)
-        }
+        calculateRamadanDaysInfo()
     }
 
     Card(
@@ -72,20 +114,24 @@ fun RamadanCountdownCard(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.20f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(20.dp)
         ) {
+            // Header Row with Title & Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f, fill = false),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.primaryContainer,
@@ -112,7 +158,7 @@ fun RamadanCountdownCard(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (isRamadanActive) "Ramadan Hari Ke-$daysLeft ($targetDateFormatted)" else "Perkiraan 1 Ramadan • $targetDateFormatted",
+                            text = if (isRamadanActive) "Ramadan Hari Ke-$daysLeft ($targetDateFormatted)" else "Perkiraan Awal • $targetDateFormatted",
                             style = MaterialTheme.typography.bodySmall,
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.primary,
@@ -120,6 +166,8 @@ fun RamadanCountdownCard(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.width(8.dp))
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
@@ -130,8 +178,10 @@ fun RamadanCountdownCard(
                         text = "Perkiraan",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 10.sp,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
             }
@@ -141,7 +191,7 @@ fun RamadanCountdownCard(
             // Highlight Box with Days Countdown
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.40f),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -177,7 +227,7 @@ fun RamadanCountdownCard(
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = "* Penetapan 1 Ramadan 1446 H / 1447 H resmi mengikuti hasil sidang isbat Kementerian Agama RI.",
+                text = "* Penetapan awal Ramadan resmi mengikuti hasil sidang isbat Kementerian Agama RI.",
                 style = MaterialTheme.typography.bodySmall,
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)

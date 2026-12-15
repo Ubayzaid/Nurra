@@ -157,7 +157,7 @@ fun HomeScreen(
                     )
                 }
 
-                // 2. Date Stepper Navigation Bar with Active < and > Buttons & Calendar Sheet Trigger
+                // 2. Date Stepper Navigation Bar (Kartu Tanggal & Kalender Hijriah)
                 item {
                     DateStepperBar(
                         dateMasehi = currentSchedule?.dateMasehi ?: "Rabu, 26 Februari 2025",
@@ -169,14 +169,7 @@ fun HomeScreen(
                     )
                 }
 
-                // 3. Ramadan Countdown Section Card (Menuju Ramadan & Lihat Imsakiyah Button)
-                item {
-                    RamadanCountdownCard(
-                        onNavigateToImsakiyah = onNavigateToImsakiyah
-                    )
-                }
-
-                // 4. Real-Time Prayer Times Schedule Table
+                // 3. Real-Time Prayer Times Schedule Table (Kartu Jadwal Salat)
                 currentSchedule?.let { s ->
                     item {
                         PrayerScheduleTable(
@@ -208,6 +201,13 @@ fun HomeScreen(
                             }
                         )
                     }
+                }
+
+                // 4. Ramadan Countdown Section Card (Kartu Imsakiyah / Menuju Ramadan - PLACED BELOW PRAYER SCHEDULE TABLE!)
+                item {
+                    RamadanCountdownCard(
+                        onNavigateToImsakiyah = onNavigateToImsakiyah
+                    )
                 }
 
                 // 5. Hadits Hari Ini (with Reload Button)

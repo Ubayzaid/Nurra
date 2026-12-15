@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EditLocation
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NightsStay
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nurra.islamic.model.ImsakiyahItemDto
+import com.nurra.islamic.util.ImsakiyahBitmapGenerator
 import com.nurra.islamic.viewmodel.ImsakiyahViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,6 +91,17 @@ fun ImsakiyahScreen(
         } catch (e: Exception) {
             Toast.makeText(context, "Gagal membuka browser", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    fun downloadJpgImage() {
+        uiState.scheduleData?.let { data ->
+            val result = ImsakiyahBitmapGenerator.generateAndSaveImsakiyahJpg(context, data)
+            result.onSuccess { path ->
+                Toast.makeText(context, "Jadwal Imsakiyah JPG disimpan ke $path 🖼️", Toast.LENGTH_LONG).show()
+            }.onFailure { err ->
+                Toast.makeText(context, "Gagal menyimpan JPG: ${err.message}", Toast.LENGTH_SHORT).show()
+            }
+        } ?: Toast.makeText(context, "Data jadwal belum tersedia untuk diunduh", Toast.LENGTH_SHORT).show()
     }
 
     Scaffold(
@@ -119,6 +132,14 @@ fun ImsakiyahScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { downloadJpgImage() }) {
+                        Icon(
+                            imageVector = Icons.Default.Download,
+                            contentDescription = "Unduh JPG",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+
                     IconButton(onClick = { showLocationDialog = true }) {
                         Icon(
                             imageVector = Icons.Default.EditLocation,
@@ -252,14 +273,26 @@ fun ImsakiyahScreen(
                                         )
                                     }
 
-                                    OutlinedButton(
-                                        onClick = { showLocationDialog = true },
-                                        shape = RoundedCornerShape(12.dp),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                                    ) {
-                                        Icon(imageVector = Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Ganti", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Button(
+                                            onClick = { downloadJpgImage() },
+                                            shape = RoundedCornerShape(12.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                        ) {
+                                            Icon(imageVector = Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Unduh JPG", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
+
+                                        OutlinedButton(
+                                            onClick = { showLocationDialog = true },
+                                            shape = RoundedCornerShape(12.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                        ) {
+                                            Icon(imageVector = Icons.Default.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Ganti", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        }
                                     }
                                 }
 
@@ -343,39 +376,54 @@ fun ImsakiyahScreen(
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
                                 // Table Data Rows
-                                items.forEachIndexed { index, row ->
-                                    val isEven = index % 2 == 0
-                                    val rowBg = if (isEven) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                                if (items.isNotEmpty()) {
+                                    items.forEachIndexed { index, row ->
+                                        val isEven = index % 2 == 0
+                                        val rowBg = if (isEven) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
 
-                                    Row(
-                                        modifier = Modifier
-                                            .background(rowBg)
-                                            .padding(vertical = 10.dp, horizontal = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.width(130.dp)) {
-                                            Text(
-                                                text = row.tanggal,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                            Text(
-                                                text = row.hari,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                        Row(
+                                            modifier = Modifier
+                                                .background(rowBg)
+                                                .padding(vertical = 10.dp, horizontal = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.width(130.dp)) {
+                                                Text(
+                                                    text = row.tanggal,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = row.hari,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontSize = 11.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+
+                                            TableCell(row.imsak, width = 70.dp, isHighlighted = true)
+                                            TableCell(row.subuh, width = 70.dp)
+                                            TableCell(row.terbit, width = 70.dp)
+                                            TableCell(row.dhuha, width = 70.dp)
+                                            TableCell(row.dzuhur, width = 70.dp)
+                                            TableCell(row.ashar, width = 70.dp)
+                                            TableCell(row.maghrib, width = 70.dp, isHighlighted = true)
+                                            TableCell(row.isya, width = 70.dp)
                                         }
-
-                                        TableCell(row.imsak, width = 70.dp, isHighlighted = true)
-                                        TableCell(row.subuh, width = 70.dp)
-                                        TableCell(row.terbit, width = 70.dp)
-                                        TableCell(row.dhuha, width = 70.dp)
-                                        TableCell(row.dzuhur, width = 70.dp)
-                                        TableCell(row.ashar, width = 70.dp)
-                                        TableCell(row.maghrib, width = 70.dp, isHighlighted = true)
-                                        TableCell(row.isya, width = 70.dp)
+                                    }
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(32.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Jadwal Imsakiyah belum tersedia dari server EQuran.id.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
                                 }
                             }
