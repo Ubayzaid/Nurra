@@ -1,6 +1,8 @@
 # 🕌 Nurra
 
-![Logo Nurra](assets/nurra-logo.png)
+<p align="center">
+  <img src="assets/nurra-logo.png" width="150" height="150" alt="Logo Nurra">
+</p>
 
 **Aplikasi Islami untuk menemani keseharianmu.**
 
