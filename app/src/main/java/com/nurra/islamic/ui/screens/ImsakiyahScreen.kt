@@ -92,6 +92,24 @@ private fun getDisplayPeriod(data: ImsakiyahDetailData?): String {
     return "1447 H / 2026 M"
 }
 
+private fun formatMasehiShortDate(rawDateStr: String?): String {
+    if (rawDateStr.isNullOrBlank()) return ""
+    return try {
+        if (rawDateStr.contains("-")) {
+            val parts = rawDateStr.split("-")
+            if (parts.size == 3) {
+                val day = parts[2].toIntOrNull() ?: 1
+                val month = parts[1].toIntOrNull() ?: 1
+                val monthNames = arrayOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des")
+                val mName = monthNames.getOrElse(month - 1) { "Feb" }
+                "$day $mName"
+            } else rawDateStr
+        } else rawDateStr
+    } catch (e: Exception) {
+        rawDateStr
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImsakiyahScreen(
@@ -348,7 +366,7 @@ fun ImsakiyahScreen(
                                         .padding(vertical = 10.dp, horizontal = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    TableCell("Tanggal / Hari", width = 130.dp, isHeader = true)
+                                    TableCell("Tanggal / Hari", width = 140.dp, isHeader = true)
                                     TableCell("Imsak", width = 70.dp, isHeader = true, isHighlighted = true)
                                     TableCell("Subuh", width = 70.dp, isHeader = true)
                                     TableCell("Terbit", width = 70.dp, isHeader = true)
@@ -373,17 +391,19 @@ fun ImsakiyahScreen(
                                                 .padding(vertical = 10.dp, horizontal = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Column(modifier = Modifier.width(130.dp)) {
+                                            Column(modifier = Modifier.width(140.dp)) {
                                                 Text(
                                                     text = row.tanggal,
                                                     style = MaterialTheme.typography.bodySmall,
                                                     fontWeight = FontWeight.Bold,
                                                     color = MaterialTheme.colorScheme.onSurface
                                                 )
+                                                val masehiFormatted = formatMasehiShortDate(row.tanggalMasehi)
                                                 Text(
-                                                    text = row.hari,
+                                                    text = "${row.hari}${if (masehiFormatted.isNotBlank()) " • $masehiFormatted" else ""}",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }

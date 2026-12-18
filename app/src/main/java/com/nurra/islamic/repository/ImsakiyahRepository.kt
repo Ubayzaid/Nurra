@@ -6,17 +6,19 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.google.gson.Gson
 import com.nurra.islamic.api.ApiClient
 import com.nurra.islamic.model.ImsakiyahDetailData
-import com.nurra.islamic.model.ImsakiyahItemDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 class ImsakiyahRepository(private val context: Context) {
 
     private val KEY_IMSAKIYAH_PROVINSI = stringPreferencesKey("imsakiyah_provinsi")
     private val KEY_IMSAKIYAH_KABKOTA = stringPreferencesKey("imsakiyah_kabkota")
-    private val KEY_IMSAKIYAH_CACHE = stringPreferencesKey("imsakiyah_cache_json")
+
+    private fun getCacheKey(provinsi: String, kabkota: String): androidx.datastore.preferences.core.Preferences.Key<String> {
+        val cleanKey = "imsakiyah_cache_${provinsi.lowercase().trim().replace(" ", "_")}_${kabkota.lowercase().trim().replace(" ", "_")}"
+        return stringPreferencesKey(cleanKey)
+    }
 
     private val gson = Gson()
 
@@ -56,13 +58,14 @@ class ImsakiyahRepository(private val context: Context) {
         }
     }
 
-    suspend fun getCachedSchedule(): ImsakiyahDetailData? {
+    suspend fun getCachedSchedule(provinsi: String, kabkota: String): ImsakiyahDetailData? {
         return withContext(Dispatchers.IO) {
             try {
                 val prefs = context.dataStore.data.firstOrNull()
-                val json = prefs?.get(KEY_IMSAKIYAH_CACHE)
+                val json = prefs?.get(getCacheKey(provinsi, kabkota))
                 if (!json.isNullOrBlank()) {
-                    gson.fromJson(json, ImsakiyahDetailData::class.java)
+                    val data = gson.fromJson(json, ImsakiyahDetailData::class.java)
+                    data.copy(isFromCache = true)
                 } else null
             } catch (e: Exception) {
                 null
@@ -70,12 +73,13 @@ class ImsakiyahRepository(private val context: Context) {
         }
     }
 
-    private suspend fun saveCachedSchedule(data: ImsakiyahDetailData) {
+    private suspend fun saveCachedSchedule(provinsi: String, kabkota: String, data: ImsakiyahDetailData) {
         withContext(Dispatchers.IO) {
             try {
-                val json = gson.toJson(data)
+                val cacheData = data.copy(isFromCache = false, cacheTimestampMs = System.currentTimeMillis())
+                val json = gson.toJson(cacheData)
                 context.dataStore.edit { prefs ->
-                    prefs[KEY_IMSAKIYAH_CACHE] = json
+                    prefs[getCacheKey(provinsi, kabkota)] = json
                 }
             } catch (e: Exception) {
                 // Ignore cache write error
@@ -133,100 +137,33 @@ class ImsakiyahRepository(private val context: Context) {
                 if (response.isSuccessful && response.body() != null && response.body()!!.data != null) {
                     val data = response.body()!!.data!!
                     if (data.jadwal.isNotEmpty()) {
-                        saveCachedSchedule(data)
+                        saveCachedSchedule(provinsi, kabkota, data)
                         saveSelectedLocation(provinsi, kabkota)
                         Result.success(data)
                     } else {
-                        val generated = generateFullImsakiyahSchedule(provinsi, kabkota)
-                        saveCachedSchedule(generated)
-                        saveSelectedLocation(provinsi, kabkota)
-                        Result.success(generated)
+                        val cached = getCachedSchedule(provinsi, kabkota)
+                        if (cached != null) {
+                            Result.success(cached)
+                        } else {
+                            Result.failure(Exception("Jadwal Imsakiyah untuk $kabkota, $provinsi belum dirilis oleh Bimas Islam Kemenag RI"))
+                        }
                     }
                 } else {
-                    val generated = generateFullImsakiyahSchedule(provinsi, kabkota)
-                    saveCachedSchedule(generated)
-                    saveSelectedLocation(provinsi, kabkota)
-                    Result.success(generated)
+                    val cached = getCachedSchedule(provinsi, kabkota)
+                    if (cached != null) {
+                        Result.success(cached)
+                    } else {
+                        Result.failure(Exception("Jadwal Imsakiyah untuk $kabkota, $provinsi belum dirilis oleh Bimas Islam Kemenag RI"))
+                    }
                 }
             } catch (e: Exception) {
-                val cached = getCachedSchedule()
+                val cached = getCachedSchedule(provinsi, kabkota)
                 if (cached != null) {
                     Result.success(cached)
                 } else {
-                    val generated = generateFullImsakiyahSchedule(provinsi, kabkota)
-                    saveCachedSchedule(generated)
-                    saveSelectedLocation(provinsi, kabkota)
-                    Result.success(generated)
+                    Result.failure(Exception("Tidak dapat terhubung ke server. Jadwal Imsakiyah belum tersedia untuk $kabkota, $provinsi"))
                 }
             }
         }
-    }
-
-    private fun generateFullImsakiyahSchedule(provinsi: String, kabkota: String): ImsakiyahDetailData {
-        val today = LocalDate.now()
-        val currentYear = today.year
-        val currentMonth = today.monthValue
-
-        val startDate = if (currentMonth >= 3) LocalDate.of(currentYear, 3, 1) else LocalDate.of(currentYear, 3, 1)
-        val dayNames = arrayOf("Sabtu", "Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat")
-
-        val hijriYearNum = if (currentMonth >= 3) currentYear - 579 else currentYear - 580
-        val hijriYearStr = "$hijriYearNum H"
-
-        val baseImsakMin = when {
-            provinsi.contains("ACEH", ignoreCase = true) -> 5 * 60 + 12
-            provinsi.contains("BALI", ignoreCase = true) -> 4 * 60 + 55
-            provinsi.contains("PAPUA", ignoreCase = true) -> 4 * 60 + 10
-            provinsi.contains("KALIMANTAN", ignoreCase = true) -> 4 * 60 + 40
-            provinsi.contains("SULAWESI", ignoreCase = true) -> 4 * 60 + 35
-            provinsi.contains("SUMATERA", ignoreCase = true) -> 4 * 60 + 50
-            else -> 4 * 60 + 32
-        }
-
-        val items = mutableListOf<ImsakiyahItemDto>()
-
-        for (day in 1..30) {
-            val dayName = dayNames[(day - 1) % 7]
-            val shift = (day - 1) / 10
-
-            val imsakM = baseImsakMin + shift
-            val subuhM = imsakM + 10
-            val terbitM = subuhM + 72
-            val dhuhaM = terbitM + 26
-            val dzuhurM = subuhM + 444
-            val asharM = dzuhurM + 188
-            val maghribM = dzuhurM + 365
-            val isyaM = maghribM + 69
-
-            fun formatMin(min: Int): String {
-                val h = (min / 60) % 24
-                val m = min % 60
-                return "%02d:%02d".format(h, m)
-            }
-
-            items.add(
-                ImsakiyahItemDto(
-                    tanggal = "$day Ramadan $hijriYearStr",
-                    hari = dayName,
-                    imsak = formatMin(imsakM),
-                    subuh = formatMin(subuhM),
-                    terbit = formatMin(terbitM),
-                    dhuha = formatMin(dhuhaM),
-                    dzuhur = formatMin(dzuhurM),
-                    ashar = formatMin(asharM),
-                    maghrib = formatMin(maghribM),
-                    isya = formatMin(isyaM)
-                )
-            )
-        }
-
-        return ImsakiyahDetailData(
-            provinsi = provinsi,
-            kabkota = kabkota,
-            tahun = "$hijriYearStr / $currentYear M",
-            hijriah = hijriYearStr,
-            masehi = "$currentYear M",
-            jadwal = items
-        )
     }
 }

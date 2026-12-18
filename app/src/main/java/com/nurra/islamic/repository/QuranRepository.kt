@@ -15,7 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -42,8 +43,8 @@ class LocalQuranRepository(
     private val KEY_BOOKMARKED_SURAHS = stringPreferencesKey("bookmarked_surahs")
     private val KEY_BOOKMARKED_AYAHS = stringPreferencesKey("bookmarked_ayahs")
 
-    private val bookmarkedSurahIds = MutableStateFlow<Set<Int>>(setOf(1, 18, 36, 67))
-    private val bookmarkedAyahIds = MutableStateFlow<Set<Int>>(setOf(1001, 18010))
+    private val bookmarkedSurahIds = MutableStateFlow<Set<Int>>(emptySet())
+    private val bookmarkedAyahIds = MutableStateFlow<Set<Int>>(emptySet())
 
     private val fallbackSurahs = listOf(
         Surah(1, "الفاتحة", "Al-Fatihah", "Pembukaan", 7, "Mekah"),
@@ -270,8 +271,7 @@ class LocalQuranRepository(
     }
 
     override fun getSurahs(): Flow<List<Surah>> {
-        return liveSurahList.map { list ->
-            val bookmarks = bookmarkedSurahIds.value
+        return combine(liveSurahList, bookmarkedSurahIds) { list, bookmarks ->
             list.map { surah ->
                 surah.copy(isBookmarked = bookmarks.contains(surah.id))
             }
@@ -294,8 +294,7 @@ class LocalQuranRepository(
         }
 
         val flow = liveAyahsMap[surahId]!!
-        return flow.map { list ->
-            val bookmarks = bookmarkedAyahIds.value
+        return combine(flow, bookmarkedAyahIds) { list, bookmarks ->
             list.map { ayah ->
                 ayah.copy(isBookmarked = bookmarks.contains(ayah.id))
             }
@@ -303,7 +302,7 @@ class LocalQuranRepository(
     }
 
     override fun getBookmarkedAyahs(): Flow<List<Ayah>> {
-        return bookmarkedAyahIds.map { ayahIds ->
+        return combine(liveSurahList, bookmarkedAyahIds) { _, ayahIds ->
             val result = mutableListOf<Ayah>()
             ayahIds.forEach { ayahId ->
                 val surahId = ayahId / 1000
@@ -313,16 +312,15 @@ class LocalQuranRepository(
                 if (ayah != null) {
                     result.add(ayah.copy(isBookmarked = true))
                 } else {
-                    // Fallback item
                     val surahName = getSurahById(surahId)?.nameLatin ?: "Surah $surahId"
                     result.add(
                         Ayah(
                             id = ayahId,
                             surahId = surahId,
                             verseNumber = verseNum,
-                            arabicText = "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً",
+                            arabicText = "",
                             latinText = "$surahName: Ayat $verseNum",
-                            indonesianTranslation = "Ayat tersimpan dari Surah $surahName",
+                            indonesianTranslation = "Teks ayat tersimpan (Hubungkan internet untuk memuat)",
                             isBookmarked = true
                         )
                     )
