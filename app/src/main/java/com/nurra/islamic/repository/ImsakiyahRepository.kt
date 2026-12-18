@@ -11,7 +11,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-import java.util.Locale
 
 class ImsakiyahRepository(private val context: Context) {
 
@@ -164,8 +163,15 @@ class ImsakiyahRepository(private val context: Context) {
     }
 
     private fun generateFullImsakiyahSchedule(provinsi: String, kabkota: String): ImsakiyahDetailData {
-        val startDate = LocalDate.of(2025, 3, 1)
+        val today = LocalDate.now()
+        val currentYear = today.year
+        val currentMonth = today.monthValue
+
+        val startDate = if (currentMonth >= 3) LocalDate.of(currentYear, 3, 1) else LocalDate.of(currentYear, 3, 1)
         val dayNames = arrayOf("Sabtu", "Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat")
+
+        val hijriYearNum = if (currentMonth >= 3) currentYear - 579 else currentYear - 580
+        val hijriYearStr = "$hijriYearNum H"
 
         val baseImsakMin = when {
             provinsi.contains("ACEH", ignoreCase = true) -> 5 * 60 + 12
@@ -200,7 +206,7 @@ class ImsakiyahRepository(private val context: Context) {
 
             items.add(
                 ImsakiyahItemDto(
-                    tanggal = "$day Ramadan 1446 H",
+                    tanggal = "$day Ramadan $hijriYearStr",
                     hari = dayName,
                     imsak = formatMin(imsakM),
                     subuh = formatMin(subuhM),
@@ -217,9 +223,9 @@ class ImsakiyahRepository(private val context: Context) {
         return ImsakiyahDetailData(
             provinsi = provinsi,
             kabkota = kabkota,
-            tahun = "1446 H / 2025 M",
-            hijriah = "1446 H",
-            masehi = "2025 M",
+            tahun = "$hijriYearStr / $currentYear M",
+            hijriah = hijriYearStr,
+            masehi = "$currentYear M",
             jadwal = items
         )
     }

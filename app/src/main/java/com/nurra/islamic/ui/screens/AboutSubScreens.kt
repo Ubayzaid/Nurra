@@ -566,6 +566,10 @@ fun AppUpdateScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        checkGitHubRelease()
+    }
+
     fun installApkFile(ctx: android.content.Context, apkFile: File) {
         try {
             val apkUri = FileProvider.getUriForFile(

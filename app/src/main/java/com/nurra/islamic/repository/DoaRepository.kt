@@ -13,10 +13,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 interface DoaRepository {
@@ -35,46 +33,8 @@ class LocalDoaRepository(
     private val cacheManager = context?.let { CacheManager(it) }
     private val KEY_FAVORITE_DOAS = stringPreferencesKey("favorite_doa_ids")
 
-    private val favoriteDoaIds = MutableStateFlow<Set<String>>(setOf("doa-1", "doa-5"))
+    private val favoriteDoaIds = MutableStateFlow<Set<String>>(emptySet())
 
-    init {
-        loadFavoritesFromDataStore()
-        fetchDoasFromApi()
-    }
-
-    private fun loadFavoritesFromDataStore() {
-        if (context == null) return
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val prefs = context.dataStore.data.firstOrNull()
-                val rawSetString = prefs?.get(KEY_FAVORITE_DOAS)
-                if (!rawSetString.isNullOrBlank()) {
-                    val loadedSet = rawSetString.split(",").filter { it.isNotBlank() }.toSet()
-                    favoriteDoaIds.value = loadedSet
-                    Log.d(TAG, "Loaded ${loadedSet.size} favorite Doa IDs from DataStore: $loadedSet")
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Error loading favorite doas: ${e.message}")
-            }
-        }
-    }
-
-    private fun saveFavoritesToDataStore(set: Set<String>) {
-        if (context == null) return
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val rawString = set.joinToString(",")
-                context.dataStore.edit { prefs ->
-                    prefs[KEY_FAVORITE_DOAS] = rawString
-                }
-                Log.d(TAG, "Saved favorite Doa IDs to DataStore: $rawString")
-            } catch (e: Exception) {
-                Log.e(TAG, "Error saving favorite doas: ${e.message}")
-            }
-        }
-    }
-
-    // Exact Surah & Verse mapping for Qur'anic Doas
     private val quranDoaVerseMap = mapOf(
         "Doa Mohon Kebaikan Dunia dan Akhirat" to "QS. Al-Baqarah: 201",
         "Doa Tabah Menghadapi Lawan" to "QS. Al-Baqarah: 250",
@@ -96,70 +56,51 @@ class LocalDoaRepository(
         "Doa Diberi Hikmah & Kebijaksanaan" to "QS. Asy-Syu'ara': 83-85"
     )
 
-    private val fallbackDoas = listOf(
-        DoaItem(
-            id = "doa-1",
-            title = "Doa Sebelum Makan",
-            arabicText = "اللَّهُمَّ بَارِكْ لَنَا فِيمَا رَزَقْتَنَا وَقِنَا عَذَابَ النَّارِ",
-            latinText = "Allahumma barik lana fi ma razaqtana wa qina 'adzaban-nar",
-            indonesianTranslation = "Ya Allah, berkahilah rezeki yang telah Engkau berikan kepada kami dan peliharalah kami dari siksa api neraka.",
-            category = DoaCategory.HARIAN,
-            source = "HR. Ibny As-Sunni"
-        ),
-        DoaItem(
-            id = "doa-2",
-            title = "Doa Sesudah Makan",
-            arabicText = "الْحَمْدُ لِلَّهِ الَّذِي أَطْعَمَنَا وَسَقَانَا وَجَعَلَنَا مُسْلِمِينَ",
-            latinText = "Alhamdu lillahilladzi at'amana wa saqana wa ja'alana muslimin",
-            indonesianTranslation = "Segala puji bagi Allah yang telah memberi kami makan dan minum serta menjadikan kami orang-orang muslim.",
-            category = DoaCategory.HARIAN,
-            source = "HR. Abu Daud"
-        ),
-        DoaItem(
-            id = "doa-3",
-            title = "Doa Sebelum Tidur",
-            arabicText = "بِاسْمِكَ اللَّهُمَّ أَحْيَا وَأَمُوتُ",
-            latinText = "Bismikallahumma ahya wa amut",
-            indonesianTranslation = "Dengan nama-Mu ya Allah, aku hidup dan aku mati.",
-            category = DoaCategory.HARIAN,
-            source = "HR. Bukhari & Muslim"
-        ),
-        DoaItem(
-            id = "doa-4",
-            title = "Doa Bangun Tidur",
-            arabicText = "الْحَمْدُ لِلَّهِ الَّذِي أَحْيَانَا بَعْدَ مَا أَمَاتَنَا وَإِلَيْهِ النُّشُورُ",
-            latinText = "Alhamdu lillahilladzi ahyana ba'da ma amatana wa ilaihin-nusyur",
-            indonesianTranslation = "Segala puji bagi Allah yang telah menghidupkan kami setelah mematikan kami dan hanya kepada-Nya kami dikembalikan.",
-            category = DoaCategory.HARIAN,
-            source = "HR. Bukhari"
-        ),
-        DoaItem(
-            id = "doa-5",
-            title = "Sayyidul Istighfar",
-            arabicText = "اللَّهُمَّ أَنْتَ رَبِّي لَا إِلَٰهَ إِلَّا أَنْتَ خَلَقْتَنِي وَأَنَا عَبْدُكَ وَأَنَا عَلَىٰ عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ",
-            latinText = "Allahumma anta rabbi la ilaha illa anta khalaqtani wa ana 'abduka wa ana 'ala 'ahdika wa wa'dika mastata'tu",
-            indonesianTranslation = "Ya Allah, Engkau adalah Tuhanku, tidak ada tuhan selain Engkau. Engkau yang menciptakanku dan aku adalah hamba-Mu.",
-            category = DoaCategory.DZIKIR_PAGI,
-            source = "HR. Bukhari No. 6306"
-        )
-    )
+    private val liveDoaList = MutableStateFlow<List<DoaItem>>(cacheManager?.getDoas() ?: emptyList())
 
-    private val liveDoaList = MutableStateFlow<List<DoaItem>>(fallbackDoas)
+    init {
+        loadFavoritesFromDataStore()
+        fetchDoasFromApi()
+    }
+
+    private fun loadFavoritesFromDataStore() {
+        if (context == null) return
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val prefs = context.dataStore.data.firstOrNull()
+                val rawSetString = prefs?.get(KEY_FAVORITE_DOAS)
+                if (!rawSetString.isNullOrBlank()) {
+                    val loadedSet = rawSetString.split(",").filter { it.isNotBlank() }.toSet()
+                    favoriteDoaIds.value = loadedSet
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error loading favorite doas: ${e.message}")
+            }
+        }
+    }
+
+    private fun saveFavoritesToDataStore(set: Set<String>) {
+        if (context == null) return
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val rawString = set.joinToString(",")
+                context.dataStore.edit { prefs ->
+                    prefs[KEY_FAVORITE_DOAS] = rawString
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error saving favorite doas: ${e.message}")
+            }
+        }
+    }
 
     private fun fetchDoasFromApi() {
         CoroutineScope(Dispatchers.IO).launch {
-            val startTime = System.currentTimeMillis()
             try {
-                Log.d(TAG, "[API Call] Fetching Doa & Dzikir collection from myQuran API v2 (https://api.myquran.com/v2/doa/semua)...")
                 val response = ApiClient.apiService.getAllDoas()
-                val duration = System.currentTimeMillis() - startTime
-                Log.d(TAG, "[API Res] myQuran Doa HTTP ${response.code()}, duration: ${duration}ms")
 
                 if (response.isSuccessful && response.body()?.status == true) {
                     val dtos = response.body()?.data ?: emptyList()
                     if (dtos.isNotEmpty()) {
-                        Log.d(TAG, "Successfully fetched ${dtos.size} doas from myQuran API v2!")
-
                         val mappedDoas = dtos.mapIndexed { index, dto ->
                             val rawId = dto.id?.toString()?.trim()
                             val cleanId = if (!rawId.isNullOrBlank()) rawId else "$index"
@@ -171,7 +112,6 @@ class LocalDoaRepository(
                             val rawSource = (dto.source ?: dto.sumber ?: "").toString().lowercase().trim()
                             val rawAyat = (dto.ayat ?: "").toString().trim()
 
-                            // Exact Surah & Verse lookup or clean source string
                             val mappedVerse = quranDoaVerseMap[title]
                             val cleanSource = when {
                                 !mappedVerse.isNullOrBlank() -> mappedVerse
@@ -191,7 +131,7 @@ class LocalDoaRepository(
                             }
 
                             DoaItem(
-                                id = "api-doa-$index-$cleanId", // GUARANTEED UNIQUE COMPOSE KEY!
+                                id = "api-doa-$index-$cleanId",
                                 title = title,
                                 arabicText = arabic,
                                 latinText = latin,
@@ -205,10 +145,11 @@ class LocalDoaRepository(
                         liveDoaList.value = mappedDoas
                     }
                 } else {
-                    Log.e(TAG, "[API Error] myQuran Doa HTTP ${response.code()}: ${response.message()}")
+                    cacheManager?.getDoas()?.let { cached ->
+                        liveDoaList.value = cached
+                    }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "[API Error] Exception fetching doas from myQuran API: ${e.javaClass.simpleName} - ${e.localizedMessage ?: e.message}", e)
                 cacheManager?.getDoas()?.let { cached ->
                     liveDoaList.value = cached
                 }
@@ -233,10 +174,8 @@ class LocalDoaRepository(
         val current = favoriteDoaIds.value.toMutableSet()
         if (current.contains(id)) {
             current.remove(id)
-            Log.d(TAG, "Removed Doa $id from favorites")
         } else {
             current.add(id)
-            Log.d(TAG, "Added Doa $id to favorites")
         }
         favoriteDoaIds.value = current
         saveFavoritesToDataStore(current)

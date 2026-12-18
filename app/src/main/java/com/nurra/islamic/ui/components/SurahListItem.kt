@@ -1,5 +1,6 @@
 package com.nurra.islamic.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,8 +50,7 @@ fun SurahListItem(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
                 shape = RoundedCornerShape(22.dp)
-            )
-            .clickable(onClick = onClick),
+            ),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface
@@ -60,14 +60,16 @@ fun SurahListItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left Side: Number Badge + Surah Latin Info (Weight 1f)
+            // Clickable Left Container (Opens Surah Detail)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable(onClick = onClick)
             ) {
                 // Calligraphic Diamond Star Badge
                 Box(
@@ -94,7 +96,7 @@ fun SurahListItem(
                 Spacer(modifier = Modifier.width(14.dp))
 
                 // Surah Latin Name & Metadata
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = surah.nameLatin,
                         style = MaterialTheme.typography.titleMedium,
@@ -116,7 +118,7 @@ fun SurahListItem(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Right Side: Arabic Title (No vertical wrapping!) & Bookmark Icon
+            // Right Side: Arabic Title & Bookmark Icon Button
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = surah.nameArabic,
@@ -124,19 +126,21 @@ fun SurahListItem(
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
                     softWrap = false,
-                    maxLines = 1
+                    maxLines = 1,
+                    modifier = Modifier.clickable(onClick = onClick)
                 )
 
                 Spacer(modifier = Modifier.width(6.dp))
 
                 IconButton(
                     onClick = onBookmarkToggle,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         imageVector = if (surah.isBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                         contentDescription = "Bookmark Surah",
-                        tint = if (surah.isBookmarked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                        tint = if (surah.isBookmarked) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                        modifier = Modifier.size(24.dp)
                     )
                 }
             }

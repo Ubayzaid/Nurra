@@ -37,6 +37,10 @@ class SettingsViewModel(
         repository.toggleAmoledBlack(enabled)
     }
 
+    fun toggleAnimationDisabled(enabled: Boolean) {
+        repository.toggleAnimationDisabled(enabled)
+    }
+
     fun toggleAutoLocation(enabled: Boolean) {
         repository.toggleAutoLocation(enabled)
     }

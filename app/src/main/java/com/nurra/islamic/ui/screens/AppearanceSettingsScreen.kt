@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Palette
@@ -106,7 +107,7 @@ fun AppearanceSettingsScreen(
     val isLightMode = settings.themeMode == AppThemeMode.LIGHT || settings.themeMode == AppThemeMode.DYNAMIC_LIGHT
 
     val activeThemeLabel = when (settings.themeMode) {
-        AppThemeMode.SYSTEM -> "System Default (Sesuai HP)"
+        AppThemeMode.SYSTEM -> "Sesuai Sistem Android"
         AppThemeMode.LIGHT -> "Mode Terang (Light)"
         AppThemeMode.DARK -> "Mode Gelap (Dark)"
         AppThemeMode.DYNAMIC_LIGHT -> "Dynamic Light"
@@ -152,10 +153,10 @@ fun AppearanceSettingsScreen(
                 PixelSectionHeader("Warna & Efek Visual")
 
                 PixelPreferenceGroup {
-                    // Switch 1: Warna Dinamis (Dynamic Color) - Clean No Subtitle
+                    // Switch 1: Warna Dinamis (Dynamic Color)
                     PixelSwitchPreference(
                         title = "Warna Dinamis (Dynamic Color)",
-                        subtitle = null,
+                        subtitle = "Mengikuti warna tema & wallpaper sistem Android HP Anda secara otomatis",
                         icon = Icons.Default.Palette,
                         checked = settings.isDynamicColorEnabled,
                         onCheckedChange = { viewModel.toggleDynamicColor(it) }
@@ -232,14 +233,25 @@ fun AppearanceSettingsScreen(
 
                     PixelPreferenceDivider()
 
-                    // Switch 2: AMOLED Black - Clean Title & No Subtitle
+                    // Switch 2: AMOLED Black
                     PixelSwitchPreference(
                         title = "AMOLED Black",
-                        subtitle = null,
+                        subtitle = "Latar belakang hitam murni (#000000) hemat daya untuk layar AMOLED",
                         icon = Icons.Default.Smartphone,
                         checked = settings.isAmoledBlackEnabled && !isLightMode,
                         enabled = !isLightMode,
                         onCheckedChange = { viewModel.toggleAmoledBlack(it) }
+                    )
+
+                    PixelPreferenceDivider()
+
+                    // Switch 3: Nonaktifkan Animasi
+                    PixelSwitchPreference(
+                        title = "Nonaktifkan Animasi",
+                        subtitle = "Mengurangi animasi transisi untuk performa lebih cepat",
+                        icon = Icons.Default.Animation,
+                        checked = settings.isAnimationDisabled,
+                        onCheckedChange = { viewModel.toggleAnimationDisabled(it) }
                     )
                 }
             }
@@ -310,9 +322,9 @@ private fun ThemeSelectionBottomSheet(
             Spacer(modifier = Modifier.height(18.dp))
 
             val modes = listOf(
-                Triple(AppThemeMode.SYSTEM, "System Default", "Mengikuti mode terang/gelap sistem HP secara otomatis"),
-                Triple(AppThemeMode.LIGHT, "Mode Terang (Light)", "Tampilan terang, segar, dan bersih"),
-                Triple(AppThemeMode.DARK, "Mode Gelap (Dark)", "Tampilan gelap nyaman untuk malam hari")
+                Triple(AppThemeMode.SYSTEM, "Sesuai Sistem Android", "Mengikuti mode terang atau gelap bawaan perangkat Anda secara otomatis"),
+                Triple(AppThemeMode.LIGHT, "Mode Terang (Light)", "Tampilan latar terang yang segar dan jernih"),
+                Triple(AppThemeMode.DARK, "Mode Gelap (Dark)", "Tampilan latar gelap yang nyaman untuk mata di malam hari")
             )
 
             modes.forEach { (mode, title, desc) ->

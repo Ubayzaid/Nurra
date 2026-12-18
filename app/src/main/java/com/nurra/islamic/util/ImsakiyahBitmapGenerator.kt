@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -156,6 +157,7 @@ object ImsakiyahBitmapGenerator {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                     put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
                     put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Nurra")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
                 val imageUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
                     ?: return Result.failure(Exception("Gagal membuat URI MediaStore"))
@@ -163,6 +165,11 @@ object ImsakiyahBitmapGenerator {
                 resolver.openOutputStream(imageUri)?.use { out ->
                     bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
                 }
+
+                contentValues.clear()
+                contentValues.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                resolver.update(imageUri, contentValues, null, null)
+
                 "Pictures/Nurra/$fileName"
             } else {
                 val picturesDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
@@ -173,6 +180,14 @@ object ImsakiyahBitmapGenerator {
                 FileOutputStream(imageFile).use { out ->
                     bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)
                 }
+
+                MediaScannerConnection.scanFile(
+                    context,
+                    arrayOf(imageFile.absolutePath),
+                    arrayOf("image/jpeg"),
+                    null
+                )
+
                 imageFile.absolutePath
             }
 

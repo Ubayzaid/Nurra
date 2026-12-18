@@ -111,14 +111,19 @@ class LocalLocationRepository(
                 val addresses = geocoder.getFromLocationName(query, 5) ?: emptyList()
 
                 addresses.mapIndexed { index, address ->
-                    val city = address.locality
-                        ?: address.subAdminArea
-                        ?: address.adminArea
-                        ?: query
-                    val subAdmin = address.subAdminArea ?: address.subLocality ?: ""
+                    val subAdmin = address.subAdminArea ?: ""
                     val admin = address.adminArea ?: ""
-                    val country = address.countryName ?: "Indonesia"
+                    val locality = address.locality ?: ""
 
+                    val city = when {
+                        subAdmin.contains("Kab", ignoreCase = true) || subAdmin.contains("Kota", ignoreCase = true) -> subAdmin
+                        locality.isNotBlank() && !locality.contains("Kec", ignoreCase = true) && !locality.contains("krhn", ignoreCase = true) -> locality
+                        subAdmin.isNotBlank() -> subAdmin
+                        admin.isNotBlank() -> admin
+                        else -> query
+                    }
+
+                    val country = address.countryName ?: "Indonesia"
                     val apiCityId = findMyQuranCityId(city, admin)
                     val tzId = determineTimezone(address.longitude)
 
@@ -177,7 +182,6 @@ class LocalLocationRepository(
                     lastKnownLoc = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
                 }
 
-                // If lastKnownLoc is null, attempt single location update request with 5s timeout
                 if (lastKnownLoc == null) {
                     try {
                         val provider = if (isGpsEnabled) LocationManager.GPS_PROVIDER else LocationManager.NETWORK_PROVIDER
@@ -224,11 +228,19 @@ class LocalLocationRepository(
 
                 val userLoc = if (!addresses.isNullOrEmpty()) {
                     val address = addresses[0]
-                    val city = address.locality ?: address.subAdminArea ?: "Jakarta"
-                    val subAdmin = address.subAdminArea ?: address.subLocality ?: ""
+                    val subAdmin = address.subAdminArea ?: ""
                     val admin = address.adminArea ?: ""
-                    val country = address.countryName ?: "Indonesia"
+                    val locality = address.locality ?: ""
 
+                    val city = when {
+                        subAdmin.contains("Kab", ignoreCase = true) || subAdmin.contains("Kota", ignoreCase = true) -> subAdmin
+                        locality.isNotBlank() && !locality.contains("Kec", ignoreCase = true) && !locality.contains("krhn", ignoreCase = true) -> locality
+                        subAdmin.isNotBlank() -> subAdmin
+                        admin.isNotBlank() -> admin
+                        else -> "Jakarta"
+                    }
+
+                    val country = address.countryName ?: "Indonesia"
                     val apiCityId = findMyQuranCityId(city, admin)
                     val tzId = determineTimezone(lng)
 
@@ -249,9 +261,9 @@ class LocalLocationRepository(
                     val apiCityId = findMyQuranCityId("Jakarta", "DKI Jakarta")
                     UserLocation(
                         id = "gps-${System.currentTimeMillis()}",
-                        cityName = "Lokasi Saya",
-                        subAdministrativeArea = "",
-                        administrativeArea = "",
+                        cityName = "Jakarta",
+                        subAdministrativeArea = "Jakarta Pusat",
+                        administrativeArea = "DKI Jakarta",
                         countryName = "Indonesia",
                         latitude = lat,
                         longitude = lng,
@@ -282,12 +294,26 @@ class LocalLocationRepository(
                 }
 
                 val cities = cachedMyQuranCities ?: emptyList()
-                if (cities.isEmpty()) return@withContext "1301" // Fallback to Jakarta
+                if (cities.isEmpty()) return@withContext "1301" // Default Jakarta
 
-                val cleanCity = cityName.uppercase().replace("KOTA", "").replace("KABUPATEN", "").replace("KAB.", "").trim()
-                val cleanAdmin = adminArea.uppercase().replace("KABUPATEN", "").replace("KAB.", "").trim()
+                val rawCityUpper = cityName.uppercase().trim()
+                val rawAdminUpper = adminArea.uppercase().trim()
 
-                // Special handling for Pasarkemis / Tangerang region -> Map to KAB. TANGERANG (id 1104)
+                // Sanitize sub-district prefixes (Kec., Kel., Desa, krhn, etc.)
+                val cleanCity = rawCityUpper
+                    .replace("KECAMATAN", "").replace("KEC.", "")
+                    .replace("KELURAHAN", "").replace("KEL.", "")
+                    .replace("KABUPATEN", "").replace("KAB.", "")
+                    .replace("KOTA", "")
+                    .replace("DESA", "")
+                    .trim()
+
+                val cleanAdmin = rawAdminUpper
+                    .replace("KABUPATEN", "").replace("KAB.", "")
+                    .replace("KOTA", "")
+                    .trim()
+
+                // Special handling for Tangerang / Pasarkemis region -> Map to KAB. TANGERANG (id 1104)
                 if (cleanCity.contains("PASARKEMIS") || cleanCity.contains("TANGERANG") || cleanAdmin.contains("TANGERANG") || cleanAdmin.contains("BANTEN")) {
                     val tangerangKab = cities.find { it.lokasi.contains("KAB. TANGERANG") }
                     if (tangerangKab != null) {
@@ -299,12 +325,21 @@ class LocalLocationRepository(
                 // 1. Direct match with city/district name
                 var matched = cities.find { c ->
                     val locName = c.lokasi.uppercase()
-                    locName.contains(cleanCity) || cleanCity.contains(locName.replace("KAB.", "").replace("KOTA", "").trim())
+                    val cleanLoc = locName.replace("KAB.", "").replace("KOTA", "").trim()
+
+                    locName == rawCityUpper ||
+                    cleanLoc == cleanCity ||
+                    (cleanCity.length >= 3 && cleanLoc.contains(cleanCity)) ||
+                    (cleanCity.length >= 3 && cleanCity.contains(cleanLoc))
                 }
 
-                // 2. Fallback search by admin province area
+                // 2. Fallback match by province / adminArea
                 if (matched == null && cleanAdmin.isNotBlank()) {
-                    matched = cities.find { c -> c.lokasi.uppercase().contains(cleanAdmin) }
+                    matched = cities.find { c ->
+                        val locName = c.lokasi.uppercase()
+                        val cleanLoc = locName.replace("KAB.", "").replace("KOTA", "").trim()
+                        cleanLoc.contains(cleanAdmin) || cleanAdmin.contains(cleanLoc)
+                    }
                 }
 
                 val cityId = matched?.id ?: "1301"

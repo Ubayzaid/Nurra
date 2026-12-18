@@ -21,7 +21,7 @@ data class TasbihUiState(
     val selectedPreset: DhikrPreset = DhikrPreset("preset-1", "Subhanallah", "سُبْحَانَ اللَّهِ", "Maha Suci Allah", 10),
     val isVibrationEnabled: Boolean = true,
     val isSoundEnabled: Boolean = false,
-    val totalCountEver: Int = 132
+    val totalCountEver: Int = 0
 )
 
 class TasbihViewModel(
@@ -50,7 +50,7 @@ class TasbihViewModel(
             selectedPreset = preset,
             isVibrationEnabled = settings.isTasbihVibrationEnabled,
             isSoundEnabled = settings.isNotificationSoundEnabled,
-            totalCountEver = 132 + counter
+            totalCountEver = (lap * (if (target > 0) target else 33)) + counter
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TasbihUiState())
 

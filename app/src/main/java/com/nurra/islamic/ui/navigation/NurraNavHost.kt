@@ -1,5 +1,7 @@
 package com.nurra.islamic.ui.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -63,46 +65,55 @@ fun NurraNavHost(
     modifier: Modifier = Modifier
 ) {
     val settings by settingsViewModel.settings.collectAsState()
+    val isAnimDisabled = settings.isAnimationDisabled
 
     NavHost(
         navController = navController,
         startDestination = Screen.Home.route,
         modifier = modifier,
         enterTransition = {
-            slideInHorizontally(
-                initialOffsetX = { it / 6 },
-                animationSpec = spring(
-                    dampingRatio = 0.9f,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) + fadeIn(tween(220))
+            if (isAnimDisabled) EnterTransition.None else {
+                slideInHorizontally(
+                    initialOffsetX = { it / 6 },
+                    animationSpec = spring(
+                        dampingRatio = 0.9f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) + fadeIn(tween(220))
+            }
         },
         exitTransition = {
-            slideOutHorizontally(
-                targetOffsetX = { -it / 12 },
-                animationSpec = spring(
-                    dampingRatio = 1f,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) + fadeOut(tween(150))
+            if (isAnimDisabled) ExitTransition.None else {
+                slideOutHorizontally(
+                    targetOffsetX = { -it / 12 },
+                    animationSpec = spring(
+                        dampingRatio = 1f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) + fadeOut(tween(150))
+            }
         },
         popEnterTransition = {
-            slideInHorizontally(
-                initialOffsetX = { -it / 12 },
-                animationSpec = spring(
-                    dampingRatio = 0.9f,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) + fadeIn(tween(200))
+            if (isAnimDisabled) EnterTransition.None else {
+                slideInHorizontally(
+                    initialOffsetX = { -it / 12 },
+                    animationSpec = spring(
+                        dampingRatio = 0.9f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) + fadeIn(tween(200))
+            }
         },
         popExitTransition = {
-            slideOutHorizontally(
-                targetOffsetX = { it / 6 },
-                animationSpec = spring(
-                    dampingRatio = 1f,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) + fadeOut(tween(150))
+            if (isAnimDisabled) ExitTransition.None else {
+                slideOutHorizontally(
+                    targetOffsetX = { it / 6 },
+                    animationSpec = spring(
+                        dampingRatio = 1f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                ) + fadeOut(tween(150))
+            }
         }
     ) {
         composable(Screen.Home.route) {

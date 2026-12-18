@@ -20,20 +20,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 enum class AppThemeMode {
-    SYSTEM,          // System Default
-    LIGHT,           // Light Theme
-    DARK,            // Dark Theme
-    DYNAMIC_LIGHT,   // Dynamic Light
-    DYNAMIC_DARK,    // Dynamic Dark
-    AMOLED           // AMOLED Black
+    SYSTEM, LIGHT, DARK, DYNAMIC_LIGHT, DYNAMIC_DARK, AMOLED
 }
 
-enum class AppThemeColor(val displayName: String, val primaryColor: Color, val hexCode: String) {
-    EMERALD("Emerald Green", Color(0xFF0F766E), "#0F766E"),
-    SAPPHIRE("Sapphire Blue", Color(0xFF1D4ED8), "#1D4ED8"),
-    AMETHYST("Royal Purple", Color(0xFF6D28D9), "#6D28D9"),
-    AMBER("Warm Amber", Color(0xFFB45309), "#B45309"),
-    SLATE("Modern Slate", Color(0xFF334155), "#334155")
+enum class AppThemeColor(val displayName: String, val primaryColor: Color) {
+    EMERALD("Emerald Nurra", Color(0xFF10B981)),
+    TEAL("Teal Hijau", Color(0xFF0D9488)),
+    INDIGO("Indigo Biru", Color(0xFF6366F1)),
+    AMBER("Gold Emas", Color(0xFFF59E0B)),
+    ROSE("Rose Merah", Color(0xFFF43F5E))
 }
 
 data class AppSettings(
@@ -41,10 +36,11 @@ data class AppSettings(
     val appThemeColor: AppThemeColor = AppThemeColor.EMERALD,
     val isDynamicColorEnabled: Boolean = true,
     val isAmoledBlackEnabled: Boolean = false,
-    val isAutoLocationEnabled: Boolean = false,
+    val isAnimationDisabled: Boolean = false,
+    val isAutoLocationEnabled: Boolean = true,
     val quranFontSizeSp: Float = 24f,
     val isAdhanNotificationEnabled: Boolean = true,
-    val isPrePrayerReminderEnabled: Boolean = false,
+    val isPrePrayerReminderEnabled: Boolean = true,
     val prePrayerMinutes: Int = 10,
     val isSubuhNotifEnabled: Boolean = true,
     val isDzuhurNotifEnabled: Boolean = true,
@@ -71,6 +67,7 @@ interface SettingsRepository {
     fun updateAppThemeColor(color: AppThemeColor)
     fun toggleDynamicColor(enabled: Boolean)
     fun toggleAmoledBlack(enabled: Boolean)
+    fun toggleAnimationDisabled(enabled: Boolean)
     fun toggleAutoLocation(enabled: Boolean)
     fun updateQuranFontSize(sizeSp: Float)
     fun toggleAdhanNotification(enabled: Boolean)
@@ -89,7 +86,6 @@ interface SettingsRepository {
     fun toggleIncludeBetaReleases(enabled: Boolean)
 }
 
-// DataStore Preferences extension on Context
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "nurra_settings")
 
 class LocalSettingsRepository(
@@ -100,6 +96,7 @@ class LocalSettingsRepository(
     private val KEY_THEME_COLOR = stringPreferencesKey("theme_color")
     private val KEY_DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
     private val KEY_AMOLED_BLACK = booleanPreferencesKey("amoled_black")
+    private val KEY_ANIMATION_DISABLED = booleanPreferencesKey("animation_disabled")
     private val KEY_AUTO_LOCATION = booleanPreferencesKey("auto_location")
     private val KEY_QURAN_FONT_SIZE = floatPreferencesKey("quran_font_size")
 
@@ -153,10 +150,11 @@ class LocalSettingsRepository(
                 appThemeColor = color,
                 isDynamicColorEnabled = prefs[KEY_DYNAMIC_COLOR] ?: true,
                 isAmoledBlackEnabled = prefs[KEY_AMOLED_BLACK] ?: false,
-                isAutoLocationEnabled = prefs[KEY_AUTO_LOCATION] ?: false,
+                isAnimationDisabled = prefs[KEY_ANIMATION_DISABLED] ?: false,
+                isAutoLocationEnabled = prefs[KEY_AUTO_LOCATION] ?: true,
                 quranFontSizeSp = prefs[KEY_QURAN_FONT_SIZE] ?: 24f,
                 isAdhanNotificationEnabled = prefs[KEY_ADHAN_NOTIF] ?: true,
-                isPrePrayerReminderEnabled = prefs[KEY_PRE_PRAYER_NOTIF] ?: false,
+                isPrePrayerReminderEnabled = prefs[KEY_PRE_PRAYER_NOTIF] ?: true,
                 prePrayerMinutes = prefs[KEY_PRE_PRAYER_MINUTES] ?: 10,
                 isSubuhNotifEnabled = prefs[KEY_NOTIF_SUBUH] ?: true,
                 isDzuhurNotifEnabled = prefs[KEY_NOTIF_DZUHUR] ?: true,
@@ -167,6 +165,7 @@ class LocalSettingsRepository(
                 notificationSoundType = prefs[KEY_NOTIF_SOUND_TYPE] ?: "DEFAULT",
                 isDailyAyahNotificationEnabled = prefs[KEY_DAILY_AYAH_NOTIF] ?: true,
                 isTasbihVibrationEnabled = prefs[KEY_TASBIH_VIBE] ?: true,
+                isTasbihSoundEnabled = false,
                 lastReadSurahId = prefs[KEY_LAST_READ_SURAH_ID] ?: 18,
                 lastReadSurahName = prefs[KEY_LAST_READ_SURAH_NAME] ?: "Al-Kahf",
                 lastReadAyahNumber = prefs[KEY_LAST_READ_AYAH_NUMBER] ?: 10,
@@ -183,14 +182,10 @@ class LocalSettingsRepository(
             CoroutineScope(Dispatchers.IO).launch {
                 context.dataStore.edit { prefs ->
                     prefs[KEY_THEME_MODE] = mode.name
-                    if (mode == AppThemeMode.LIGHT || mode == AppThemeMode.DYNAMIC_LIGHT) {
-                        prefs[KEY_AMOLED_BLACK] = false
-                    }
                 }
             }
         } else {
-            val newAmoled = if (mode == AppThemeMode.LIGHT || mode == AppThemeMode.DYNAMIC_LIGHT) false else inMemorySettings.value.isAmoledBlackEnabled
-            inMemorySettings.value = inMemorySettings.value.copy(themeMode = mode, isAmoledBlackEnabled = newAmoled)
+            inMemorySettings.value = inMemorySettings.value.copy(themeMode = mode)
         }
     }
 
@@ -223,14 +218,22 @@ class LocalSettingsRepository(
             CoroutineScope(Dispatchers.IO).launch {
                 context.dataStore.edit { prefs ->
                     prefs[KEY_AMOLED_BLACK] = enabled
-                    if (enabled && (prefs[KEY_THEME_MODE] == AppThemeMode.LIGHT.name || prefs[KEY_THEME_MODE] == AppThemeMode.DYNAMIC_LIGHT.name)) {
-                        prefs[KEY_THEME_MODE] = AppThemeMode.DARK.name
-                    }
                 }
             }
         } else {
-            val newMode = if (enabled && (inMemorySettings.value.themeMode == AppThemeMode.LIGHT || inMemorySettings.value.themeMode == AppThemeMode.DYNAMIC_LIGHT)) AppThemeMode.DARK else inMemorySettings.value.themeMode
-            inMemorySettings.value = inMemorySettings.value.copy(isAmoledBlackEnabled = enabled, themeMode = newMode)
+            inMemorySettings.value = inMemorySettings.value.copy(isAmoledBlackEnabled = enabled)
+        }
+    }
+
+    override fun toggleAnimationDisabled(enabled: Boolean) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch {
+                context.dataStore.edit { prefs ->
+                    prefs[KEY_ANIMATION_DISABLED] = enabled
+                }
+            }
+        } else {
+            inMemorySettings.value = inMemorySettings.value.copy(isAnimationDisabled = enabled)
         }
     }
 
@@ -301,9 +304,9 @@ class LocalSettingsRepository(
             "ashar", "asar" -> KEY_NOTIF_ASHAR
             "maghrib", "magrib" -> KEY_NOTIF_MAGHRIB
             "isya" -> KEY_NOTIF_ISYA
-            else -> null
+            else -> return
         }
-        if (key != null && context != null) {
+        if (context != null) {
             CoroutineScope(Dispatchers.IO).launch {
                 context.dataStore.edit { prefs ->
                     prefs[key] = enabled
