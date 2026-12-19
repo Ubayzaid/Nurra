@@ -40,7 +40,7 @@ class QuranViewModel(
         IbadahSummary(
             completedPrayersCount = 4,
             totalPrayersCount = 5,
-            tasbihCountToday = 132,
+            tasbihCountToday = settings.tasbihCountToday,
             lastReadSurahName = settings.lastReadSurahName,
             lastReadAyahNumber = settings.lastReadAyahNumber,
             lastReadSurahId = settings.lastReadSurahId

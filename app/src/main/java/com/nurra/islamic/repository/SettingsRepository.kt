@@ -52,6 +52,7 @@ data class AppSettings(
     val isDailyAyahNotificationEnabled: Boolean = true,
     val isTasbihVibrationEnabled: Boolean = true,
     val isTasbihSoundEnabled: Boolean = false,
+    val tasbihCountToday: Int = 0,
     val lastReadSurahId: Int = 18,
     val lastReadSurahName: String = "Al-Kahf",
     val lastReadAyahNumber: Int = 10,
@@ -79,6 +80,7 @@ interface SettingsRepository {
     fun toggleDailyAyahNotification(enabled: Boolean)
     fun toggleTasbihVibration(enabled: Boolean)
     fun toggleTasbihSound(enabled: Boolean)
+    fun updateTasbihCountToday(count: Int)
     fun updateLastReadQuran(surahId: Int, surahName: String, ayahNumber: Int = 1)
     fun updateLastUpdateCheckTimestamp(timestampMs: Long)
     fun toggleAutoCheckUpdate(enabled: Boolean)
@@ -115,6 +117,7 @@ class LocalSettingsRepository(
 
     private val KEY_DAILY_AYAH_NOTIF = booleanPreferencesKey("daily_ayah_notif")
     private val KEY_TASBIH_VIBE = booleanPreferencesKey("tasbih_vibe")
+    private val KEY_TASBIH_COUNT_TODAY = intPreferencesKey("tasbih_count_today")
 
     private val KEY_LAST_READ_SURAH_ID = intPreferencesKey("last_read_surah_id")
     private val KEY_LAST_READ_SURAH_NAME = stringPreferencesKey("last_read_surah_name")
@@ -166,6 +169,7 @@ class LocalSettingsRepository(
                 isDailyAyahNotificationEnabled = prefs[KEY_DAILY_AYAH_NOTIF] ?: true,
                 isTasbihVibrationEnabled = prefs[KEY_TASBIH_VIBE] ?: true,
                 isTasbihSoundEnabled = false,
+                tasbihCountToday = prefs[KEY_TASBIH_COUNT_TODAY] ?: 0,
                 lastReadSurahId = prefs[KEY_LAST_READ_SURAH_ID] ?: 18,
                 lastReadSurahName = prefs[KEY_LAST_READ_SURAH_NAME] ?: "Al-Kahf",
                 lastReadAyahNumber = prefs[KEY_LAST_READ_AYAH_NUMBER] ?: 10,
@@ -365,6 +369,18 @@ class LocalSettingsRepository(
 
     override fun toggleTasbihSound(enabled: Boolean) {
         // Reserved
+    }
+
+    override fun updateTasbihCountToday(count: Int) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch {
+                context.dataStore.edit { prefs ->
+                    prefs[KEY_TASBIH_COUNT_TODAY] = count
+                }
+            }
+        } else {
+            inMemorySettings.value = inMemorySettings.value.copy(tasbihCountToday = count)
+        }
     }
 
     override fun updateLastReadQuran(surahId: Int, surahName: String, ayahNumber: Int) {

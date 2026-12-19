@@ -95,20 +95,22 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val cleanPrayerName = prayerName.replace("Salat", "", ignoreCase = true).replace("Shalat", "", ignoreCase = true).trim()
+
         val title = when {
-            isSnooze -> "⏰ Pengingat Lanjutan Salat $prayerName"
-            isPrePrayer -> "⌛ $minutesBefore Menit Sebelum Salat $prayerName"
-            else -> "🌙 Waktu Salat $prayerName"
+            isSnooze -> "⏰ Pengingat Lanjutan Salat $cleanPrayerName"
+            isPrePrayer -> "⌛ $minutesBefore Menit Sebelum Salat $cleanPrayerName"
+            else -> "🕌 Waktu Salat $cleanPrayerName"
         }
 
         val body = when {
-            isSnooze -> "Pengingat 10 menit telah berlalu. Yuk, tunaikan salat $prayerName sekarang."
-            isPrePrayer -> "Persiapkan diri untuk menunaikan salat $prayerName dalam $minutesBefore menit lagi."
-            else -> "Waktu $prayerName telah tiba. Yuk, tunaikan salat dan jangan lupa berdoa."
+            isSnooze -> "Pengingat 10 menit telah berlalu. Yuk, tunaikan salat $cleanPrayerName sekarang."
+            isPrePrayer -> "Persiapkan diri untuk menunaikan salat $cleanPrayerName dalam $minutesBefore menit lagi."
+            else -> "Waktu salat $cleanPrayerName telah tiba. Yuk, tunaikan salat dan jangan lupa berdoa."
         }
 
         val notification = NotificationCompat.Builder(context, channelId)
-            .setSmallIcon(R.drawable.ic_notification_crescent)
+            .setSmallIcon(R.drawable.ic_notification_mosque)
             .setContentTitle(title)
             .setContentText(body)
             .setPriority(NotificationCompat.PRIORITY_HIGH)

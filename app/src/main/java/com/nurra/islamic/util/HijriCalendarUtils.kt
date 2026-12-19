@@ -36,7 +36,7 @@ object HijriCalendarUtils {
             val year = hijrahDate.get(java.time.temporal.ChronoField.YEAR)
             "$day ${getHijriMonthName(month)} $year H"
         } catch (e: Exception) {
-            "1 Ramadan 1446 H"
+            "Tanggal Hijriah tidak tersedia"
         }
     }
 
@@ -47,7 +47,7 @@ object HijriCalendarUtils {
             val year = hijrahDate.get(java.time.temporal.ChronoField.YEAR)
             "${getHijriMonthName(month)} $year H"
         } catch (e: Exception) {
-            "Ramadan 1446 H"
+            "Bulan Hijriah tidak tersedia"
         }
     }
 
@@ -56,7 +56,7 @@ object HijriCalendarUtils {
             val hijrahDate = HijrahDate.from(date)
             hijrahDate.get(java.time.temporal.ChronoField.DAY_OF_MONTH)
         } catch (e: Exception) {
-            1
+            -1
         }
     }
 

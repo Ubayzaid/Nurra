@@ -110,6 +110,35 @@ private fun formatMasehiShortDate(rawDateStr: String?): String {
     }
 }
 
+private fun formatHijriFullDate(rawTanggal: String, data: ImsakiyahDetailData?): String {
+    val clean = rawTanggal.trim()
+    if (clean.isBlank()) return "1 Ramadan 1447 H"
+
+    if (clean.contains("Ramadan", ignoreCase = true) ||
+        clean.contains("Ramadhan", ignoreCase = true) ||
+        clean.contains("144") ||
+        clean.endsWith("H", ignoreCase = true)) {
+        return clean
+    }
+
+    val dayNum = clean.toIntOrNull() ?: clean
+
+    var hijriYear = ""
+    val periodSources = listOfNotNull(data?.hijriah, data?.tahun, data?.keterangan, data?.displayPeriod)
+    for (src in periodSources) {
+        val yearMatch = Regex("(14\\d{2})").find(src)?.value
+        if (!yearMatch.isNullOrBlank()) {
+            hijriYear = yearMatch
+            break
+        }
+    }
+    if (hijriYear.isBlank()) {
+        hijriYear = "1447"
+    }
+
+    return "$dayNum Ramadan $hijriYear H"
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImsakiyahScreen(
@@ -393,7 +422,7 @@ fun ImsakiyahScreen(
                                         ) {
                                             Column(modifier = Modifier.width(140.dp)) {
                                                 Text(
-                                                    text = row.tanggal,
+                                                    text = formatHijriFullDate(row.tanggal, data),
                                                     style = MaterialTheme.typography.bodySmall,
                                                     fontWeight = FontWeight.Bold,
                                                     color = MaterialTheme.colorScheme.onSurface

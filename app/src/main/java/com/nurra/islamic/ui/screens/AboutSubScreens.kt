@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Download
@@ -99,6 +100,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -111,10 +113,14 @@ import com.nurra.islamic.api.ApiClient
 import com.nurra.islamic.api.GitHubReleaseDto
 import com.nurra.islamic.repository.AppSettings
 import com.nurra.islamic.viewmodel.SettingsViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -134,22 +140,72 @@ http://www.apache.org/licenses/
 TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
 
 1. Definitions.
+
 "License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document.
 
 "Licensor" shall mean the copyright owner or entity authorized by the copyright owner that is granting the License.
 
-"Legal Entity" shall mean the acting entity and all other entities that control, are controlled by, or are under common control with that entity.
+"Legal Entity" shall mean the union of the acting entity and all other entities that control, are controlled by, or are under common control with that entity. For the purposes of this definition, "control" means (i) the power, direct or indirect, to cause the direction or management of such entity, whether by contract or otherwise, or (ii) ownership of fifty percent (50%) or more of the outstanding shares, or (iii) beneficial ownership of such entity.
+
+"You" (or "Your") shall mean an individual or Legal Entity exercising permissions granted by this License.
+
+"Source" form shall mean the preferred form for making modifications, including but not limited to software source code, documentation source, and configuration files.
+
+"Object" form shall mean any form resulting from mechanical transformation or translation of a Source form, including but not limited to compiled object code, generated documentation, and conversions to other media types.
+
+"Work" shall mean the work of authorship, whether in Source or Object form, made available under the License, as indicated by a copyright notice that is included in or attached to the work (an example is provided in the Appendix below).
+
+"Derivative Works" shall mean any work, whether in Source or Object form, that is based on (or derived from) the Work and for which the editorial revisions, annotations, elaborations, or other modifications represent, as a whole, an original work of authorship. For the purposes of this License, Derivative Works shall not include works that remain separable from, or merely link (or bind by name) to the interfaces of, the Work and Derivative Works thereof.
+
+"Contribution" shall mean any work of authorship, including the original version of the Work and any modifications or additions to that Work or Derivative Works thereof, that is intentionally submitted to Licensor for inclusion in the Work by the copyright owner or by an individual or Legal Entity authorized to submit on behalf of the copyright owner. For the purposes of this definition, "submitted" means any form of electronic, verbal, or written communication sent to the Licensor or its representatives, including but not limited to communication on electronic mailing lists, source code control systems, and issue tracking systems that are managed by, or on behalf of, the Licensor for the purpose of discussing and improving the Work, but excluding communication that is conspicuously marked or otherwise designated in writing by the copyright owner as "Not a Contribution."
+
+"Contributor" shall mean Licensor and any individual or Legal Entity on behalf of whom a Contribution has been received by Licensor and subsequently incorporated within the Work.
 
 2. Grant of Copyright License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the Work and such Derivative Works in Source or Object form.
 
-3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work.
+3. Grant of Patent License. Subject to the terms and conditions of this License, each Contributor hereby grants to You a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable (except as stated in this section) patent license to make, have made, use, offer to sell, sell, import, and otherwise transfer the Work, where such license applies only to those patent claims licensable by such Contributor that are necessarily infringed by their Contribution(s) alone or by combination of their Contribution(s) with the Work to which such Contribution(s) was submitted. If You institute patent litigation against any entity (including a cross-claim or counterclaim in a lawsuit) alleging that the Work or a Contribution incorporated within the Work constitutes direct or contributory patent infringement, then any patent licenses granted to You under this License for that Work shall terminate as of the date such litigation is filed.
 
-4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, provided that You meet the following conditions:
+4. Redistribution. You may reproduce and distribute copies of the Work or Derivative Works thereof in any medium, with or without modifications, and in Source or Object form, provided that You meet the following conditions:
+
 (a) You must give any other recipients of the Work or Derivative Works a copy of this License; and
-(b) You must cause any modified files to carry prominent notices stating that You changed the files; and
-(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices.
 
-Copyright (c) 2025 Nurra App - Ubay Zaidaan. All rights reserved."""
+(b) You must cause any modified files to carry prominent notices stating that You changed the files; and
+
+(c) You must retain, in the Source form of any Derivative Works that You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work, excluding those notices that do not pertain to any part of the Derivative Works; and
+
+(d) If the Work includes a "NOTICE" text file as part of its distribution, then any Derivative Works that You distribute must include a readable copy of the attribution notices contained within such NOTICE file, excluding those notices that do not pertain to any part of the Derivative Works, in at least one of the following places: within a NOTICE text file distributed as part of the Derivative Works; within the Source form or documentation, if provided along with the Derivative Works; or, within a display generated by the Derivative Works, if and wherever such third-party notices normally appear. The contents of the NOTICE file are for informational purposes only and do not modify the License. You may add Your own attribution notices within Derivative Works that You distribute, alongside or as an addendum to the NOTICE text from the Work, provided that such additional attribution notices cannot be construed as modifying the License.
+
+You may add Your own copyright statement to Your modifications and may provide additional or different license terms and conditions for use, reproduction, or distribution of Your modifications, or for any such Derivative Works as a whole, provided Your use, reproduction, and distribution of the Work otherwise complies with the conditions stated in this License.
+
+5. Submission of Contributions. Unless You explicitly state otherwise, any Contribution intentionally submitted for inclusion in the Work by You to the Licensor shall be under the terms and conditions of this License, without any additional terms or conditions. Notwithstanding the above, nothing herein shall supersede or modify the terms of any separate license agreement you may have executed with Licensor regarding such Contributions.
+
+6. Trademarks. This License does not grant permission to use the trade names, trademarks, service marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin of the Work and reproducing the content of the NOTICE file.
+
+7. Disclaimer of Warranty. Unless required by applicable law or agreed to in writing, Licensor provides the Work (and each Contributor provides its Contributions) on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied, including, without limitation, any warranties or conditions of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A PARTICULAR PURPOSE. You are solely responsible for determining the appropriateness of using or redistributing the Work and assume any risks associated with Your exercise of permissions under this License.
+
+8. Limitation of Liability. In no event and under no legal theory, whether in tort (including negligence), contract, or otherwise, unless required by applicable law (such as deliberate and grossly negligent acts) or agreed to in writing, shall any Contributor be liable to You for damages, including any direct, indirect, special, incidental, or consequential damages of any character arising as a result of this License or out of the use or inability to use the Work (including but not limited to damages for loss of goodwill, work stoppage, computer failure or malfunction, or any and all other commercial damages or losses), even if such Contributor has been advised of the possibility of such damages.
+
+9. Accepting Warranty or Additional Liability. While redistributing the Work or Derivative Works thereof, You may choose to offer, and charge a fee for, acceptance of support, warranty, indemnity, or other liability obligations and/or rights consistent with this License. However, in accepting such obligations, You may act only on Your own behalf and on Your sole responsibility, not on behalf of any other Contributor, and only if You agree to indemnify, defend, and hold each Contributor harmless for any liability incurred by, or claims asserted against, such Contributor by reason of your accepting any such warranty or additional liability.
+
+END OF TERMS AND CONDITIONS
+
+APPENDIX: How to apply the Apache License to your work.
+
+To apply the Apache License to your work, attach the following boilerplate notice, with the fields enclosed by brackets "[]" replaced with your own identifying information. (Don't include the brackets!) The text should be enclosed in the appropriate comment syntax for the file format. We also recommend that a file or class name and description of purpose be included on the same "printed page" as the copyright notice for easier identification within third-party archives.
+
+Copyright [2026] [ubayzaid]
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License."""
 
 object UpdateVersionUtils {
     fun cleanVersion(versionStr: String): String {
@@ -303,7 +359,7 @@ fun FormattedMarkdownText(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         lines.forEach { rawLine ->
             val line = rawLine.trim()
@@ -335,11 +391,20 @@ fun FormattedMarkdownText(
                         modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
                     )
                 }
+                line.startsWith("#### ") -> {
+                    Text(
+                        text = line.removePrefix("#### ").trim(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                    )
+                }
                 line.startsWith("- ") || line.startsWith("* ") -> {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                            .padding(start = 6.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         Text(
@@ -351,8 +416,9 @@ fun FormattedMarkdownText(
                         )
                         Text(
                             text = parseInlineMarkdown(line.substring(2).trim()),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -361,7 +427,7 @@ fun FormattedMarkdownText(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 8.dp, top = 2.dp, bottom = 2.dp),
+                            .padding(start = 6.dp, top = 2.dp, bottom = 2.dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         Text(
@@ -373,8 +439,9 @@ fun FormattedMarkdownText(
                         )
                         Text(
                             text = parseInlineMarkdown(parts.getOrNull(1) ?: ""),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
@@ -389,7 +456,7 @@ fun FormattedMarkdownText(
                     ) {
                         Text(
                             text = parseInlineMarkdown(line.removePrefix("> ").trim()),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(10.dp)
                         )
@@ -401,7 +468,7 @@ fun FormattedMarkdownText(
                 else -> {
                     Text(
                         text = parseInlineMarkdown(line),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -482,12 +549,47 @@ fun AppUpdateScreen(
 
     var expandedReleaseTags by remember { mutableStateOf(setOf<String>()) }
     var showFullLatestNotes by remember { mutableStateOf(false) }
+    var showFullLatestNotesTab1 by remember { mutableStateOf(false) }
 
     var isDownloadingApk by remember { mutableStateOf(false) }
     var downloadProgressFloat by remember { mutableFloatStateOf(0f) }
     var downloadStatusMessage by remember { mutableStateOf("") }
 
+    var currentDownloadCall by remember { mutableStateOf<Call?>(null) }
+    var downloadJob by remember { mutableStateOf<Job?>(null) }
+
+    fun cancelDownload() {
+        try {
+            currentDownloadCall?.cancel()
+        } catch (_: Exception) {}
+        try {
+            downloadJob?.cancel()
+        } catch (_: Exception) {}
+        currentDownloadCall = null
+        downloadJob = null
+
+        coroutineScope.launch(Dispatchers.IO) {
+            try {
+                val destFile = File(
+                    context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS),
+                    "Nurra_Update.apk"
+                )
+                if (destFile.exists()) destFile.delete()
+            } catch (_: Exception) {}
+        }
+
+        isDownloadingApk = false
+        downloadProgressFloat = 0f
+        downloadStatusMessage = ""
+        Toast.makeText(context, "Unduhan APK dibatalkan", Toast.LENGTH_SHORT).show()
+    }
+
     fun checkGitHubRelease() {
+        if (isDownloadingApk) {
+            Toast.makeText(context, "Proses mengunduh APK sedang berlangsung", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         coroutineScope.launch {
             isChecking = true
             isError = false
@@ -589,14 +691,23 @@ fun AppUpdateScreen(
     }
 
     fun downloadAndInstallApkInApp(apkUrl: String) {
-        coroutineScope.launch {
+        if (isDownloadingApk) return // Prevent concurrent downloads
+
+        downloadJob = coroutineScope.launch {
             isDownloadingApk = true
             downloadProgressFloat = 0f
             downloadStatusMessage = "Menghubungi server GitHub untuk mengunduh APK..."
 
             var errorMessageLocal: String? = null
+            var isCancelled = false
 
             val downloadedFile = withContext(Dispatchers.IO) {
+                val destFile = File(
+                    context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS),
+                    "Nurra_Update.apk"
+                )
+                if (destFile.exists()) destFile.delete()
+
                 try {
                     val client = OkHttpClient.Builder()
                         .followRedirects(true)
@@ -610,7 +721,9 @@ fun AppUpdateScreen(
                         .header("User-Agent", "Nurra-Android-App")
                         .build()
 
-                    val response = client.newCall(request).execute()
+                    val call = client.newCall(request)
+                    currentDownloadCall = call
+                    val response = call.execute()
 
                     if (!response.isSuccessful || response.body == null) {
                         errorMessageLocal = "Gagal mengunduh file dari server (HTTP ${response.code})"
@@ -620,49 +733,73 @@ fun AppUpdateScreen(
                     val body = response.body!!
                     val fileLength = body.contentLength()
 
-                    val destFile = File(
-                        context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS),
-                        "Nurra_Update.apk"
-                    )
-
-                    if (destFile.exists()) destFile.delete()
-
                     val inputStream = body.byteStream()
                     val outputStream = FileOutputStream(destFile)
 
                     val buffer = ByteArray(8192)
                     var totalBytesRead: Long = 0
-                    var bytesRead: Int
+                    var bytesRead = 0
 
-                    while (inputStream.read(buffer).also { bytesRead = it } != -1) {
-                        totalBytesRead += bytesRead
-                        if (fileLength > 0) {
-                            val progress = totalBytesRead.toFloat() / fileLength.toFloat()
-                            withContext(Dispatchers.Main) {
-                                downloadProgressFloat = progress
-                                val percent = (progress * 100).toInt()
-                                val mbDownloaded = "%.1f".format(totalBytesRead / (1024.0 * 1024.0))
-                                val mbTotal = "%.1f".format(fileLength / (1024.0 * 1024.0))
-                                downloadStatusMessage = "Mengunduh APK: $percent% ($mbDownloaded MB / $mbTotal MB)"
+                    try {
+                        while (coroutineContext.isActive && inputStream.read(buffer).also { bytesRead = it } != -1) {
+                            if (call.isCanceled()) {
+                                isCancelled = true
+                                break
                             }
+                            totalBytesRead += bytesRead
+                            if (fileLength > 0) {
+                                val progress = totalBytesRead.toFloat() / fileLength.toFloat()
+                                withContext(Dispatchers.Main) {
+                                    downloadProgressFloat = progress
+                                    val percent = (progress * 100).toInt()
+                                    val mbDownloaded = "%.1f".format(totalBytesRead / (1024.0 * 1024.0))
+                                    val mbTotal = "%.1f".format(fileLength / (1024.0 * 1024.0))
+                                    downloadStatusMessage = "Mengunduh APK: $percent% ($mbDownloaded MB / $mbTotal MB)"
+                                }
+                            } else {
+                                withContext(Dispatchers.Main) {
+                                    val mbDownloaded = "%.1f".format(totalBytesRead / (1024.0 * 1024.0))
+                                    downloadStatusMessage = "Mengunduh APK: $mbDownloaded MB"
+                                }
+                            }
+                            outputStream.write(buffer, 0, bytesRead)
                         }
-                        outputStream.write(buffer, 0, bytesRead)
+                    } finally {
+                        outputStream.flush()
+                        outputStream.close()
+                        inputStream.close()
+                        body.close()
                     }
 
-                    outputStream.flush()
-                    outputStream.close()
-                    inputStream.close()
-                    body.close()
+                    if (!coroutineContext.isActive || call.isCanceled()) {
+                        isCancelled = true
+                        if (destFile.exists()) destFile.delete()
+                        return@withContext null
+                    }
 
                     destFile
-                } catch (e: Exception) {
-                    errorMessageLocal = "Gagal mengunduh: ${e.message}"
+                } catch (e: CancellationException) {
+                    isCancelled = true
+                    if (destFile.exists()) destFile.delete()
                     null
+                } catch (e: Exception) {
+                    if (!isCancelled) {
+                        errorMessageLocal = "Gagal mengunduh: ${e.message}"
+                    }
+                    if (destFile.exists()) destFile.delete()
+                    null
+                } finally {
+                    currentDownloadCall = null
                 }
             }
 
             isDownloadingApk = false
 
+            if (isCancelled) {
+                return@launch
+            }
+
+            // Validate APK before attempting installation
             if (downloadedFile != null && downloadedFile.exists() && downloadedFile.length() > 500_000L) {
                 installApkFile(context, downloadedFile)
             } else {
@@ -687,7 +824,6 @@ fun AppUpdateScreen(
                 )
             },
             bottomBar = {
-                // FIXED METROLIST-STYLE BOTTOM BAR BUTTON
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -701,24 +837,103 @@ fun AppUpdateScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        Button(
-                            onClick = { checkGitHubRelease() },
-                            enabled = !isChecking,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp)
-                        ) {
-                            if (isChecking) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 2.dp
-                                )
+                        if (isDownloadingApk) {
+                            OutlinedButton(
+                                onClick = { cancelDownload() },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                            ) {
+                                Icon(imageVector = Icons.Default.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Memeriksa Pembaruan...", fontWeight = FontWeight.Bold)
-                            } else {
-                                Icon(imageVector = Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Cek Pembaruan", fontWeight = FontWeight.Bold)
+                                Text("Batalkan Unduhan", fontWeight = FontWeight.Bold)
+                            }
+                        } else if (updateStatusType == 1 && !downloadApkUrl.isNullOrBlank()) {
+                            // RESPONSIVE TWO BUTTONS WHEN UPDATE IS AVAILABLE
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Button(
+                                    onClick = { downloadAndInstallApkInApp(downloadApkUrl!!) },
+                                    enabled = !isChecking,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(18.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Download,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Unduh & Pasang",
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+
+                                OutlinedButton(
+                                    onClick = { checkGitHubRelease() },
+                                    enabled = !isChecking,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(18.dp)
+                                ) {
+                                    if (isChecking) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Memeriksa...",
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Refresh,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Cek Lagi",
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        } else {
+                            // SINGLE BUTTON WHEN NO UPDATE AVAILABLE OR CHECKING
+                            Button(
+                                onClick = { checkGitHubRelease() },
+                                enabled = !isChecking,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp)
+                            ) {
+                                if (isChecking) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        strokeWidth = 2.dp
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Memeriksa Pembaruan...", fontWeight = FontWeight.Bold)
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Cek Pembaruan", fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
@@ -834,7 +1049,69 @@ fun AppUpdateScreen(
                     }
                 }
 
-                // Latest Release Notes Section when Update Available
+                // Download APK Progress Card with 'X' Cancellation Button
+                if (isDownloadingApk) {
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Mengunduh Pembaruan...",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+
+                                    IconButton(
+                                        onClick = { cancelDownload() },
+                                        modifier = Modifier.size(28.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Batalkan Unduhan",
+                                            tint = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                Text(
+                                    text = downloadStatusMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                LinearProgressIndicator(
+                                    progress = { downloadProgressFloat },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp)),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Latest Release Notes Section when Update Available (with Title Weight & Clean Wrap)
                 if (updateStatusType == 1 && latestRelease != null && !latestRelease?.body.isNullOrBlank()) {
                     item {
                         Card(
@@ -858,7 +1135,8 @@ fun AppUpdateScreen(
                                         text = "Catatan Pembaruan Terbaru (${latestRelease?.tagName})",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                                     )
 
                                     val isBeta = latestRelease?.prerelease == true || (latestRelease?.tagName?.lowercase()?.contains("beta") == true)
@@ -893,61 +1171,6 @@ fun AppUpdateScreen(
                                         TextButton(onClick = { showFullLatestNotes = false }) {
                                             Text("Sembunyikan", fontWeight = FontWeight.Bold)
                                         }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Download APK Action Box when Update Available
-                if (!downloadApkUrl.isNullOrBlank()) {
-                    item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(22.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(20.dp)
-                            ) {
-                                Text(
-                                    text = "Unduh Pembaruan Langsung",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-
-                                Spacer(modifier = Modifier.height(10.dp))
-
-                                if (isDownloadingApk) {
-                                    Text(
-                                        text = downloadStatusMessage,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    LinearProgressIndicator(
-                                        progress = { downloadProgressFloat },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(8.dp)
-                                            .clip(RoundedCornerShape(4.dp)),
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                } else {
-                                    Button(
-                                        onClick = { downloadAndInstallApkInApp(downloadApkUrl!!) },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        shape = RoundedCornerShape(16.dp)
-                                    ) {
-                                        Icon(imageVector = Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Unduh & Pasang APK Langsung", fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -1019,7 +1242,9 @@ fun AppUpdateScreen(
                         ) {
                             Surface(
                                 onClick = {
-                                    checkGitHubRelease()
+                                    if (!isDownloadingApk) {
+                                        checkGitHubRelease()
+                                    }
                                     showDetailsScreen = true
                                 },
                                 color = MaterialTheme.colorScheme.surface,
@@ -1032,7 +1257,7 @@ fun AppUpdateScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     // Layered Star Status Icon Badge
-                                    StarStatusBadge(statusType = updateStatusType)
+                                    StarStatusBadge(statusType = if (isDownloadingApk) 1 else updateStatusType)
 
                                     Spacer(modifier = Modifier.width(14.dp))
 
@@ -1045,25 +1270,27 @@ fun AppUpdateScreen(
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
-                                            text = "Catatan rilis dan pemeriksaan pembaruan",
+                                            text = if (isDownloadingApk) downloadStatusMessage else "Catatan rilis dan pemeriksaan pembaruan",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
-                                            text = when (updateStatusType) {
-                                                1 -> "Pembaruan tersedia"
-                                                2 -> "Nurra sudah terbaru"
-                                                3 -> "Versi terpasang lebih baru"
-                                                4 -> "Gagal memeriksa pembaruan"
+                                            text = when {
+                                                isDownloadingApk -> "Mengunduh APK..."
+                                                updateStatusType == 1 -> "Pembaruan tersedia"
+                                                updateStatusType == 2 -> "Nurra sudah terbaru"
+                                                updateStatusType == 3 -> "Versi terpasang lebih baru"
+                                                updateStatusType == 4 -> "Gagal memeriksa pembaruan"
                                                 else -> "Belum diperiksa"
                                             },
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.ExtraBold,
-                                            color = when (updateStatusType) {
-                                                1 -> MaterialTheme.colorScheme.tertiary
-                                                2 -> MaterialTheme.colorScheme.primary
-                                                4 -> MaterialTheme.colorScheme.error
+                                            color = when {
+                                                isDownloadingApk -> MaterialTheme.colorScheme.primary
+                                                updateStatusType == 1 -> MaterialTheme.colorScheme.tertiary
+                                                updateStatusType == 2 -> MaterialTheme.colorScheme.primary
+                                                updateStatusType == 4 -> MaterialTheme.colorScheme.error
                                                 else -> MaterialTheme.colorScheme.onSurfaceVariant
                                             }
                                         )
@@ -1371,7 +1598,24 @@ fun AppUpdateScreen(
                                         Text("Memuat catatan perubahan...", style = MaterialTheme.typography.bodySmall)
                                     }
                                 } else if (!latestRelease?.body.isNullOrBlank()) {
-                                    FormattedMarkdownText(markdownText = latestRelease!!.body!!)
+                                    val fullBodyTab1 = latestRelease!!.body!!
+                                    val isLongNotesTab1 = fullBodyTab1.length > 280
+
+                                    if (isLongNotesTab1 && !showFullLatestNotesTab1) {
+                                        FormattedMarkdownText(markdownText = fullBodyTab1.take(280) + "...")
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        TextButton(onClick = { showFullLatestNotesTab1 = true }) {
+                                            Text("Lihat Selengkapnya", fontWeight = FontWeight.Bold)
+                                        }
+                                    } else {
+                                        FormattedMarkdownText(markdownText = fullBodyTab1)
+                                        if (isLongNotesTab1) {
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            TextButton(onClick = { showFullLatestNotesTab1 = false }) {
+                                                Text("Sembunyikan", fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    }
                                 } else {
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
@@ -1433,7 +1677,7 @@ fun AppUpdateScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Column(modifier = Modifier.weight(1f)) {
+                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                     Text(text = tag, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
 
@@ -2352,10 +2596,14 @@ fun ApacheLicenseDetailScreen(
         coroutineScope.launch {
             withContext(Dispatchers.IO) {
                 try {
-                    val url = URL("https://raw.githubusercontent.com/Ubayzaid/Nurra/main/LICENSE")
-                    val conn = url.openConnection() as HttpURLConnection
+                    var conn = URL("https://raw.githubusercontent.com/Ubayzaid/Nurra/master/LICENSE").openConnection() as HttpURLConnection
                     conn.connectTimeout = 8000
                     conn.readTimeout = 8000
+                    if (conn.responseCode != 200) {
+                        conn = URL("https://raw.githubusercontent.com/Ubayzaid/Nurra/main/LICENSE").openConnection() as HttpURLConnection
+                        conn.connectTimeout = 8000
+                        conn.readTimeout = 8000
+                    }
                     if (conn.responseCode == 200) {
                         val text = conn.inputStream.bufferedReader().readText()
                         withContext(Dispatchers.Main) {

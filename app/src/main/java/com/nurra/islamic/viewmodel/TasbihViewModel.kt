@@ -43,6 +43,7 @@ class TasbihViewModel(
         _selectedPresetState,
         settingsRepository.getSettings()
     ) { counter, lap, target, preset, settings ->
+        val total = (lap * (if (target > 0) target else 33)) + counter
         TasbihUiState(
             counter = counter,
             lapCount = lap,
@@ -50,7 +51,7 @@ class TasbihViewModel(
             selectedPreset = preset,
             isVibrationEnabled = settings.isTasbihVibrationEnabled,
             isSoundEnabled = settings.isNotificationSoundEnabled,
-            totalCountEver = (lap * (if (target > 0) target else 33)) + counter
+            totalCountEver = total
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TasbihUiState())
 
@@ -62,20 +63,28 @@ class TasbihViewModel(
 
         if (nextCount >= target && target > 0) {
             _counterState.value = 0
-            _lapCountState.value = _lapCountState.value + 1
+            val nextLap = _lapCountState.value + 1
+            _lapCountState.value = nextLap
+            val total = nextLap * target
+            settingsRepository.updateTasbihCountToday(total)
         } else {
             _counterState.value = nextCount
+            val total = (_lapCountState.value * (if (target > 0) target else 33)) + nextCount
+            settingsRepository.updateTasbihCountToday(total)
         }
     }
 
     fun resetCounter() {
         _counterState.value = 0
         _lapCountState.value = 0
+        settingsRepository.updateTasbihCountToday(0)
     }
 
     fun setTargetCount(target: Int) {
         _targetCountState.value = target
         _counterState.value = 0
+        val total = _lapCountState.value * target
+        settingsRepository.updateTasbihCountToday(total)
     }
 
     fun selectPreset(preset: DhikrPreset) {
@@ -83,6 +92,7 @@ class TasbihViewModel(
         _targetCountState.value = preset.defaultTarget
         _counterState.value = 0
         _lapCountState.value = 0
+        settingsRepository.updateTasbihCountToday(0)
     }
 
     fun toggleVibration() {

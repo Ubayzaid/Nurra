@@ -18,6 +18,35 @@ import java.io.FileOutputStream
 
 object ImsakiyahBitmapGenerator {
 
+    private fun formatHijriFullDate(rawTanggal: String, data: ImsakiyahDetailData?): String {
+        val clean = rawTanggal.trim()
+        if (clean.isBlank()) return "1 Ramadan 1447 H"
+
+        if (clean.contains("Ramadan", ignoreCase = true) ||
+            clean.contains("Ramadhan", ignoreCase = true) ||
+            clean.contains("144") ||
+            clean.endsWith("H", ignoreCase = true)) {
+            return clean
+        }
+
+        val dayNum = clean.toIntOrNull() ?: clean
+
+        var hijriYear = ""
+        val periodSources = listOfNotNull(data?.hijriah, data?.tahun, data?.keterangan, data?.displayPeriod)
+        for (src in periodSources) {
+            val yearMatch = Regex("(14\\d{2})").find(src)?.value
+            if (!yearMatch.isNullOrBlank()) {
+                hijriYear = yearMatch
+                break
+            }
+        }
+        if (hijriYear.isBlank()) {
+            hijriYear = "1447"
+        }
+
+        return "$dayNum Ramadan $hijriYear H"
+    }
+
     fun generateAndSaveImsakiyahJpg(
         context: Context,
         data: ImsakiyahDetailData
@@ -119,7 +148,8 @@ object ImsakiyahBitmapGenerator {
                     canvas.drawRect(40f, startY, (width - 40).toFloat(), startY + rowHeight, rowBg)
 
                     currX = 40f
-                    val vals = arrayOf(row.tanggal, row.hari, row.imsak, row.subuh, row.terbit, row.dhuha, row.dzuhur, row.ashar, row.maghrib, row.isya)
+                    val formattedTanggal = formatHijriFullDate(row.tanggal, data)
+                    val vals = arrayOf(formattedTanggal, row.hari, row.imsak, row.subuh, row.terbit, row.dhuha, row.dzuhur, row.ashar, row.maghrib, row.isya)
 
                     for (i in vals.indices) {
                         val cellCenterX = currX + colWidths[i] / 2f

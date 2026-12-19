@@ -8,6 +8,7 @@ import com.nurra.islamic.model.LocationInfo
 import com.nurra.islamic.model.PrayerTimeItem
 import com.nurra.islamic.model.PrayerType
 import com.nurra.islamic.util.CacheManager
+import com.nurra.islamic.util.HijriCalendarUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -73,12 +75,12 @@ class LocalPrayerRepository(
         }
         val dateMasehi = dateFormat.format(targetCal.time)
 
-        // Simple Hijriah date approximation offset
-        val hijriCal = (targetCal.clone() as Calendar).apply {
-            add(Calendar.DAY_OF_YEAR, -1) // Approximate Hijriah shift
-        }
-        val hijriDay = hijriCal.get(Calendar.DAY_OF_MONTH)
-        val dateHijriah = "$hijriDay Sya'ban 1446 H"
+        val targetLocalDate = LocalDate.of(
+            targetCal.get(Calendar.YEAR),
+            targetCal.get(Calendar.MONTH) + 1,
+            targetCal.get(Calendar.DAY_OF_MONTH)
+        )
+        val dateHijriah = HijriCalendarUtils.toHijriDateString(targetLocalDate)
 
         val year = SimpleDateFormat("yyyy", Locale.US).apply { timeZone = tz }.format(targetCal.time)
         val month = SimpleDateFormat("MM", Locale.US).apply { timeZone = tz }.format(targetCal.time)
@@ -90,7 +92,6 @@ class LocalPrayerRepository(
         val initialSchedule = cached ?: createFallbackSchedule(dateMasehi, dateHijriah, currentLocation.value)
         val scheduleFlow = MutableStateFlow(initialSchedule)
 
-        // Asynchronously fetch schedule from myQuran v2 API & cache
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 Log.d(TAG, "=== PRAYER API DIAGNOSTICS ===")

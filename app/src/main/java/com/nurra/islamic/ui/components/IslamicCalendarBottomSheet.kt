@@ -1,18 +1,16 @@
 package com.nurra.islamic.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,7 +22,6 @@ import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Event
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -99,7 +96,7 @@ fun IslamicCalendarDialog(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                    .padding(horizontal = 14.dp, vertical = 18.dp),
                 contentPadding = PaddingValues(vertical = 2.dp)
             ) {
                 // 1. Header Title & Icon
@@ -216,7 +213,7 @@ fun IslamicCalendarDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(8.dp)
+                                .padding(6.dp)
                         ) {
                             val dayHeaders = listOf("Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab")
                             Row(
@@ -245,7 +242,7 @@ fun IslamicCalendarDialog(
 
                             Spacer(modifier = Modifier.height(6.dp))
 
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 for (rowIndex in 0 until totalRows) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -300,31 +297,33 @@ fun IslamicCalendarDialog(
                                                         ),
                                                         modifier = Modifier
                                                             .fillMaxWidth()
-                                                            .aspectRatio(1f)
+                                                            .heightIn(min = 46.dp)
                                                     ) {
                                                         Column(
                                                             modifier = Modifier
                                                                 .fillMaxSize()
-                                                                .padding(2.dp),
+                                                                .padding(vertical = 4.dp, horizontal = 1.dp),
                                                             horizontalAlignment = Alignment.CenterHorizontally,
                                                             verticalArrangement = Arrangement.Center
                                                         ) {
                                                             Text(
                                                                 text = "$dayNumber",
                                                                 fontSize = 13.sp,
-                                                                fontWeight = if (isSelected || isToday || hasEvent) FontWeight.Black else FontWeight.SemiBold
+                                                                fontWeight = if (isSelected || isToday || hasEvent) FontWeight.Black else FontWeight.Bold
                                                             )
-                                                            Text(
-                                                                text = "$hijriDay",
-                                                                fontSize = 10.sp,
-                                                                fontWeight = FontWeight.Bold,
-                                                                color = when {
-                                                                    isSelected -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
-                                                                    isToday -> MaterialTheme.colorScheme.primary
-                                                                    hasEvent -> MaterialTheme.colorScheme.secondary
-                                                                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
-                                                                }
-                                                            )
+                                                            if (hijriDay > 0) {
+                                                                Text(
+                                                                    text = "$hijriDay",
+                                                                    fontSize = 10.sp,
+                                                                    fontWeight = FontWeight.Bold,
+                                                                    color = when {
+                                                                        isSelected -> MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
+                                                                        isToday -> MaterialTheme.colorScheme.primary
+                                                                        hasEvent -> MaterialTheme.colorScheme.secondary
+                                                                        else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                                                    }
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
