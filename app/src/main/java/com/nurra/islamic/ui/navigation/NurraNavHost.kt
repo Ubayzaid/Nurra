@@ -146,7 +146,17 @@ fun NurraNavHost(
                 viewModel = quranViewModel,
                 onNavigateToSurahDetail = { surahId ->
                     navController.navigate(Screen.SurahDetail.createRoute(surahId))
+                },
+                onNavigateToTilawah = {
+                    navController.navigate(Screen.Tilawah.route)
                 }
+            )
+        }
+
+        composable(Screen.Tilawah.route) {
+            com.nurra.islamic.ui.screens.TilawahScreen(
+                viewModel = quranViewModel,
+                onBackClick = { navController.popBackStack() }
             )
         }
 

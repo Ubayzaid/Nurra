@@ -66,6 +66,8 @@ sealed class Screen(
     object Qibla : Screen("qibla", "Kompas Kiblat", Icons.Filled.Explore, Icons.Outlined.Explore)
     object Imsakiyah : Screen("imsakiyah", "Jadwal Imsakiyah", Icons.Filled.NightsStay, Icons.Outlined.NightsStay)
 
+    object Tilawah : Screen("tilawah", "Tilawah", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook)
+
     object SurahDetail : Screen("surah_detail/{surahId}", "Detail Surah", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook) {
         fun createRoute(surahId: Int) = "surah_detail/$surahId"
     }

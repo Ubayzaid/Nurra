@@ -15,6 +15,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.nurra.islamic.R
+import com.nurra.islamic.model.Ayah
 import com.nurra.islamic.model.Surah
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,15 +25,46 @@ data class Qari(
     val id: String,
     val name: String,
     val style: String,
-    val baseUrl: String
+    val baseUrl: String,
+    val verseBaseUrl: String
 )
 
 val AVAILABLE_QARIS = listOf(
-    Qari("misyari", "Misyari Rasyid Al-Afasi", "Murattal Merdu", "https://server8.mp3quran.net/afs/"),
-    Qari("juhany", "Abdullah Al-Juhany", "Imam Masjidil Haram", "https://server11.mp3quran.net/jhn/"),
-    Qari("sudais", "Abdul Rahman As-Sudais", "Klasik Mesir", "https://server11.mp3quran.net/sds/"),
-    Qari("ghamidi", "Sa'ad Al-Ghamidi", "Murattal Khas", "https://server7.mp3quran.net/s_gmd/"),
-    Qari("yasser", "Yasser Al-Dosari", "Khusyu & Menyentuh", "https://server11.mp3quran.net/yasser/")
+    Qari(
+        id = "misyari",
+        name = "Misyari Rasyid Al-Afasi",
+        style = "Murattal Merdu",
+        baseUrl = "https://server8.mp3quran.net/afs/",
+        verseBaseUrl = "https://everyayah.com/data/Alafasy_128kbps/"
+    ),
+    Qari(
+        id = "juhany",
+        name = "Abdullah Al-Juhany",
+        style = "Imam Masjidil Haram",
+        baseUrl = "https://server11.mp3quran.net/jhn/",
+        verseBaseUrl = "https://everyayah.com/data/Abdullah_Basfar_128kbps/"
+    ),
+    Qari(
+        id = "sudais",
+        name = "Abdul Rahman As-Sudais",
+        style = "Klasik Mesir",
+        baseUrl = "https://server11.mp3quran.net/sds/",
+        verseBaseUrl = "https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps/"
+    ),
+    Qari(
+        id = "ghamidi",
+        name = "Sa'ad Al-Ghamidi",
+        style = "Murattal Khas",
+        baseUrl = "https://server7.mp3quran.net/s_gmd/",
+        verseBaseUrl = "https://everyayah.com/data/Ghamadi_40kbps/"
+    ),
+    Qari(
+        id = "yasser",
+        name = "Yasser Al-Dosari",
+        style = "Khusyu & Menyentuh",
+        baseUrl = "https://server11.mp3quran.net/yasser/",
+        verseBaseUrl = "https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/"
+    )
 )
 
 @OptIn(UnstableApi::class)
@@ -66,6 +98,9 @@ class MurottalPlayerManager private constructor(context: Context) {
     private val _currentSurahName = MutableStateFlow("")
     val currentSurahName: StateFlow<String> = _currentSurahName.asStateFlow()
 
+    private val _currentAyahNumber = MutableStateFlow(1)
+    val currentAyahNumber: StateFlow<Int> = _currentAyahNumber.asStateFlow()
+
     private val _selectedQari = MutableStateFlow(AVAILABLE_QARIS[0])
     val selectedQari: StateFlow<Qari> = _selectedQari.asStateFlow()
 
@@ -77,6 +112,18 @@ class MurottalPlayerManager private constructor(context: Context) {
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    private val _isFollowTilawah = MutableStateFlow(true)
+    val isFollowTilawah: StateFlow<Boolean> = _isFollowTilawah.asStateFlow()
+
+    private val _isAutoAdvance = MutableStateFlow(true)
+    val isAutoAdvance: StateFlow<Boolean> = _isAutoAdvance.asStateFlow()
+
+    private val _isAyahMode = MutableStateFlow(false)
+    val isAyahMode: StateFlow<Boolean> = _isAyahMode.asStateFlow()
+
+    private var currentAyahsList: List<Ayah> = emptyList()
+    var onSurahEndedListener: ((Int) -> Unit)? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private val updateProgressRunnable = object : Runnable {
@@ -91,7 +138,7 @@ class MurottalPlayerManager private constructor(context: Context) {
                     Log.e(TAG, "Error updating progress: ${e.message}")
                 }
             }
-            handler.postDelayed(this, 500)
+            handler.postDelayed(this, 300)
         }
     }
 
@@ -107,7 +154,6 @@ class MurottalPlayerManager private constructor(context: Context) {
     private fun initExoPlayer() {
         if (exoPlayer != null) {
             try {
-                // Safely test if current instance is active & valid
                 val state = exoPlayer!!.playbackState
                 return
             } catch (e: Exception) {
@@ -135,6 +181,20 @@ class MurottalPlayerManager private constructor(context: Context) {
                         }
                     }
 
+                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                        mediaItem?.mediaId?.let { id ->
+                            val parts = id.split("_")
+                            if (parts.size == 2) {
+                                val sId = parts[0].toIntOrNull()
+                                val aNum = parts[1].toIntOrNull()
+                                if (sId != null && aNum != null) {
+                                    _currentSurahId.value = sId
+                                    _currentAyahNumber.value = aNum
+                                }
+                            }
+                        }
+                    }
+
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         when (playbackState) {
                             Player.STATE_BUFFERING -> {
@@ -150,6 +210,9 @@ class MurottalPlayerManager private constructor(context: Context) {
                                 _isBuffering.value = false
                                 _isPlaying.value = false
                                 _currentPositionMs.value = _durationMs.value
+                                if (_isAutoAdvance.value && _currentSurahId.value != null) {
+                                    onSurahEndedListener?.invoke(_currentSurahId.value!!)
+                                }
                             }
                             Player.STATE_IDLE -> {
                                 _isBuffering.value = false
@@ -167,14 +230,60 @@ class MurottalPlayerManager private constructor(context: Context) {
             }
     }
 
+    fun playAyahPlaylist(surahId: Int, surahName: String, ayahs: List<Ayah>, startVerse: Int = 1) {
+        initExoPlayer()
+        if (ayahs.isEmpty()) return
+
+        _isAyahMode.value = true
+        _currentSurahId.value = surahId
+        _currentSurahName.value = surahName
+        _currentAyahNumber.value = startVerse
+        _errorMessage.value = null
+        _isBuffering.value = true
+        currentAyahsList = ayahs
+
+        val qari = _selectedQari.value
+        val artworkUri = Uri.parse("android.resource://${appContext.packageName}/${R.drawable.ic_nurra_logo}")
+
+        val mediaItems = ayahs.map { ayah ->
+            val formattedSurah = "%03d".format(surahId)
+            val formattedAyah = "%03d".format(ayah.verseNumber)
+            val audioUrl = "${qari.verseBaseUrl}$formattedSurah$formattedAyah.mp3"
+
+            val mediaMetadata = MediaMetadata.Builder()
+                .setTitle("Surah $surahName: Ayat ${ayah.verseNumber}")
+                .setArtist(qari.name)
+                .setAlbumTitle("Nurra - Tilawah Al-Qur'an")
+                .setDisplayTitle("$surahName • Ayat ${ayah.verseNumber}")
+                .setSubtitle(qari.name)
+                .setArtworkUri(artworkUri)
+                .build()
+
+            MediaItem.Builder()
+                .setMediaId("${surahId}_${ayah.verseNumber}")
+                .setUri(Uri.parse(audioUrl))
+                .setMediaMetadata(mediaMetadata)
+                .build()
+        }
+
+        val targetIndex = (startVerse - 1).coerceIn(0, mediaItems.size - 1)
+
+        exoPlayer?.apply {
+            setMediaItems(mediaItems, targetIndex, 0L)
+            prepare()
+            play()
+        }
+    }
+
     fun playSurah(surahId: Int, surahName: String) {
         initExoPlayer()
+        _isAyahMode.value = false
 
         val qari = _selectedQari.value
         val formattedNumber = "%03d".format(surahId)
         val audioUrl = "${qari.baseUrl}$formattedNumber.mp3"
 
-        if (_currentSurahId.value == surahId && exoPlayer?.playbackState != Player.STATE_IDLE) {
+        if (_currentSurahId.value == surahId && !_isAyahMode.value && exoPlayer?.playbackState != Player.STATE_IDLE) {
             if (_isPlaying.value) {
                 pause()
             } else {
@@ -185,6 +294,7 @@ class MurottalPlayerManager private constructor(context: Context) {
 
         _currentSurahId.value = surahId
         _currentSurahName.value = surahName
+        _currentAyahNumber.value = 1
         _errorMessage.value = null
         _isBuffering.value = true
 
@@ -200,6 +310,7 @@ class MurottalPlayerManager private constructor(context: Context) {
             .build()
 
         val mediaItem = MediaItem.Builder()
+            .setMediaId("${surahId}_1")
             .setUri(Uri.parse(audioUrl))
             .setMediaMetadata(mediaMetadata)
             .build()
@@ -208,6 +319,32 @@ class MurottalPlayerManager private constructor(context: Context) {
             setMediaItem(mediaItem)
             prepare()
             play()
+        }
+    }
+
+    fun seekToAyah(verseNumber: Int) {
+        initExoPlayer()
+        if (_isAyahMode.value && exoPlayer != null) {
+            val targetIndex = verseNumber - 1
+            if (targetIndex in 0 until (exoPlayer?.mediaItemCount ?: 0)) {
+                exoPlayer?.seekTo(targetIndex, 0L)
+                _currentAyahNumber.value = verseNumber
+                if (!_isPlaying.value) resume()
+            }
+        }
+    }
+
+    fun playNextAyah() {
+        initExoPlayer()
+        if (_isAyahMode.value && exoPlayer?.hasNextMediaItem() == true) {
+            exoPlayer?.seekToNextMediaItem()
+        }
+    }
+
+    fun playPreviousAyah() {
+        initExoPlayer()
+        if (_isAyahMode.value && exoPlayer?.hasPreviousMediaItem() == true) {
+            exoPlayer?.seekToPreviousMediaItem()
         }
     }
 
@@ -253,12 +390,26 @@ class MurottalPlayerManager private constructor(context: Context) {
     }
 
     fun setQari(qari: Qari, surahList: List<Surah> = emptyList()) {
+        val wasPlaying = _isPlaying.value
         _selectedQari.value = qari
         val currentId = _currentSurahId.value
         val currentName = _currentSurahName.value
-        if (currentId != null && _isPlaying.value) {
-            playSurah(currentId, currentName)
+
+        if (currentId != null && wasPlaying) {
+            if (_isAyahMode.value && currentAyahsList.isNotEmpty()) {
+                playAyahPlaylist(currentId, currentName, currentAyahsList, _currentAyahNumber.value)
+            } else {
+                playSurah(currentId, currentName)
+            }
         }
+    }
+
+    fun setFollowTilawah(enabled: Boolean) {
+        _isFollowTilawah.value = enabled
+    }
+
+    fun setAutoAdvance(enabled: Boolean) {
+        _isAutoAdvance.value = enabled
     }
 
     fun playNextSurah(allSurahs: List<Surah>) {

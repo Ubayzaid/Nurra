@@ -18,9 +18,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nurra.islamic.ui.components.ResumeQuranCard
 import com.nurra.islamic.ui.components.SurahListItem
 import com.nurra.islamic.viewmodel.QuranFilterTab
@@ -55,9 +59,9 @@ import kotlinx.coroutines.launch
 fun QuranScreen(
     viewModel: QuranViewModel,
     onNavigateToSurahDetail: (Int) -> Unit,
+    onNavigateToTilawah: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val surahs by viewModel.surahs.collectAsState()
     val searchQuery by viewModel.searchState.collectAsState()
@@ -100,7 +104,7 @@ fun QuranScreen(
                 .padding(innerPadding)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Search Input Box & Bookmark Filter Chip
+                // Search Input Box & Action Column (Favorit & Tilawah Buttons)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -135,22 +139,56 @@ fun QuranScreen(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    FilterChip(
-                        selected = selectedTab == QuranFilterTab.BOOKMARKS,
-                        onClick = {
-                            val nextTab = if (selectedTab == QuranFilterTab.BOOKMARKS) QuranFilterTab.ALL else QuranFilterTab.BOOKMARKS
-                            viewModel.setSelectedTab(nextTab)
-                        },
-                        label = {
-                            Icon(
-                                imageVector = if (selectedTab == QuranFilterTab.BOOKMARKS) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                contentDescription = "Tersimpan",
-                                tint = if (selectedTab == QuranFilterTab.BOOKMARKS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
+                    // Column containing Favorit Filter Chip & Tilawah Button directly underneath
+                    Column(
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        FilterChip(
+                            selected = selectedTab == QuranFilterTab.BOOKMARKS,
+                            onClick = {
+                                val nextTab = if (selectedTab == QuranFilterTab.BOOKMARKS) QuranFilterTab.ALL else QuranFilterTab.BOOKMARKS
+                                viewModel.setSelectedTab(nextTab)
+                            },
+                            label = {
+                                Icon(
+                                    imageVector = if (selectedTab == QuranFilterTab.BOOKMARKS) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                    contentDescription = "Tersimpan",
+                                    tint = if (selectedTab == QuranFilterTab.BOOKMARKS) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            shape = RoundedCornerShape(16.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        FilterChip(
+                            selected = true,
+                            onClick = onNavigateToTilawah,
+                            label = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Headphones,
+                                        contentDescription = "Tilawah",
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "Tilawah",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)
                             )
-                        },
-                        shape = RoundedCornerShape(16.dp)
-                    )
+                        )
+                    }
                 }
 
                 // Resume Quran Card (Terakhir Dibaca) placed right BELOW Search Bar
