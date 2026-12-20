@@ -1,12 +1,10 @@
 package com.nurra.islamic.ui.screens
 
 import android.widget.Toast
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,16 +32,13 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QueueMusic
-import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,11 +73,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nurra.islamic.audio.AVAILABLE_QARIS
 import com.nurra.islamic.audio.MurottalPlayerManager
-import com.nurra.islamic.audio.Qari
 import com.nurra.islamic.model.Ayah
 import com.nurra.islamic.model.Surah
 import com.nurra.islamic.ui.theme.ArabicHeaderTextStyle
 import com.nurra.islamic.viewmodel.QuranViewModel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private fun formatTime(millis: Long): String {
@@ -124,36 +118,42 @@ fun TilawahScreen(
     var showSurahSheet by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
-
     val targetSurahId = activeSurahId ?: currentSurah?.id ?: 1
 
     LaunchedEffect(targetSurahId) {
         viewModel.selectSurah(targetSurahId)
     }
 
-    LaunchedEffect(activeAyahNumber, isFollowTilawah) {
+    // Scroll active verse into view
+    LaunchedEffect(activeAyahNumber, isFollowTilawah, currentAyahs) {
         if (isFollowTilawah && currentAyahs.isNotEmpty()) {
             val targetIndex = (activeAyahNumber - 1).coerceIn(0, currentAyahs.size - 1)
             listState.animateScrollToItem(targetIndex)
         }
     }
 
-    // Register auto-advance surah listener
-    playerManager.onSurahEndedListener = { completedSurahId ->
-        val nextId = completedSurahId + 1
-        if (nextId <= 114) {
-            val nextSurah = surahs.find { it.id == nextId }
-            if (nextSurah != null) {
-                viewModel.selectSurah(nextId)
+    // Safe lifecycle management for auto-advance listener
+    DisposableEffect(playerManager) {
+        playerManager.onSurahEndedListener = { completedSurahId ->
+            val nextId = completedSurahId + 1
+            if (nextId <= 114) {
                 coroutineScope.launch {
-                    val nextAyahs = viewModel.currentAyahs.value
-                    playerManager.playAyahPlaylist(nextId, nextSurah.nameLatin, nextAyahs, 1)
+                    viewModel.selectSurah(nextId)
+                    val nextSurah = surahs.find { it.id == nextId } ?: viewModel.getSurahById(nextId)
+                    val nextAyahs = viewModel.currentAyahs.first { it.isNotEmpty() && it.first().surahId == nextId }
+                    if (nextSurah != null) {
+                        playerManager.playAyahPlaylist(nextId, nextSurah.nameLatin, nextAyahs, 1)
+                    }
                 }
             }
+        }
+        onDispose {
+            playerManager.onSurahEndedListener = null
         }
     }
 
     val selectedSurah = surahs.find { it.id == targetSurahId } ?: currentSurah
+    val activeAyahItem = currentAyahs.find { it.verseNumber == activeAyahNumber } ?: currentAyahs.firstOrNull()
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -165,7 +165,7 @@ fun TilawahScreen(
                             imageVector = Icons.Default.Headphones,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -204,41 +204,42 @@ fun TilawahScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Player Top Header Card
+            // COMPACT & MINIMALIST PLAYER CARD
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                shape = RoundedCornerShape(24.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
             ) {
-                Box(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
                                     MaterialTheme.colorScheme.surface
                                 )
                             )
                         )
-                        .padding(16.dp)
+                        .padding(14.dp)
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.fillMaxWidth()
+                    // Header Row: Surah Selector Pill & Qari Badge
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Surah Selector Button
                         Surface(
                             onClick = { showSurahSheet = true },
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -251,194 +252,213 @@ fun TilawahScreen(
                                 Icon(
                                     imageVector = Icons.Default.ArrowDropDown,
                                     contentDescription = "Pilih Surah",
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // Arabic Surah Header & Info
                         Text(
-                            text = selectedSurah?.nameArabic ?: "",
-                            style = ArabicHeaderTextStyle.copy(fontSize = 32.sp),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "Ayat $activeAyahNumber dari ${selectedSurah?.verseCount ?: 0} • ${activeQari.name}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium,
+                            text = activeQari.name,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                    }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                        // Audio Progress Slider
-                        var sliderPosition by remember { mutableStateOf<Float?>(null) }
-                        val currentSliderVal = sliderPosition ?: if (totalDurationMs > 0) currentPositionMs.toFloat() else 0f
-
-                        Slider(
-                            value = currentSliderVal,
-                            onValueChange = { sliderPosition = it },
-                            onValueChangeFinished = {
-                                sliderPosition?.let {
-                                    playerManager.seekTo(it.toLong())
-                                    sliderPosition = null
-                                }
-                            },
-                            valueRange = 0f..(totalDurationMs.coerceAtLeast(1L).toFloat()),
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                    // Active Verse Preview Display
+                    if (activeAyahItem != null) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = formatTime(currentPositionMs),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = activeAyahItem.arabicText,
+                                style = ArabicHeaderTextStyle.copy(fontSize = 22.sp, lineHeight = 38.sp),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.fillMaxWidth()
                             )
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = formatTime(totalDurationMs),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = activeAyahItem.indonesianTranslation,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Audio Slider Progress
+                    var sliderPosition by remember { mutableStateOf<Float?>(null) }
+                    val currentSliderVal = sliderPosition ?: if (totalDurationMs > 0) currentPositionMs.toFloat() else 0f
+
+                    Slider(
+                        value = currentSliderVal,
+                        onValueChange = { sliderPosition = it },
+                        onValueChangeFinished = {
+                            sliderPosition?.let {
+                                playerManager.seekTo(it.toLong())
+                                sliderPosition = null
+                            }
+                        },
+                        valueRange = 0f..(totalDurationMs.coerceAtLeast(1L).toFloat()),
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = formatTime(currentPositionMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Ayat $activeAyahNumber dari ${selectedSurah?.verseCount ?: 0}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = formatTime(totalDurationMs),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    // Controls Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { playerManager.playPreviousSurah(surahs) }) {
+                            Icon(
+                                imageVector = Icons.Default.SkipPrevious,
+                                contentDescription = "Surah Sebelumnya",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(28.dp)
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        IconButton(onClick = { playerManager.playPreviousAyah() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.NavigateBefore,
+                                contentDescription = "Ayat Sebelumnya",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
 
-                        // Audio Control Buttons Row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                .clickable {
+                                    val s = selectedSurah ?: return@clickable
+                                    if (playerManager.currentSurahId.value == s.id && playerManager.isAyahMode.value) {
+                                        if (isPlaying) playerManager.pause() else playerManager.resume()
+                                    } else {
+                                        playerManager.playAyahPlaylist(s.id, s.nameLatin, currentAyahs, activeAyahNumber)
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
-                            // Prev Surah
-                            IconButton(onClick = { playerManager.playPreviousSurah(surahs) }) {
+                            if (isBuffering) {
+                                CircularProgressIndicator(
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(24.dp),
+                                    strokeWidth = 2.5.dp
+                                )
+                            } else {
                                 Icon(
-                                    imageVector = Icons.Default.SkipPrevious,
-                                    contentDescription = "Surah Sebelumnya",
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = "Play/Pause",
+                                    tint = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.size(32.dp)
                                 )
                             }
+                        }
 
-                            // Prev Ayah
-                            IconButton(onClick = { playerManager.playPreviousAyah() }) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.NavigateBefore,
-                                    contentDescription = "Ayat Sebelumnya",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                            }
+                        IconButton(onClick = { playerManager.playNextAyah() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.NavigateNext,
+                                contentDescription = "Ayat Berikutnya",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
 
-                            // Main Play / Pause Button
-                            Box(
-                                modifier = Modifier
-                                    .size(60.dp)
-                                    .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                    .clickable {
-                                        val s = selectedSurah ?: return@clickable
-                                        if (playerManager.currentSurahId.value == s.id && playerManager.isAyahMode.value) {
-                                            if (isPlaying) playerManager.pause() else playerManager.resume()
-                                        } else {
-                                            playerManager.playAyahPlaylist(s.id, s.nameLatin, currentAyahs, activeAyahNumber)
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isBuffering) {
-                                    CircularProgressIndicator(
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(28.dp),
-                                        strokeWidth = 3.dp
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                        contentDescription = "Play/Pause",
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(36.dp)
-                                    )
-                                }
-                            }
-
-                            // Next Ayah
-                            IconButton(onClick = { playerManager.playNextAyah() }) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.NavigateNext,
-                                    contentDescription = "Ayat Berikutnya",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(36.dp)
-                                )
-                            }
-
-                            // Next Surah
-                            IconButton(onClick = { playerManager.playNextSurah(surahs) }) {
-                                Icon(
-                                    imageVector = Icons.Default.SkipNext,
-                                    contentDescription = "Surah Berikutnya",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(32.dp)
-                                )
-                            }
+                        IconButton(onClick = { playerManager.playNextSurah(surahs) }) {
+                            Icon(
+                                imageVector = Icons.Default.SkipNext,
+                                contentDescription = "Surah Berikutnya",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(28.dp)
+                            )
                         }
                     }
                 }
             }
 
-            // Toggles Row: Ikuti Tilawah & Auto Advance
+            // SETTINGS CONTROLS ROW
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "Ikuti Tilawah",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Switch(
                         checked = isFollowTilawah,
                         onCheckedChange = { playerManager.setFollowTilawah(it) },
-                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
+                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.size(36.dp)
                     )
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = "Lanjut Surah",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Switch(
                         checked = isAutoAdvance,
                         onCheckedChange = { playerManager.setAutoAdvance(it) },
-                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary)
+                        colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary),
+                        modifier = Modifier.size(36.dp)
                     )
                 }
             }
 
-            // Playlist of Verses
+            // VERSE PLAYLIST (LAZYCOLUMN)
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
             ) {
                 itemsIndexed(
                     items = currentAyahs,
@@ -460,7 +480,7 @@ fun TilawahScreen(
                         targetValue = if (isCurrentActive) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)
                         },
                         animationSpec = tween(300),
                         label = "AyahBorderColor"
@@ -469,7 +489,7 @@ fun TilawahScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp)
+                            .padding(vertical = 3.dp)
                             .clickable {
                                 val s = selectedSurah ?: return@clickable
                                 if (playerManager.currentSurahId.value == s.id && playerManager.isAyahMode.value) {
@@ -478,14 +498,14 @@ fun TilawahScreen(
                                     playerManager.playAyahPlaylist(s.id, s.nameLatin, currentAyahs, ayah.verseNumber)
                                 }
                             },
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(containerColor = animatedBg),
-                        border = BorderStroke(if (isCurrentActive) 2.dp else 1.dp, animatedBorder)
+                        border = BorderStroke(if (isCurrentActive) 1.5.dp else 1.dp, animatedBorder)
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp)
+                                .padding(14.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -494,7 +514,7 @@ fun TilawahScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(32.dp)
+                                        .size(28.dp)
                                         .background(
                                             if (isCurrentActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
                                             CircleShape
@@ -503,7 +523,7 @@ fun TilawahScreen(
                                 ) {
                                     Text(
                                         text = "${ayah.verseNumber}",
-                                        style = MaterialTheme.typography.labelMedium,
+                                        style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isCurrentActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -513,9 +533,9 @@ fun TilawahScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(
                                             imageVector = Icons.Default.GraphicEq,
-                                            contentDescription = "Sedang Diputar",
+                                            contentDescription = "Sedang Membaca",
                                             tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(18.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
@@ -528,20 +548,18 @@ fun TilawahScreen(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(10.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
 
-                            // Arabic Verse Text
                             Text(
                                 text = ayah.arabicText,
-                                style = ArabicHeaderTextStyle.copy(fontSize = 24.sp, lineHeight = 44.sp),
+                                style = ArabicHeaderTextStyle.copy(fontSize = 22.sp, lineHeight = 40.sp),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 textAlign = TextAlign.End,
                                 modifier = Modifier.fillMaxWidth()
                             )
 
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(6.dp))
 
-                            // Indonesian Translation
                             Text(
                                 text = ayah.indonesianTranslation,
                                 style = MaterialTheme.typography.bodyMedium,

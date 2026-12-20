@@ -81,6 +81,17 @@ class QuranViewModel(
         repository.getAyahsBySurahId(id)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val selectedMushafPage = MutableStateFlow(1)
+    val currentMushafPage: StateFlow<Int> = selectedMushafPage.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 1)
+
+    val currentMushafAyahs: StateFlow<List<Ayah>> = selectedMushafPage.flatMapLatest { page ->
+        repository.getAyahsForPage(page)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun selectMushafPage(page: Int) {
+        selectedMushafPage.value = page.coerceIn(1, 604)
+    }
+
     fun setSearchQuery(query: String) {
         searchQuery.value = query
     }

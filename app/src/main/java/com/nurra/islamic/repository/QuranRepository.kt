@@ -24,6 +24,7 @@ interface QuranRepository {
     fun getSurahs(): Flow<List<Surah>>
     fun getSurahById(id: Int): Surah?
     fun getAyahsBySurahId(surahId: Int): Flow<List<Ayah>>
+    fun getAyahsForPage(pageNumber: Int): Flow<List<Ayah>>
     fun getBookmarkedAyahs(): Flow<List<Ayah>>
     fun getFeaturedAyah(): FeaturedAyah
     fun toggleBookmarkSurah(surahId: Int)
@@ -298,6 +299,21 @@ class LocalQuranRepository(
             list.map { ayah ->
                 ayah.copy(isBookmarked = bookmarks.contains(ayah.id))
             }
+        }
+    }
+
+    override fun getAyahsForPage(pageNumber: Int): Flow<List<Ayah>> {
+        val segments = com.nurra.islamic.util.QuranPageMapper.getSegmentsForPage(pageNumber)
+        if (segments.isEmpty()) return MutableStateFlow(emptyList())
+
+        val flows = segments.map { segment ->
+            getAyahsBySurahId(segment.surahId).map { ayahs ->
+                ayahs.filter { it.verseNumber in segment.startAyah..segment.endAyah }
+            }
+        }
+
+        return combine(flows) { array ->
+            array.flatMap { it }
         }
     }
 

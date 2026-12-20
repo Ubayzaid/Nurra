@@ -42,7 +42,7 @@ val AVAILABLE_QARIS = listOf(
         name = "Abdullah Al-Juhany",
         style = "Imam Masjidil Haram",
         baseUrl = "https://server11.mp3quran.net/jhn/",
-        verseBaseUrl = "https://everyayah.com/data/Abdullah_Basfar_128kbps/"
+        verseBaseUrl = "https://everyayah.com/data/Juhany_128kbps/"
     ),
     Qari(
         id = "sudais",
@@ -395,12 +395,40 @@ class MurottalPlayerManager private constructor(context: Context) {
         val currentId = _currentSurahId.value
         val currentName = _currentSurahName.value
 
-        if (currentId != null && wasPlaying) {
-            if (_isAyahMode.value && currentAyahsList.isNotEmpty()) {
-                playAyahPlaylist(currentId, currentName, currentAyahsList, _currentAyahNumber.value)
-            } else {
-                playSurah(currentId, currentName)
+        if (currentId != null && currentAyahsList.isNotEmpty() && _isAyahMode.value) {
+            val currentAyahNum = _currentAyahNumber.value
+            val currentPos = exoPlayer?.currentPosition ?: 0L
+            val artworkUri = Uri.parse("android.resource://${appContext.packageName}/${R.drawable.ic_nurra_logo}")
+
+            val mediaItems = currentAyahsList.map { ayah ->
+                val formattedSurah = "%03d".format(currentId)
+                val formattedAyah = "%03d".format(ayah.verseNumber)
+                val audioUrl = "${qari.verseBaseUrl}$formattedSurah$formattedAyah.mp3"
+
+                val mediaMetadata = MediaMetadata.Builder()
+                    .setTitle("Surah $currentName: Ayat ${ayah.verseNumber}")
+                    .setArtist(qari.name)
+                    .setAlbumTitle("Nurra - Tilawah Al-Qur'an")
+                    .setDisplayTitle("$currentName • Ayat ${ayah.verseNumber}")
+                    .setSubtitle(qari.name)
+                    .setArtworkUri(artworkUri)
+                    .build()
+
+                MediaItem.Builder()
+                    .setMediaId("${currentId}_${ayah.verseNumber}")
+                    .setUri(Uri.parse(audioUrl))
+                    .setMediaMetadata(mediaMetadata)
+                    .build()
             }
+
+            val targetIndex = (currentAyahNum - 1).coerceIn(0, mediaItems.size - 1)
+            exoPlayer?.setMediaItems(mediaItems, targetIndex, currentPos)
+            exoPlayer?.prepare()
+            if (wasPlaying) {
+                exoPlayer?.play()
+            }
+        } else if (currentId != null && wasPlaying) {
+            playSurah(currentId, currentName)
         }
     }
 
