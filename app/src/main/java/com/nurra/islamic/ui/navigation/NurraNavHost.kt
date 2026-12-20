@@ -185,7 +185,8 @@ fun NurraNavHost(
                 viewModel = quranViewModel,
                 settingsViewModel = settingsViewModel,
                 quranFontSizeSp = settings.quranFontSizeSp,
-                onBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() },
+                onNavigateToTilawah = { navController.navigate(Screen.Tilawah.route) }
             )
         }
 

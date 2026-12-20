@@ -4,13 +4,9 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -26,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -43,13 +38,12 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
-import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
@@ -59,7 +53,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
@@ -69,7 +62,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -80,6 +72,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -106,10 +99,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.nurra.islamic.audio.AVAILABLE_QARIS
 import com.nurra.islamic.audio.MurottalPlayerManager
-import com.nurra.islamic.model.Ayah
-import com.nurra.islamic.model.Surah
 import com.nurra.islamic.ui.components.AyahItemCard
 import com.nurra.islamic.ui.theme.ArabicHeaderTextStyle
 import com.nurra.islamic.util.QuranPageMapper
@@ -153,6 +143,7 @@ fun SurahDetailScreen(
     settingsViewModel: SettingsViewModel? = null,
     quranFontSizeSp: Float = 24f,
     onBackClick: () -> Unit,
+    onNavigateToTilawah: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -172,24 +163,20 @@ fun SurahDetailScreen(
 
     val currentFontSizeSp = settings.quranFontSizeSp
 
-    var isPureArabicMode by remember { mutableStateOf(false) }
+    var isPureArabicMode by remember { mutableStateOf(true) }
     var isFullscreen by remember { mutableStateOf(false) }
     var showControlsOverlay by remember { mutableStateOf(true) }
 
-    var showQariBottomSheet by remember { mutableStateOf(false) }
     var showFontSizeBottomSheet by remember { mutableStateOf(false) }
     var showJumpToPageDialog by remember { mutableStateOf(false) }
 
     val isPlayingAudio by playerManager.isPlaying.collectAsState()
     val currentPositionMs by playerManager.currentPositionMs.collectAsState()
-    val totalDurationMs by playerManager.durationMs.collectAsState()
 
     val activeSurahId by playerManager.currentSurahId.collectAsState()
     val activeAyahNumber by playerManager.currentAyahNumber.collectAsState()
-    val activeQari by playerManager.selectedQari.collectAsState()
     val isFollowTilawah by playerManager.isFollowTilawah.collectAsState()
 
-    val selectedQari = AVAILABLE_QARIS.find { it.id == activeQari.id } ?: AVAILABLE_QARIS.first()
     val isThisSurahActive = activeSurahId == surahId
 
     val listState = rememberLazyListState()
@@ -415,7 +402,7 @@ fun SurahDetailScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
 
-                                // Smooth Slider: local float state updated during drag, coroutine executed on release!
+                                // Smooth Slider
                                 var sliderDragPage by remember(currentMushafPageNum) { mutableFloatStateOf(currentMushafPageNum.toFloat()) }
 
                                 Slider(
@@ -449,7 +436,7 @@ fun SurahDetailScreen(
 
                                 Spacer(modifier = Modifier.width(4.dp))
 
-                                // Jump to Page Button (Relocated next to slider)
+                                // Jump to Page Button
                                 FilledTonalIconButton(
                                     onClick = { showJumpToPageDialog = true },
                                     modifier = Modifier.size(36.dp),
@@ -487,7 +474,7 @@ fun SurahDetailScreen(
                             }
                         }
 
-                        // Bottom Audio Controls Bar
+                        // Bottom Audio Controls Bar — MANDATORY SINGLE HORIZONTAL ROW!
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -495,68 +482,75 @@ fun SurahDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
-                                onClick = { showQariBottomSheet = true },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            // 1. Headphone Icon Button on the Far Left
+                            IconButton(
+                                onClick = onNavigateToTilawah,
+                                modifier = Modifier.size(48.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(40.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.GraphicEq,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = selectedQari.name,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(
-                                        imageVector = Icons.Default.ArrowDropDown,
-                                        contentDescription = "Pilih Qari",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.Headphones,
+                                            contentDescription = "Buka Tilawah Al-Qur'an",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
                                 }
                             }
 
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
 
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (isThisSurahActive && (totalDurationMs > 0 || isPlayingAudio)) {
-                                    Text(
-                                        text = "Ayat $activeAyahNumber • ${formatTime(currentPositionMs)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                }
+                            // 2. Playback Info Single Horizontal Row (weight 1f, NEVER stacked vertically!)
+                            val activePlayingSurah = surahs.find { it.id == (activeSurahId ?: surahId) } ?: currentSurah
+                            val playingSurahName = activePlayingSurah?.nameLatin ?: "Al-Qur'an"
+                            val playingAyahNum = if (isThisSurahActive) activeAyahNumber else 1
+                            val playingTimeStr = formatTime(if (isThisSurahActive) currentPositionMs else 0L)
 
-                                Box(
-                                    modifier = Modifier
-                                        .size(44.dp)
-                                        .background(MaterialTheme.colorScheme.primary, CircleShape)
-                                        .clickable { toggleSurahAudio() },
-                                    contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = 4.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "$playingSurahName • Ayat $playingAyahNum • $playingTimeStr",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.width(8.dp))
+
+                            // 3. Play / Pause Button on the Far Right
+                            IconButton(
+                                onClick = { toggleSurahAudio() },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(40.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = if (isThisSurahActive && isPlayingAudio) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                        contentDescription = "Putar Audio",
-                                        tint = MaterialTheme.colorScheme.onPrimary,
-                                        modifier = Modifier.size(24.dp)
-                                    )
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = if (isThisSurahActive && isPlayingAudio) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                            contentDescription = if (isThisSurahActive && isPlayingAudio) "Jeda Audio" else "Putar Audio",
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -592,7 +586,6 @@ fun SurahDetailScreen(
                     val segments = QuranPageMapper.getSegmentsForPage(pageNum)
 
                     val goldColor = MaterialTheme.colorScheme.secondary
-                    val primaryGlow = MaterialTheme.colorScheme.primaryContainer
 
                     Card(
                         modifier = Modifier
@@ -612,7 +605,7 @@ fun SurahDetailScreen(
                                 .fillMaxSize()
                                 .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
-                            // AREA A: FRAME HEADER (Fixed top)
+                            // AREA A: FRAME HEADER
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -643,7 +636,7 @@ fun SurahDetailScreen(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                             )
 
-                            // AREA B: FRAME CONTENT AREA (Scrollable Text Area, weight(1f), NEVER overlaps Footer)
+                            // AREA B: FRAME CONTENT AREA
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -671,7 +664,6 @@ fun SurahDetailScreen(
 
                                         val segSurah = surahs.find { it.id == seg.surahId }
 
-                                        // Render Clean Surah Header Banner when surah starts at verse 1 on this page
                                         if (seg.startAyah == 1 && segSurah != null) {
                                             Spacer(modifier = Modifier.height(8.dp))
                                             Card(
@@ -713,12 +705,16 @@ fun SurahDetailScreen(
                                                 val isActiveVerse = (activeSurahId == ayah.surahId) && (activeAyahNumber == ayah.verseNumber)
 
                                                 if (isActiveVerse) {
-                                                    withStyle(style = SpanStyle(background = primaryGlow)) {
+                                                    withStyle(
+                                                        style = SpanStyle(
+                                                            background = MaterialTheme.colorScheme.primaryContainer,
+                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                            fontWeight = FontWeight.Bold
+                                                        )
+                                                    ) {
                                                         append(sanitizeQuranicArabicText(ayah.arabicText))
                                                         append(" ")
-                                                        withStyle(style = SpanStyle(color = goldColor, fontWeight = FontWeight.Bold)) {
-                                                            append("﴿${ayah.verseNumber.toArabicNumerals()}﴾")
-                                                        }
+                                                        append("﴿${ayah.verseNumber.toArabicNumerals()}﴾")
                                                         append(" ")
                                                     }
                                                 } else {
@@ -752,7 +748,7 @@ fun SurahDetailScreen(
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                             )
 
-                            // AREA C: FRAME FOOTER (Fixed bottom outside scroll area, NEVER covered by text!)
+                            // AREA C: FRAME FOOTER
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -890,19 +886,6 @@ fun SurahDetailScreen(
         }
     }
 
-    // Modal Bottom Sheet: Select Qari
-    if (showQariBottomSheet) {
-        QariSelectionBottomSheet(
-            selectedQari = selectedQari,
-            onSelectQari = { qari ->
-                playerManager.setQari(qari, surahs)
-                showQariBottomSheet = false
-                Toast.makeText(context, "Qari Murottal diubah ke ${qari.name}", Toast.LENGTH_SHORT).show()
-            },
-            onDismissRequest = { showQariBottomSheet = false }
-        )
-    }
-
     // Modal Bottom Sheet: Font Size Selection
     if (showFontSizeBottomSheet) {
         FontSizeSelectionBottomSheet(
@@ -959,90 +942,6 @@ fun SurahDetailScreen(
                 }
             }
         )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun QariSelectionBottomSheet(
-    selectedQari: com.nurra.islamic.audio.Qari,
-    onSelectQari: (com.nurra.islamic.audio.Qari) -> Unit,
-    onDismissRequest: () -> Unit
-) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp)
-        ) {
-            Text(
-                text = "Pilih Qari Murottal",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Text(
-                text = "Pilih lantunan suara Qari favorit untuk pemutaran audio",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            AVAILABLE_QARIS.forEach { qari ->
-                val isSelected = qari.id == selectedQari.id
-
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .clickable { onSelectQari(qari) },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                    ),
-                    border = BorderStroke(1.dp, if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = null
-                        )
-
-                        Spacer(modifier = Modifier.width(12.dp))
-
-                        Column {
-                            Text(
-                                text = qari.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                            )
-
-                            Text(
-                                text = qari.style,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

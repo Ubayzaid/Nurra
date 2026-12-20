@@ -67,7 +67,7 @@ interface MyQuranApiService {
     suspend fun getHadiths(
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 10
-    ): Response<MyQuranResponse<List<HadithDto>>>
+    ): Response<MyQuranResponse<HadithExploreDto>>
 
     @GET("hadis/enc/random")
     suspend fun getRandomHadith(): Response<MyQuranResponse<HadithDto>>

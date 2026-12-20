@@ -244,11 +244,9 @@ fun StorageSettingsScreen(
             withContext(Dispatchers.IO) {
                 try {
                     val response = ApiClient.myQuranV3ApiService.getHadiths(page = 1, limit = 50)
-                    if (response.isSuccessful && response.body()?.status == true) {
-                        val dtos = response.body()?.data ?: emptyList()
-                        val mappedHadiths = dtos.mapIndexed { index, dto ->
-                            dto.toHadith(fallbackId = "enc-$index")
-                        }
+                    if (response.isSuccessful && (response.body()?.isSuccess == true || response.body()?.data != null)) {
+                        val dtos = response.body()?.data?.hadis ?: emptyList()
+                        val mappedHadiths = dtos.mapNotNull { it.toHadith() }
                         offlineManager.saveHadiths(mappedHadiths)
                     }
                 } catch (e: Exception) {

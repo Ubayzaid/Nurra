@@ -129,11 +129,21 @@ data class EQuranAyatDto(
     @SerializedName("audio") val audio: Any? = null
 )
 
-// Hadith DTO
+// Hadith DTOs
+@Keep
+data class HadithTextDto(
+    @SerializedName("ar") val ar: String? = null,
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("idn") val idn: String? = null,
+    @SerializedName("teksArab") val teksArab: String? = null,
+    @SerializedName("teksIndonesia") val teksIndonesia: String? = null
+)
+
 @Keep
 data class HadithDto(
     @SerializedName("id") val id: Any? = null,
     @SerializedName("id_hadis") val idHadis: Any? = null,
+    @SerializedName("text") val text: HadithTextDto? = null,
     @SerializedName("title") val title: String? = null,
     @SerializedName("judul") val judul: String? = null,
     @SerializedName("nama") val nama: String? = null,
@@ -155,9 +165,25 @@ data class HadithDto(
     @SerializedName("derajat") val derajat: String? = null,
     @SerializedName("status") val status: String? = null,
     @SerializedName("grade") val grade: String? = null,
+    @SerializedName("takhrij") val takhrij: String? = null,
+    @SerializedName("hikmah") val hikmah: String? = null,
     @SerializedName("bab") val bab: String? = null,
     @SerializedName("next") val next: Any? = null,
     @SerializedName("prev") val prev: Any? = null
+)
+
+@Keep
+data class PagingDto(
+    @SerializedName("total") val total: Int? = null,
+    @SerializedName("page") val page: Int? = null,
+    @SerializedName("limit") val limit: Int? = null,
+    @SerializedName("total_page") val totalPage: Int? = null
+)
+
+@Keep
+data class HadithExploreDto(
+    @SerializedName("paging") val paging: PagingDto? = null,
+    @SerializedName("hadis") val hadis: List<HadithDto>? = null
 )
 
 // Doa DTO
