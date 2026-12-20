@@ -6,10 +6,18 @@ import com.google.gson.annotations.SerializedName
 // Generic API Response Wrapper
 @Keep
 data class MyQuranResponse<T>(
-    @SerializedName("status") val status: Boolean = false,
+    @SerializedName("status") val status: Any? = null,
     @SerializedName("data") val data: T? = null,
     @SerializedName("message") val message: String? = null
-)
+) {
+    val isSuccess: Boolean
+        get() = when (status) {
+            is Boolean -> status
+            is Number -> status.toInt() == 1 || status.toInt() == 200
+            is String -> status.equals("true", ignoreCase = true) || status == "1" || status == "200"
+            else -> data != null
+        }
+}
 
 // City Item DTO
 @Keep
@@ -125,11 +133,31 @@ data class EQuranAyatDto(
 @Keep
 data class HadithDto(
     @SerializedName("id") val id: Any? = null,
+    @SerializedName("id_hadis") val idHadis: Any? = null,
     @SerializedName("title") val title: String? = null,
+    @SerializedName("judul") val judul: String? = null,
+    @SerializedName("nama") val nama: String? = null,
     @SerializedName("arabic") val arabic: String? = null,
+    @SerializedName("arab") val arab: String? = null,
+    @SerializedName("ar") val ar: String? = null,
+    @SerializedName("teksArab") val teksArab: String? = null,
     @SerializedName("terjemah") val terjemah: String? = null,
+    @SerializedName("indo") val indo: String? = null,
+    @SerializedName("idn") val idn: String? = null,
+    @SerializedName("teksIndonesia") val teksIndonesia: String? = null,
     @SerializedName("sumber") val sumber: String? = null,
-    @SerializedName("no") val no: Int? = null
+    @SerializedName("kitab") val kitab: String? = null,
+    @SerializedName("book") val book: String? = null,
+    @SerializedName("perawi") val perawi: String? = null,
+    @SerializedName("no") val no: Any? = null,
+    @SerializedName("nomor") val nomor: Any? = null,
+    @SerializedName("number") val number: Any? = null,
+    @SerializedName("derajat") val derajat: String? = null,
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("grade") val grade: String? = null,
+    @SerializedName("bab") val bab: String? = null,
+    @SerializedName("next") val next: Any? = null,
+    @SerializedName("prev") val prev: Any? = null
 )
 
 // Doa DTO

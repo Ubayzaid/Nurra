@@ -71,6 +71,10 @@ sealed class Screen(
     object SurahDetail : Screen("surah_detail/{surahId}", "Detail Surah", Icons.AutoMirrored.Filled.MenuBook, Icons.AutoMirrored.Outlined.MenuBook) {
         fun createRoute(surahId: Int) = "surah_detail/$surahId"
     }
+
+    object HadithDetail : Screen("hadith_detail/{hadithId}", "Detail Hadis", Icons.Filled.AutoStories, Icons.Outlined.AutoStories) {
+        fun createRoute(hadithId: String) = "hadith_detail/$hadithId"
+    }
 }
 
 val bottomNavItems = listOf(

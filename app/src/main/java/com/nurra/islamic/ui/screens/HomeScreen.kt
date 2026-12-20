@@ -50,6 +50,7 @@ fun HomeScreen(
     onNavigateToTasbih: () -> Unit,
     onNavigateToQibla: () -> Unit,
     onNavigateToImsakiyah: () -> Unit,
+    onNavigateToHadithDetail: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -63,6 +64,7 @@ fun HomeScreen(
 
     val currentHadith by viewModel.currentHadithState.collectAsState()
     val isHadithLoading by viewModel.isHadithLoadingState.collectAsState()
+    val hadithError by viewModel.hadithErrorState.collectAsState()
 
     var showIslamicCalendarBottomSheet by remember { mutableStateOf(false) }
 
@@ -210,12 +212,14 @@ fun HomeScreen(
                     )
                 }
 
-                // 5. Hadits Hari Ini (with Reload Button)
+                // 5. Hadits Hari Ini (with Reload Button & Read More Navigation)
                 item {
                     HadithCard(
                         hadith = currentHadith,
                         isLoading = isHadithLoading,
-                        onRefreshClick = { viewModel.refreshRandomHadith() }
+                        errorMessage = hadithError,
+                        onRefreshClick = { viewModel.refreshRandomHadith() },
+                        onReadMoreClick = { hadithId -> onNavigateToHadithDetail(hadithId) }
                     )
                 }
             }

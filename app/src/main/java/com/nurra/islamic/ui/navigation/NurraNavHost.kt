@@ -129,7 +129,22 @@ fun NurraNavHost(
                 onNavigateToGoa = { navController.navigate(Screen.Doa.route) },
                 onNavigateToTasbih = { navController.navigate(Screen.Tasbih.route) },
                 onNavigateToQibla = { navController.navigate(Screen.Qibla.route) },
-                onNavigateToImsakiyah = { navController.navigate(Screen.Imsakiyah.route) }
+                onNavigateToImsakiyah = { navController.navigate(Screen.Imsakiyah.route) },
+                onNavigateToHadithDetail = { hadithId ->
+                    navController.navigate(Screen.HadithDetail.createRoute(hadithId))
+                }
+            )
+        }
+
+        composable(
+            route = Screen.HadithDetail.route,
+            arguments = listOf(navArgument("hadithId") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val hadithId = backStackEntry.arguments?.getString("hadithId") ?: ""
+            com.nurra.islamic.ui.screens.HadithDetailScreen(
+                hadithId = hadithId,
+                homeViewModel = homeViewModel,
+                onBackClick = { navController.popBackStack() }
             )
         }
 

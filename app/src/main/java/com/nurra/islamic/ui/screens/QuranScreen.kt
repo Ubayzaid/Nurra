@@ -20,11 +20,10 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -101,7 +100,7 @@ fun QuranScreen(
                 .padding(innerPadding)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Search Input Box & Action Column (Favorit & Tilawah Buttons)
+                // Search Input Box & Action Column (Favorit & Tilawah FilterChips matched)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -136,7 +135,7 @@ fun QuranScreen(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    // Column containing Favorit Filter Chip & Icon-Only Tilawah Button
+                    // Column containing Favorit & Tilawah buttons using matching FilterChips
                     Column(
                         horizontalAlignment = Alignment.End
                     ) {
@@ -154,26 +153,29 @@ fun QuranScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                             },
-                            shape = RoundedCornerShape(16.dp)
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.height(40.dp)
                         )
 
                         Spacer(modifier = Modifier.height(4.dp))
 
-                        FilledTonalIconButton(
+                        FilterChip(
+                            selected = false,
                             onClick = onNavigateToTilawah,
-                            modifier = Modifier.size(48.dp),
+                            label = {
+                                Icon(
+                                    imageVector = Icons.Default.Headphones,
+                                    contentDescription = "Buka Tilawah",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
                             shape = RoundedCornerShape(16.dp),
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            modifier = Modifier.height(40.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f)
                             )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Headphones,
-                                contentDescription = "Buka Tilawah",
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                        )
                     }
                 }
 

@@ -1,9 +1,11 @@
 package com.nurra.islamic.api
 
+import com.google.gson.JsonElement
 import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Url
 
 interface MyQuranApiService {
 
@@ -69,6 +71,34 @@ interface MyQuranApiService {
 
     @GET("hadis/enc/random")
     suspend fun getRandomHadith(): Response<MyQuranResponse<HadithDto>>
+
+    @GET("hadis/enc/show/{id}")
+    suspend fun getHadithDetail(@Path("id") id: String): Response<MyQuranResponse<HadithDto>>
+
+    @GET("hadis/enc/next/{id}")
+    suspend fun getNextHadith(@Path("id") id: String): Response<MyQuranResponse<HadithDto>>
+
+    @GET("hadis/enc/prev/{id}")
+    suspend fun getPrevHadith(@Path("id") id: String): Response<MyQuranResponse<HadithDto>>
+
+    // Flexible Raw Json Endpoints for Hadith
+    @GET("hadis/enc/random")
+    suspend fun getRandomHadithRaw(): Response<JsonElement>
+
+    @GET("hadis/arb/random")
+    suspend fun getRandomArbHadithRaw(): Response<JsonElement>
+
+    @GET("hadis/enc/explore")
+    suspend fun getHadithsExploreRaw(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 10
+    ): Response<JsonElement>
+
+    @GET("hadis/enc/show/{id}")
+    suspend fun getHadithDetailRaw(@Path("id") id: String): Response<JsonElement>
+
+    @GET
+    suspend fun getHadithCustomUrlRaw(@Url url: String): Response<JsonElement>
 
     // 6. Calendar Endpoints
     @GET("cal/today")

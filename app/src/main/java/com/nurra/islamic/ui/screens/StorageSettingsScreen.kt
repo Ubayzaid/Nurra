@@ -1,6 +1,7 @@
 package com.nurra.islamic.ui.screens
 
 import android.widget.Toast
+import com.nurra.islamic.repository.toHadith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -242,19 +243,11 @@ fun StorageSettingsScreen(
             isDownloadingHadith = true
             withContext(Dispatchers.IO) {
                 try {
-                    val response = ApiClient.apiService.getHadiths(page = 1, limit = 50)
+                    val response = ApiClient.myQuranV3ApiService.getHadiths(page = 1, limit = 50)
                     if (response.isSuccessful && response.body()?.status == true) {
                         val dtos = response.body()?.data ?: emptyList()
                         val mappedHadiths = dtos.mapIndexed { index, dto ->
-                            Hadith(
-                                id = "hadith-$index",
-                                title = dto.title ?: "Hadits Shahih No. ${dto.no ?: (index + 1)}",
-                                arabicText = dto.arabic ?: "قَالَ رَسُولُ اللَّهِ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ",
-                                indonesianTranslation = dto.terjemah ?: "",
-                                source = dto.sumber ?: "HR. Bukhari & Muslim",
-                                bookName = "Shahih Hadits",
-                                hadithNumber = dto.no ?: (index + 1)
-                            )
+                            dto.toHadith(fallbackId = "enc-$index")
                         }
                         offlineManager.saveHadiths(mappedHadiths)
                     }

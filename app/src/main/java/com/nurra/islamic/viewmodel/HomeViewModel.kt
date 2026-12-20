@@ -10,7 +10,6 @@ import com.nurra.islamic.model.PrayerType
 import com.nurra.islamic.model.Surah
 import com.nurra.islamic.model.UserLocation
 import com.nurra.islamic.repository.HadithRepository
-import com.nurra.islamic.repository.LocalHadithRepository
 import com.nurra.islamic.repository.LocalLocationRepository
 import com.nurra.islamic.repository.LocalPrayerRepository
 import com.nurra.islamic.repository.LocalQuranRepository
@@ -57,6 +56,13 @@ data class IbadahSummary(
     val lastReadSurahId: Int = 18
 )
 
+sealed interface HadithDetailUiState {
+    object Idle : HadithDetailUiState
+    object Loading : HadithDetailUiState
+    data class Success(val hadith: Hadith) : HadithDetailUiState
+    data class Error(val message: String) : HadithDetailUiState
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
     application: Application
@@ -64,7 +70,7 @@ class HomeViewModel(
 
     private val quranRepository: QuranRepository = LocalQuranRepository(application.applicationContext)
     private val prayerRepository: PrayerRepository = LocalPrayerRepository(application.applicationContext)
-    private val hadithRepository: HadithRepository = LocalHadithRepository()
+    private val hadithRepository: HadithRepository = com.nurra.islamic.repository.RemoteHadithRepository(application.applicationContext)
     private val locationRepository: LocationRepository = LocalLocationRepository(application.applicationContext)
     private val settingsRepository: SettingsRepository = LocalSettingsRepository(application.applicationContext)
 
@@ -111,16 +117,23 @@ class HomeViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), IbadahSummary())
 
-    private val _currentHadith = MutableStateFlow(hadithRepository.getDailyHadith())
-    val currentHadithState: StateFlow<Hadith> = _currentHadith.asStateFlow()
+    private val _currentHadith = MutableStateFlow<Hadith?>(hadithRepository.getDailyHadith())
+    val currentHadithState: StateFlow<Hadith?> = _currentHadith.asStateFlow()
 
     private val _isHadithLoading = MutableStateFlow(false)
     val isHadithLoadingState: StateFlow<Boolean> = _isHadithLoading.asStateFlow()
+
+    private val _hadithErrorState = MutableStateFlow<String?>(null)
+    val hadithErrorState: StateFlow<String?> = _hadithErrorState.asStateFlow()
+
+    private val _hadithDetailState = MutableStateFlow<HadithDetailUiState>(HadithDetailUiState.Idle)
+    val hadithDetailState: StateFlow<HadithDetailUiState> = _hadithDetailState.asStateFlow()
 
     private var tickerJob: Job? = null
 
     init {
         startLiveCountdownTicker()
+        refreshRandomHadith()
     }
 
     fun changeDateOffset(delta: Int) {
@@ -144,9 +157,32 @@ class HomeViewModel(
     fun refreshRandomHadith() {
         viewModelScope.launch {
             _isHadithLoading.value = true
-            delay(500) // Smooth loading feedback
-            _currentHadith.value = hadithRepository.getRandomHadith()
+            _hadithErrorState.value = null
+            val result = hadithRepository.getRandomHadithFromApi()
+            result.onSuccess { hadith ->
+                _currentHadith.value = hadith
+            }.onFailure { error ->
+                val cached = hadithRepository.getDailyHadith()
+                if (cached != null && cached.arabicText.isNotBlank()) {
+                    _currentHadith.value = cached
+                } else {
+                    _currentHadith.value = null
+                    _hadithErrorState.value = error.message ?: "Koneksi internet diperlukan untuk memuat hadis."
+                }
+            }
             _isHadithLoading.value = false
+        }
+    }
+
+    fun loadHadithDetail(id: String) {
+        viewModelScope.launch {
+            _hadithDetailState.value = HadithDetailUiState.Loading
+            val result = hadithRepository.getHadithDetailFromApi(id)
+            result.onSuccess { hadith ->
+                _hadithDetailState.value = HadithDetailUiState.Success(hadith)
+            }.onFailure { error ->
+                _hadithDetailState.value = HadithDetailUiState.Error(error.message ?: "Gagal memuat detail hadis.")
+            }
         }
     }
 
@@ -290,7 +326,7 @@ class HomeViewModel(
         return quranRepository.getFeaturedAyah()
     }
 
-    fun getDailyHadith(): Hadith {
+    fun getDailyHadith(): Hadith? {
         return _currentHadith.value
     }
 }
