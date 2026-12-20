@@ -1,192 +1,195 @@
-
 <div align="center">
 
-<img src="assets/nurra-logo.png" width="40" height="40" alt="Nurra Logo">
+<img src="assets/nurra-logo.png" width="100" alt="Logo Nurra">
 
 # Nurra
 
 **Teman dalam Kebaikan.**
 
-Aplikasi Islami untuk menemani keseharian dan perjalanan ibadahmu.
+Aplikasi Islami untuk menemani keseharian dan perjalanan ibadah.
 
-<br>
+<p>
+  <img src="https://img.shields.io/github/v/release/Ubayzaid/Nurra?label=Rilis%20Stabil&style=flat-square" alt="Rilis Stabil">
+  <img src="https://img.shields.io/github/license/Ubayzaid/Nurra?style=flat-square" alt="Lisensi">
+  <img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android">
+  <img src="https://img.shields.io/badge/Dibuat%20dengan-Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin">
+</p>
 
-<img src="https://img.shields.io/github/v/release/Ubayzaid/Nurra?label=STABLE&style=flat-square&color=2ea44f" alt="Stable Release">
-<img src="https://img.shields.io/github/license/Ubayzaid/Nurra?style=flat-square" alt="License">
-<img src="https://img.shields.io/badge/Platform-Android-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android">
-<img src="https://img.shields.io/badge/Built%20with-Kotlin-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin">
-
-<br><br>
-
-<a href="https://github.com/Ubayzaid/Nurra/releases">
-  <img src="https://img.shields.io/badge/Download-GitHub%20Releases-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases">
-</a>
-
-<br><br>
-
-<a href="https://rookieenough.github.io/Orion-Data/app/?id=nurra">
-  <img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/main/assets/orion-badge.png" height="44" alt="Get it on Orion Store">
-</a>
-
-<br>
-
-<table>
-  <tr>
-    <td align="center" valign="middle">
-      <img src="https://f-droid.org/badge/get-it-on.png" height="44" alt="Get it on F-Droid">
-      <br>
-      <sub><b>COMING SOON</b></sub>
-    </td>
-    <td align="center" valign="middle">
-      <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="44" alt="Get it on Google Play">
-      <br>
-      <sub><b>COMING SOON</b></sub>
-    </td>
-  </tr>
-</table>
+<p>
+  <a href="https://github.com/Ubayzaid/Nurra/releases">
+    <img src="https://img.shields.io/badge/GET%20IT%20ON-GitHub%20Releases-181717?style=for-the-badge&logo=github&logoColor=white" alt="Get it on GitHub Releases">
+  </a>
+  &nbsp;
+  <a href="https://rookieenough.github.io/Orion-Data/app/?id=nurra">
+    <img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" height="44" alt="Get it on Orion Store">
+  </a>
+</p>
 
 </div>
 
 ---
 
-## 📖 About Nurra
+## 📖 Tentang Nurra
 
-Nurra adalah aplikasi Islami untuk membantu pengguna menjalankan aktivitas ibadah sehari-hari melalui satu aplikasi.
+Nurra adalah aplikasi Islami yang dirancang untuk membantu memenuhi kebutuhan ibadah sehari-hari dalam satu aplikasi.
 
-Dikembangkan secara native untuk Android menggunakan Kotlin dan Jetpack Compose, Nurra mengutamakan pengalaman penggunaan yang sederhana, tampilan modern, dan kemudahan akses terhadap berbagai kebutuhan ibadah.
+Dikembangkan secara native untuk Android menggunakan **Kotlin** dan **Jetpack Compose**, Nurra menghadirkan pengalaman penggunaan yang modern, sederhana, dan nyaman.
 
-Dengan pendekatan desain Material 3 Expressive, Nurra dirancang agar nyaman digunakan dalam aktivitas sehari-hari.
+Dengan desain **Material 3 Expressive**, Nurra juga mendukung personalisasi tampilan agar pengguna dapat menyesuaikannya dengan preferensi masing-masing.
 
-## ✨ Features
+## ✨ Fitur Utama
 
 ### 🕌 Ibadah Harian
-- **Jadwal Salat** — Informasi waktu salat berdasarkan lokasi pengguna.
-- **Arah Kiblat** — Membantu menentukan arah kiblat.
-- **Kalender Hijriah** — Informasi tanggal Hijriah dan hari-hari penting Islam.
-- **Notifikasi & Pengingat** — Pengingat waktu salat dan fitur terkait.
 
-### 📖 Al-Qur'an & Doa
+- **Jadwal Salat** — Informasi waktu salat berdasarkan lokasi.
+- **Arah Kiblat** — Membantu menentukan arah kiblat.
+- **Kalender Hijriah** — Menampilkan informasi tanggal Hijriah.
+- **Jadwal Imsakiyah** — Informasi jadwal imsakiyah.
+- **Pengingat Salat** — Notifikasi pengingat waktu salat.
+
+### 📖 Al-Qur'an dan Doa
+
 - **Al-Qur'an** — Membaca Al-Qur'an dengan teks Arab.
-- **Audio Al-Qur'an** — Mendengarkan lantunan ayat Al-Qur'an.
-- **Transliterasi** — Membantu membaca teks Al-Qur'an.
+- **Audio Murottal** — Mendengarkan lantunan ayat Al-Qur'an.
 - **Doa Harian** — Kumpulan doa untuk aktivitas sehari-hari.
-- **Favorit Doa** — Menyimpan doa pilihan.
+- **Hadis** — Informasi dan bacaan hadis.
 - **Tasbih Digital** — Membantu menghitung zikir.
 
-### 🎨 Personalization
+### 🎨 Personalisasi Tampilan
+
 - Warna dinamis mengikuti sistem Android.
 - Tema terang dan gelap.
 - Mode AMOLED.
-- Pengaturan preferensi aplikasi.
-- Pemilihan lokasi untuk jadwal salat.
+- Pengaturan tampilan aplikasi.
 
-## 📱 Screenshots
+## 📱 Tampilan Aplikasi
 
 <div align="center">
 
-| Beranda | Al-Qur'an |
+| Beranda | Jadwal Imsakiyah |
 |:---:|:---:|
-| <img src="assets/home.png" width="190" alt="Nurra Home"> | <img src="assets/alquran.png" width="190" alt="Nurra Al-Quran"> |
+| <img src="assets/home.png" width="180" alt="Beranda Nurra"> | <img src="assets/jadwal-imsakiyah.png" width="180" alt="Jadwal Imsakiyah"> |
 
-| Doa Harian | Tasbih Digital | Pengaturan |
-|:---:|:---:|:---:|
-| <img src="assets/doa.png" width="145" alt="Nurra Doa"> | <img src="assets/tasbih.png" width="145" alt="Nurra Tasbih"> | <img src="assets/settings.png" width="145" alt="Nurra Settings"> |
+| Kalender Islam | Al-Qur'an |
+|:---:|:---:|
+| <img src="assets/kalender-islam.png" width="180" alt="Kalender Islam"> | <img src="assets/alquran.png" width="180" alt="Al-Qur'an"> |
+
+| Tampilan Dalam Al-Qur'an | Doa Harian |
+|:---:|:---:|
+| <img src="assets/Tampilan-dalam-alquran.png" width="180" alt="Tampilan Dalam Al-Qur'an"> | <img src="assets/doa.png" width="180" alt="Doa Harian"> |
+
+| Tasbih Digital | Setelan |
+|:---:|:---:|
+| <img src="assets/tasbih.png" width="180" alt="Tasbih Digital"> | <img src="assets/setelan.png" width="180" alt="Setelan Nurra"> |
 
 </div>
 
-## 🛠️ Technology Stack
+## 🛠️ Teknologi
+
+Nurra dikembangkan menggunakan teknologi Android modern.
 
 | Teknologi | Kegunaan |
 |:---|:---|
 | Kotlin | Bahasa pemrograman utama |
-| Jetpack Compose | Pembangunan antarmuka Android |
-| Material 3 Expressive | Sistem desain |
-| Retrofit | Komunikasi API |
-| OkHttp | HTTP client |
+| Jetpack Compose | Pembuatan antarmuka |
+| Material 3 | Sistem desain |
+| Retrofit | Komunikasi dengan API |
+| OkHttp | Klien HTTP |
 | DataStore | Penyimpanan preferensi |
+| Room | Pengelolaan basis data lokal |
+| Media3 | Pemutaran audio |
 | Android SDK | Platform pengembangan |
 
-## 🌐 Data Sources
+## 🌐 Sumber Data
 
-Nurra menggunakan layanan dan sumber data berikut:
+Nurra menggunakan layanan API berikut untuk menyediakan informasi ibadah.
 
 | Sumber | Kegunaan |
 |:---|:---|
-| myQuran API v2 | Jadwal salat, kalender Hijriah, doa, dan hadits |
-| EQuran.id API v2 | Data Al-Qur'an, teks Utsmani, transliterasi, dan audio |
+| myQuran API v2/v3 | Jadwal salat, Al-Qur'an, doa, hadis, kalender Hijriah, dan arah kiblat |
+| EQuran.id API v2 | Data Al-Qur'an dan jadwal imsakiyah |
 | Android Location Services | Penentuan lokasi pengguna |
 
-## 📋 System Requirements
+## 📋 Persyaratan Sistem
 
 | Keterangan | Persyaratan |
 |:---|:---|
 | Platform | Android |
-| Minimum OS | Android 8.1 (API 27) |
-| Internet | Dibutuhkan untuk fitur daring |
+| Versi minimum | Android 8.1 (API 27) |
+| Koneksi internet | Diperlukan untuk fitur daring |
 
-## 📥 Download
+## 📥 Unduh Nurra
 
-Pilih kanal distribusi berikut untuk mendapatkan aplikasi Nurra.
+Dapatkan Nurra melalui kanal distribusi resmi berikut.
 
-**Available Now**
+<div align="center">
 
-- [GitHub Releases](https://github.com/Ubayzaid/Nurra/releases)
-- [Orion Store](https://rookieenough.github.io/Orion-Data/app/?id=nurra)
+**TERSEDIA SEKARANG**
 
-**Coming Soon**
+<p>
+  <a href="https://github.com/Ubayzaid/Nurra/releases">
+    <img src="https://img.shields.io/badge/GET%20IT%20ON-GitHub%20Releases-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub Releases">
+  </a>
+  &nbsp;
+  <a href="https://rookieenough.github.io/Orion-Data/app/?id=nurra">
+    <img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" height="44" alt="Orion Store">
+  </a>
+</p>
 
-- F-Droid
-- Google Play
+**SEGERA HADIR**
 
-Unduh APK dari kanal yang tersedia, kemudian instal pada perangkat Android.
+<p>
+  <img src="https://f-droid.org/badge/get-it-on.png" height="40" alt="F-Droid">
+  &nbsp;&nbsp;
+  <img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="40" alt="Google Play">
+</p>
 
-## 🔄 Release Information
+</div>
 
-| Informasi | Detail |
-|:---|:---|
-| Application | Nurra |
-| Version | 1.0.10 |
-| Version Code | 10 |
-| Release Channel | Stable |
-| Platform | Android |
+Untuk mengunduh aplikasi, kunjungi salah satu kanal distribusi yang sudah tersedia dan pilih APK Nurra.
 
-Lihat seluruh riwayat pembaruan di [GitHub Releases](https://github.com/Ubayzaid/Nurra/releases).
+## 🔄 Pembaruan Aplikasi
 
-## 🐛 Bug Reports & Feedback
+Informasi versi terbaru, catatan rilis, perbaikan, dan riwayat pembaruan dapat ditemukan melalui:
 
-Menemukan bug, kendala, atau memiliki ide untuk pengembangan Nurra?
+**[Lihat Seluruh Rilis Nurra →](https://github.com/Ubayzaid/Nurra/releases)**
 
-Silakan sampaikan melalui:
+## 🐛 Laporan Masalah dan Masukan
 
-[**Open an Issue →**](https://github.com/Ubayzaid/Nurra/issues)
+Menemukan bug, kendala, atau memiliki saran untuk pengembangan Nurra?
 
-Sertakan deskripsi masalah, perangkat yang digunakan, dan langkah untuk mengulanginya agar lebih mudah diperiksa.
+Silakan sampaikan melalui [GitHub Issues](https://github.com/Ubayzaid/Nurra/issues).
 
-## 📄 License
+Saat melaporkan masalah, sertakan informasi berikut:
+
+- Penjelasan kendala yang ditemukan.
+- Versi aplikasi yang digunakan.
+- Perangkat dan versi Android.
+- Langkah untuk mengulangi masalah.
+
+## 📄 Lisensi
 
 Nurra menggunakan **Apache License 2.0**.
 
-Lihat file [LICENSE](LICENSE) untuk informasi selengkapnya.
+Baca berkas [LICENSE](LICENSE) untuk informasi lengkap mengenai ketentuan lisensi.
 
-## 👨‍💻 Developer
+## 👨‍💻 Pengembang
 
-Dikembangkan oleh **@ubayzaid**.
+Dikembangkan oleh **Ubayzaid**.
 
-<p>
-  <a href="https://github.com/ubayzaid">GitHub</a> ·
-  <a href="https://www.instagram.com/sie.ubyyy_/">Instagram</a> ·
-  <a href="https://www.tiktok.com/@bayyzaid">TikTok</a>
-</p>
+- [GitHub](https://github.com/Ubayzaid)
+- [Instagram](https://www.instagram.com/sie.ubyyy_/)
+- [TikTok](https://www.tiktok.com/@bayyzaid)
 
 Dukung pengembangan Nurra:
 
-[❤️ Support Nurra Development](https://tako.id/bayyzaid)
+[❤️ Dukung Pengembangan Nurra](https://tako.id/bayyzaid)
 
 ---
 
 <div align="center">
 
-**Made with ❤️ for a better daily worship experience.**
+**Dibuat dengan ❤️ untuk menemani perjalanan ibadah.**
 
 ### Nurra — Teman dalam Kebaikan.
 
