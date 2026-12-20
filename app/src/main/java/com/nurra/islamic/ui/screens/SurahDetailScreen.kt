@@ -14,6 +14,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -48,7 +48,6 @@ import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
@@ -57,10 +56,11 @@ import androidx.compose.material.icons.filled.TextFormat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -75,9 +75,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -85,6 +87,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
@@ -311,15 +314,6 @@ fun SurahDetailScreen(
                     },
                     actions = {
                         if (isPureArabicMode) {
-                            // Jump to page button
-                            IconButton(onClick = { showJumpToPageDialog = true }) {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = "Lompat Halaman",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-
                             // Fullscreen Toggle Button
                             IconButton(onClick = {
                                 isFullscreen = !isFullscreen
@@ -383,14 +377,15 @@ fun SurahDetailScreen(
                     tonalElevation = 3.dp
                 ) {
                     Column {
-                        // Global 604-Page Mushaf Scrubber Slider (Only in Mushaf Mode)
+                        // SECTION 6: GLOBAL 604-PAGE MUSHAF SCRUBBER & JUMP BUTTON
                         if (isPureArabicMode) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                                    .padding(horizontal = 12.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                // Previous Page Button
                                 IconButton(
                                     onClick = {
                                         if (pagerState.currentPage > 0) {
@@ -400,12 +395,12 @@ fun SurahDetailScreen(
                                         }
                                     },
                                     enabled = pagerState.currentPage > 0,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.NavigateBefore,
                                         contentDescription = "Halaman Sebelumnya",
-                                        tint = MaterialTheme.colorScheme.primary
+                                        tint = if (pagerState.currentPage > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                                     )
                                 }
 
@@ -416,21 +411,29 @@ fun SurahDetailScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
 
+                                // Smooth Slider: local float state updated during drag, coroutine executed on release!
+                                var sliderDragPage by remember(currentMushafPageNum) { mutableFloatStateOf(currentMushafPageNum.toFloat()) }
+
                                 Slider(
-                                    value = currentMushafPageNum.toFloat(),
+                                    value = sliderDragPage,
                                     onValueChange = { pageVal ->
                                         showControlsOverlay = true
+                                        sliderDragPage = pageVal
+                                    },
+                                    onValueChangeFinished = {
+                                        val targetPage = sliderDragPage.toInt().coerceIn(1, 604)
                                         coroutineScope.launch {
-                                            pagerState.scrollToPage((pageVal.toInt() - 1).coerceIn(0, 603))
+                                            pagerState.scrollToPage(targetPage - 1)
                                         }
                                     },
                                     valueRange = 1f..604f,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .padding(horizontal = 6.dp),
+                                        .padding(horizontal = 4.dp),
                                     colors = SliderDefaults.colors(
                                         thumbColor = MaterialTheme.colorScheme.primary,
-                                        activeTrackColor = MaterialTheme.colorScheme.primary
+                                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
                                     )
                                 )
 
@@ -440,6 +443,26 @@ fun SurahDetailScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
 
+                                Spacer(modifier = Modifier.width(4.dp))
+
+                                // Jump to Page Button (Moved to bottom bar right next to slider!)
+                                FilledTonalIconButton(
+                                    onClick = { showJumpToPageDialog = true },
+                                    modifier = Modifier.size(36.dp),
+                                    shape = CircleShape,
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Search,
+                                        contentDescription = "Lompat Halaman",
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+
+                                // Next Page Button
                                 IconButton(
                                     onClick = {
                                         if (pagerState.currentPage < 603) {
@@ -449,12 +472,12 @@ fun SurahDetailScreen(
                                         }
                                     },
                                     enabled = pagerState.currentPage < 603,
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(36.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.NavigateNext,
                                         contentDescription = "Halaman Berikutnya",
-                                        tint = MaterialTheme.colorScheme.primary
+                                        tint = if (pagerState.currentPage < 603) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
                                     )
                                 }
                             }
@@ -552,6 +575,10 @@ fun SurahDetailScreen(
         ) {
             if (isPureArabicMode) {
                 // MODE MUSHAF CETAK 604 HALAMAN
+                val isDark = isSystemInDarkTheme()
+                val paperBg = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else Color(0xFFFAF6EE)
+                val paperBorder = if (isDark) MaterialTheme.colorScheme.outlineVariant else Color(0xFFE8DCC4)
+
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize()
@@ -571,8 +598,8 @@ fun SurahDetailScreen(
                                 vertical = if (isFullscreen) 6.dp else 8.dp
                             ),
                         shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
+                        colors = CardDefaults.cardColors(containerColor = paperBg),
+                        border = BorderStroke(1.dp, paperBorder),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(
@@ -608,33 +635,57 @@ fun SurahDetailScreen(
 
                             Spacer(modifier = Modifier.height(4.dp))
 
-                            // Continuous Page Text Block with Multi-Surah & Bismillah Support
+                            // Continuous Page Text Block with Clean Surah Headers
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f)
                             ) {
-                                val pageAnnotatedString = buildAnnotatedString {
-                                    segments.forEach { seg ->
-                                        val segAyahs = currentMushafAyahs.filter {
-                                            it.surahId == seg.surahId && it.verseNumber in seg.startAyah..seg.endAyah
-                                        }
+                                segments.forEach { seg ->
+                                    val segAyahs = currentMushafAyahs.filter {
+                                        it.surahId == seg.surahId && it.verseNumber in seg.startAyah..seg.endAyah
+                                    }
 
-                                        val segSurah = surahs.find { it.id == seg.surahId }
+                                    val segSurah = surahs.find { it.id == seg.surahId }
 
-                                        // Render Bismillah for Surah starting at verse 1 on this page
-                                        if (seg.startAyah == 1 && seg.surahId != 1 && seg.surahId != 9 && segSurah != null) {
-                                            withStyle(
-                                                style = SpanStyle(
-                                                    color = goldColor,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = (currentFontSizeSp * 1.1f).sp
-                                                )
+                                    // Render Clean Surah Header Banner when a surah starts at verse 1 on this page
+                                    if (seg.startAyah == 1 && segSurah != null) {
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = CardDefaults.cardColors(
+                                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                            ),
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                                        ) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(vertical = 8.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally
                                             ) {
-                                                append("\n\n=== ${segSurah.nameLatin} ===\nبِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n\n")
+                                                Text(
+                                                    text = "سُورَةُ ${segSurah.nameArabic}",
+                                                    style = ArabicHeaderTextStyle.copy(fontSize = 20.sp),
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    textAlign = TextAlign.Center
+                                                )
+                                                if (seg.surahId != 1 && seg.surahId != 9) {
+                                                    Spacer(modifier = Modifier.height(4.dp))
+                                                    Text(
+                                                        text = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+                                                        style = ArabicHeaderTextStyle.copy(fontSize = 18.sp),
+                                                        color = MaterialTheme.colorScheme.secondary,
+                                                        textAlign = TextAlign.Center
+                                                    )
+                                                }
                                             }
                                         }
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                    }
 
+                                    val pageAnnotatedString = buildAnnotatedString {
                                         segAyahs.forEach { ayah ->
                                             val isActiveVerse = (activeSurahId == ayah.surahId) && (activeAyahNumber == ayah.verseNumber)
 
@@ -657,19 +708,19 @@ fun SurahDetailScreen(
                                             }
                                         }
                                     }
-                                }
 
-                                Text(
-                                    text = pageAnnotatedString,
-                                    style = ArabicHeaderTextStyle.copy(
-                                        fontSize = (currentFontSizeSp * 1.15f).sp,
-                                        lineHeight = (currentFontSizeSp * 2.1f).sp,
-                                        textAlign = TextAlign.End,
-                                        textDirection = TextDirection.ContentOrRtl
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
+                                    Text(
+                                        text = pageAnnotatedString,
+                                        style = ArabicHeaderTextStyle.copy(
+                                            fontSize = (currentFontSizeSp * 1.15f).sp,
+                                            lineHeight = (currentFontSizeSp * 2.1f).sp,
+                                            textAlign = TextAlign.End,
+                                            textDirection = TextDirection.ContentOrRtl
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
 
                             // Frame Footer: Page Number
