@@ -164,10 +164,10 @@ object QuranPageMapper {
         VerseRef(73, 1), VerseRef(73, 20), VerseRef(74, 18), VerseRef(74, 48), VerseRef(75, 20),
         VerseRef(76, 6), VerseRef(76, 26), VerseRef(77, 20), VerseRef(78, 1), VerseRef(78, 31),
         VerseRef(79, 16), VerseRef(80, 1), VerseRef(81, 1), VerseRef(82, 1), VerseRef(83, 7),
-        VerseRef(83, 35), VerseRef(85, 1), VerseRef(86, 1), VerseRef(87, 16), VerseRef(89, 1),
-        VerseRef(90, 1), VerseRef(91, 16), VerseRef(93, 1), VerseRef(95, 1), VerseRef(97, 1),
-        VerseRef(99, 1), VerseRef(101, 1), VerseRef(103, 1), VerseRef(106, 1), VerseRef(109, 1),
-        VerseRef(112, 1)
+        VerseRef(83, 35), VerseRef(84, 1), VerseRef(85, 1), VerseRef(86, 1), VerseRef(87, 1),
+        VerseRef(88, 1), VerseRef(89, 1), VerseRef(89, 24), VerseRef(90, 1), VerseRef(91, 1),
+        VerseRef(92, 1), VerseRef(93, 1), VerseRef(95, 1), VerseRef(97, 1), VerseRef(100, 1),
+        VerseRef(103, 1), VerseRef(106, 1), VerseRef(109, 1), VerseRef(112, 1)
     )
 
     fun getStartPageForSurah(surahId: Int): Int {
@@ -243,9 +243,9 @@ object QuranPageMapper {
     fun getSegmentsForPage(pageNumber: Int): List<SurahPageSegment> {
         val p = pageNumber.coerceIn(1, TOTAL_PAGES)
         val startIndex = p - 1
-        val startRef = PAGE_STARTS[startIndex]
+        val startRef = PAGE_STARTS.getOrNull(startIndex) ?: return emptyList()
 
-        val nextRef = if (p < TOTAL_PAGES) {
+        val nextRef = if (p < TOTAL_PAGES && p < PAGE_STARTS.size) {
             PAGE_STARTS[p]
         } else {
             VerseRef(114, 7) // After last verse of An-Nas
