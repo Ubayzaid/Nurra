@@ -2,12 +2,15 @@ package com.nurra.islamic.audio
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import com.nurra.islamic.MainActivity
 
 @OptIn(UnstableApi::class)
 class MurottalAudioService : MediaSessionService() {
@@ -17,10 +20,25 @@ class MurottalAudioService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+
         val playerManager = MurottalPlayerManager.getInstance(this)
         val player = playerManager.getExoPlayer()
+
+        val activityIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            activityIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
         if (player != null) {
-            mediaSession = MediaSession.Builder(this, player).build()
+            mediaSession = MediaSession.Builder(this, player)
+                .setSessionActivity(pendingIntent)
+                .build()
         }
     }
 

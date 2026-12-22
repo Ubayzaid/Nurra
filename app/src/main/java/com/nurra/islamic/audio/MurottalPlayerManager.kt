@@ -1,11 +1,15 @@
 package com.nurra.islamic.audio
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.annotation.OptIn
+import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -14,6 +18,8 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
 import com.nurra.islamic.R
 import com.nurra.islamic.model.Ayah
 import com.nurra.islamic.model.Surah
@@ -85,6 +91,7 @@ class MurottalPlayerManager private constructor(context: Context) {
 
     private val appContext = context.applicationContext
     private var exoPlayer: ExoPlayer? = null
+    private var mediaController: MediaController? = null
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
@@ -151,10 +158,43 @@ class MurottalPlayerManager private constructor(context: Context) {
         return exoPlayer
     }
 
+    private fun ensureAudioServiceStarted() {
+        try {
+            val intent = Intent(appContext, MurottalAudioService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                appContext.startForegroundService(intent)
+            } else {
+                appContext.startService(intent)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error starting MurottalAudioService: ${e.message}")
+        }
+    }
+
+    private fun connectMediaController() {
+        if (mediaController != null) return
+        try {
+            val sessionToken = SessionToken(appContext, ComponentName(appContext, MurottalAudioService::class.java))
+            val controllerFuture = MediaController.Builder(appContext, sessionToken).buildAsync()
+            controllerFuture.addListener({
+                try {
+                    mediaController = controllerFuture.get()
+                    Log.d(TAG, "MediaController successfully connected to MurottalAudioService")
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error getting MediaController: ${e.message}")
+                }
+            }, ContextCompat.getMainExecutor(appContext))
+        } catch (e: Exception) {
+            Log.e(TAG, "Error connecting MediaController: ${e.message}")
+        }
+    }
+
     private fun initExoPlayer() {
         if (exoPlayer != null) {
             try {
                 val state = exoPlayer!!.playbackState
+                ensureAudioServiceStarted()
+                connectMediaController()
                 return
             } catch (e: Exception) {
                 Log.w(TAG, "ExoPlayer instance was released or invalidated. Recreating instance...")
@@ -228,6 +268,9 @@ class MurottalPlayerManager private constructor(context: Context) {
                     }
                 })
             }
+
+        ensureAudioServiceStarted()
+        connectMediaController()
     }
 
     fun playAyahPlaylist(surahId: Int, surahName: String, ayahs: List<Ayah>, startVerse: Int = 1) {
@@ -243,7 +286,7 @@ class MurottalPlayerManager private constructor(context: Context) {
         currentAyahsList = ayahs
 
         val qari = _selectedQari.value
-        val artworkUri = Uri.parse("android.resource://${appContext.packageName}/${R.drawable.ic_nurra_logo}")
+        val artworkUri = Uri.parse("android.resource://${appContext.packageName}/${R.mipmap.ic_launcher}")
 
         val mediaItems = ayahs.map { ayah ->
             val formattedSurah = "%03d".format(surahId)
@@ -251,10 +294,10 @@ class MurottalPlayerManager private constructor(context: Context) {
             val audioUrl = "${qari.verseBaseUrl}$formattedSurah$formattedAyah.mp3"
 
             val mediaMetadata = MediaMetadata.Builder()
-                .setTitle("Surah $surahName: Ayat ${ayah.verseNumber}")
+                .setTitle("Surah $surahName • Ayat ${ayah.verseNumber}")
                 .setArtist(qari.name)
                 .setAlbumTitle("Nurra - Tilawah Al-Qur'an")
-                .setDisplayTitle("$surahName • Ayat ${ayah.verseNumber}")
+                .setDisplayTitle("Surah $surahName • Ayat ${ayah.verseNumber}")
                 .setSubtitle(qari.name)
                 .setArtworkUri(artworkUri)
                 .build()
@@ -298,7 +341,7 @@ class MurottalPlayerManager private constructor(context: Context) {
         _errorMessage.value = null
         _isBuffering.value = true
 
-        val artworkUri = Uri.parse("android.resource://${appContext.packageName}/${R.drawable.ic_nurra_logo}")
+        val artworkUri = Uri.parse("android.resource://${appContext.packageName}/${R.mipmap.ic_launcher}")
 
         val mediaMetadata = MediaMetadata.Builder()
             .setTitle("Surah $surahName")
@@ -398,7 +441,7 @@ class MurottalPlayerManager private constructor(context: Context) {
         if (currentId != null && currentAyahsList.isNotEmpty() && _isAyahMode.value) {
             val currentAyahNum = _currentAyahNumber.value
             val currentPos = exoPlayer?.currentPosition ?: 0L
-            val artworkUri = Uri.parse("android.resource://${appContext.packageName}/${R.drawable.ic_nurra_logo}")
+            val artworkUri = Uri.parse("android.resource://${appContext.packageName}/${R.mipmap.ic_launcher}")
 
             val mediaItems = currentAyahsList.map { ayah ->
                 val formattedSurah = "%03d".format(currentId)
@@ -406,7 +449,7 @@ class MurottalPlayerManager private constructor(context: Context) {
                 val audioUrl = "${qari.verseBaseUrl}$formattedSurah$formattedAyah.mp3"
 
                 val mediaMetadata = MediaMetadata.Builder()
-                    .setTitle("Surah $currentName: Ayat ${ayah.verseNumber}")
+                    .setTitle("Surah $currentName • Ayat ${ayah.verseNumber}")
                     .setArtist(qari.name)
                     .setAlbumTitle("Nurra - Tilawah Al-Qur'an")
                     .setDisplayTitle("$currentName • Ayat ${ayah.verseNumber}")
@@ -459,8 +502,11 @@ class MurottalPlayerManager private constructor(context: Context) {
     fun stopAndRelease() {
         handler.removeCallbacks(updateProgressRunnable)
         try {
+            mediaController?.release()
+            mediaController = null
             exoPlayer?.stop()
             exoPlayer?.release()
+            appContext.stopService(Intent(appContext, MurottalAudioService::class.java))
         } catch (e: Exception) {
             Log.e(TAG, "Error releasing player: ${e.message}")
         }
