@@ -40,6 +40,7 @@ class LocalQuranRepository(
     private val TAG = "NurraQuranRepo"
     private val gson = Gson()
     private val cacheManager = context?.let { CacheManager(it) }
+    private val offlineManager = context?.let { com.nurra.islamic.util.OfflineStorageManager(it) }
 
     private val KEY_BOOKMARKED_SURAHS = stringPreferencesKey("bookmarked_surahs")
     private val KEY_BOOKMARKED_AYAHS = stringPreferencesKey("bookmarked_ayahs")
@@ -286,12 +287,16 @@ class LocalQuranRepository(
 
     override fun getAyahsBySurahId(surahId: Int): Flow<List<Ayah>> {
         if (!liveAyahsMap.containsKey(surahId) || liveAyahsMap[surahId]?.value.isNullOrEmpty()) {
+            val offlineAyahs = offlineManager?.getSurahAyahs(surahId)
             val cachedAyahs = cacheManager?.getSurahAyahs(surahId)
-            val initialList = cachedAyahs ?: emptyList()
+            val initialList = if (!offlineAyahs.isNullOrEmpty()) offlineAyahs else (cachedAyahs ?: emptyList())
+            
             liveAyahsMap[surahId] = MutableStateFlow(initialList)
 
-            // Fetch complete verses from API
-            fetchSurahDetailFromApi(surahId)
+            // Only fetch from API if not available in offline storage
+            if (offlineAyahs.isNullOrEmpty()) {
+                fetchSurahDetailFromApi(surahId)
+            }
         }
 
         val flow = liveAyahsMap[surahId]!!
@@ -323,8 +328,9 @@ class LocalQuranRepository(
             ayahIds.forEach { ayahId ->
                 val surahId = ayahId / 1000
                 val verseNum = ayahId % 1000
+                val offlineAyahs = offlineManager?.getSurahAyahs(surahId)
                 val cachedAyahs = cacheManager?.getSurahAyahs(surahId)
-                val ayah = cachedAyahs?.find { it.verseNumber == verseNum }
+                val ayah = offlineAyahs?.find { it.verseNumber == verseNum } ?: cachedAyahs?.find { it.verseNumber == verseNum }
                 if (ayah != null) {
                     result.add(ayah.copy(isBookmarked = true))
                 } else {

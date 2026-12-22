@@ -1,9 +1,10 @@
 package com.nurra.islamic.ui.screens
 
+import android.util.Log
 import android.widget.Toast
-import com.nurra.islamic.repository.toHadith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,8 +25,8 @@ import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.FormatQuote
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,7 +39,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,16 +60,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nurra.islamic.api.ApiClient
 import com.nurra.islamic.model.Ayah
 import com.nurra.islamic.model.DoaCategory
 import com.nurra.islamic.model.DoaItem
 import com.nurra.islamic.model.Hadith
+import com.nurra.islamic.repository.toHadith
 import com.nurra.islamic.ui.components.PixelSectionHeader
 import com.nurra.islamic.util.OfflineStorageManager
 import com.nurra.islamic.viewmodel.SettingsViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -111,6 +112,7 @@ fun StorageSettingsScreen(
 
     var isDownloadingDoa by remember { mutableStateOf(false) }
     var isDownloadingHadith by remember { mutableStateOf(false) }
+    var hadithDownloadStatus by remember { mutableStateOf("") }
 
     var showClearCacheDialog by remember { mutableStateOf(false) }
 
@@ -131,10 +133,13 @@ fun StorageSettingsScreen(
 
     // 1. Resumable Quran Download Engine with Verse Validation
     fun downloadAllQuranSurahs() {
+        if (isDownloadingQuran) return
         coroutineScope.launch {
             isDownloadingQuran = true
             quranDownloadProgress = 0f
             quranDownloadStatus = "Mengekstrak daftar 114 Surah dari server..."
+
+            var totalSaved = 0
 
             withContext(Dispatchers.IO) {
                 try {
@@ -147,7 +152,6 @@ fun StorageSettingsScreen(
                             val surahId = surahDto.nomor
                             val expectedVerses = surahDto.jumlahAyat
 
-                            // Skip already downloaded & verified complete surahs!
                             if (offlineManager.isSurahDownloaded(surahId, expectedVerses)) {
                                 quranDownloadProgress = (index + 1).toFloat() / total.toFloat()
                                 return@forEachIndexed
@@ -165,7 +169,7 @@ fun StorageSettingsScreen(
                                     val detailResp = ApiClient.eQuranApiService.getSurahDetail(surahId)
                                     if (detailResp.isSuccessful && detailResp.body()?.code == 200) {
                                         val ayatList = detailResp.body()?.data?.ayat ?: emptyList()
-                                        if (ayatList.size == expectedVerses) {
+                                        if (ayatList.isNotEmpty() && (expectedVerses <= 0 || ayatList.size == expectedVerses)) {
                                             val mappedAyahs = ayatList.map { dto ->
                                                 Ayah(
                                                     id = surahId * 1000 + dto.nomorAyat,
@@ -189,30 +193,38 @@ fun StorageSettingsScreen(
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
+                totalSaved = offlineManager.getDownloadedSurahIds().size
             }
 
             isDownloadingQuran = false
             refreshStorageInfo()
-            val totalSaved = offlineManager.getDownloadedSurahIds().size
-            Toast.makeText(context, "Proses unduhan Al-Qur'an selesai! ($totalSaved/114 Surah tersimpan offline)", Toast.LENGTH_LONG).show()
+            if (totalSaved > 0) {
+                Toast.makeText(context, "Proses unduhan Al-Qur'an selesai! ($totalSaved/114 Surah tersimpan offline)", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(context, "Gagal mengunduh Al-Qur'an. Periksa jaringan Anda.", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
     // 2. Doa & Dzikir Offline Download Engine
     fun downloadAllDoas() {
+        if (isDownloadingDoa) return
         coroutineScope.launch {
             isDownloadingDoa = true
+            var count = 0
             withContext(Dispatchers.IO) {
                 try {
                     val response = ApiClient.apiService.getAllDoas()
                     if (response.isSuccessful && response.body()?.status == true) {
                         val dtos = response.body()?.data ?: emptyList()
-                        val mappedDoas = dtos.mapIndexed { index, dto ->
+                        val mappedDoas = dtos.mapIndexedNotNull { index, dto ->
                             val cleanId = dto.id?.toString() ?: index.toString()
-                            val title = dto.judul ?: dto.nama ?: "Doa Islami $cleanId"
-                            val arabic = dto.doa ?: dto.ar ?: dto.arabic ?: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً"
+                            val title = dto.judul ?: dto.nama ?: ""
+                            val arabic = dto.doa ?: dto.ar ?: dto.arabic ?: ""
                             val latin = dto.latin ?: dto.tr ?: ""
                             val translation = dto.artinya ?: dto.idn ?: dto.terjemah ?: ""
+
+                            if (title.isBlank() || arabic.isBlank()) return@mapIndexedNotNull null
 
                             DoaItem(
                                 id = "api-doa-$index-$cleanId",
@@ -224,39 +236,114 @@ fun StorageSettingsScreen(
                                 source = dto.source ?: dto.sumber ?: "Al-Qur'an & Sunnah"
                             )
                         }
-                        offlineManager.saveDoas(mappedDoas)
+
+                        if (mappedDoas.isNotEmpty()) {
+                            offlineManager.saveDoas(mappedDoas)
+                        }
                     }
                 } catch (e: Exception) {
                     e.printStackTrace()
                 }
+                count = offlineManager.getDoas()?.size ?: 0
             }
             isDownloadingDoa = false
             refreshStorageInfo()
-            val count = offlineManager.getDoas()?.size ?: 0
-            Toast.makeText(context, "Koleksi $count Doa & Dzikir berhasil diunduh permanen!", Toast.LENGTH_SHORT).show()
+            if (count > 0) {
+                Toast.makeText(context, "Koleksi $count Doa & Dzikir berhasil diunduh permanen!", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "Gagal mengunduh koleksi doa. Periksa jaringan Anda.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
-    // 3. Hadith Offline Download Engine
+    // 3. Hadith Sequential Pagination Offline Download Engine (MyQuran v3 limit=10)
     fun downloadAllHadiths() {
+        if (isDownloadingHadith) return
         coroutineScope.launch {
             isDownloadingHadith = true
+            hadithDownloadStatus = "Menghubungkan ke API MyQuran v3 Hadis..."
+
+            var totalSavedCount = 0
+            var errorMessage: String? = null
+
             withContext(Dispatchers.IO) {
-                try {
-                    val response = ApiClient.myQuranV3ApiService.getHadiths(page = 1, limit = 50)
-                    if (response.isSuccessful && (response.body()?.isSuccess == true || response.body()?.data != null)) {
-                        val dtos = response.body()?.data?.hadis ?: emptyList()
-                        val mappedHadiths = dtos.mapNotNull { it.toHadith() }
-                        offlineManager.saveHadiths(mappedHadiths)
+                val downloadedMap = mutableMapOf<String, Hadith>()
+                offlineManager.getHadiths()?.forEach {
+                    downloadedMap[it.id] = it
+                }
+
+                var currentPage = 1
+                var totalPages = 1
+                var hasMore = true
+                val maxPagesLimit = 100
+
+                while (hasMore && currentPage <= maxPagesLimit) {
+                    try {
+                        val statusText = "Mengunduh Hadis... Halaman $currentPage (${downloadedMap.size} Tersimpan)"
+                        withContext(Dispatchers.Main) {
+                            hadithDownloadStatus = statusText
+                        }
+
+                        Log.d("NurraStorage", "[API Pagination] GET /hadis/enc/explore?page=$currentPage&limit=10")
+                        val response = ApiClient.myQuranV3ApiService.getHadiths(page = currentPage, limit = 10)
+
+                        if (response.isSuccessful) {
+                            val exploreDto = response.body()?.data
+                            val dtos = exploreDto?.hadis ?: emptyList()
+                            val paging = exploreDto?.paging
+
+                            val pageTotalPages = paging?.totalPage
+                            if (pageTotalPages != null && pageTotalPages > 0) {
+                                totalPages = pageTotalPages
+                            }
+
+                            var newItemsAdded = 0
+                            dtos.forEach { dto ->
+                                val hadith = dto.toHadith()
+                                if (hadith != null && hadith.id.isNotBlank() && (hadith.arabicText.isNotBlank() || hadith.indonesianTranslation.isNotBlank())) {
+                                    if (!downloadedMap.containsKey(hadith.id)) {
+                                        downloadedMap[hadith.id] = hadith
+                                        newItemsAdded++
+                                    }
+                                }
+                            }
+
+                            if (dtos.isEmpty() || (currentPage >= totalPages && totalPages > 1) || (currentPage > 1 && newItemsAdded == 0)) {
+                                hasMore = false
+                            } else {
+                                currentPage++
+                                delay(200)
+                            }
+                        } else {
+                            if (response.code() == 429) {
+                                delay(1000)
+                            } else {
+                                errorMessage = "HTTP ${response.code()}: ${response.message()}"
+                                hasMore = false
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.e("NurraStorage", "Error downloading hadiths page $currentPage: ${e.message}", e)
+                        errorMessage = e.localizedMessage ?: e.message
+                        hasMore = false
                     }
-                } catch (e: Exception) {
-                    e.printStackTrace()
+                }
+
+                if (downloadedMap.isNotEmpty()) {
+                    val list = downloadedMap.values.toList()
+                    offlineManager.saveHadiths(list)
+                    totalSavedCount = list.size
                 }
             }
+
             isDownloadingHadith = false
             refreshStorageInfo()
-            val count = offlineManager.getHadiths()?.size ?: 0
-            Toast.makeText(context, "Koleksi $count Hadits Shahih berhasil diunduh permanen!", Toast.LENGTH_SHORT).show()
+
+            if (totalSavedCount > 0) {
+                Toast.makeText(context, "Koleksi $totalSavedCount Hadits Shahih berhasil diunduh permanen!", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(context, "Gagal mengunduh hadis. ${errorMessage ?: "Periksa jaringan Anda."}", Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -293,7 +380,7 @@ fun StorageSettingsScreen(
                 .padding(innerPadding),
             contentPadding = PaddingValues(bottom = 90.dp)
         ) {
-            // Section 1: Ringkasan Penyimpanan
+            // Card 1: Metrik Penyimpanan
             item {
                 PixelSectionHeader("Metrik Penyimpanan")
 
@@ -330,7 +417,7 @@ fun StorageSettingsScreen(
                 }
             }
 
-            // Section 2: Al-Qur'an Offline Card
+            // Card 2: Al-Qur'an Offline Card (NO Manage Downloads button inside!)
             item {
                 PixelSectionHeader("Konten Al-Qur'an Offline")
 
@@ -374,24 +461,84 @@ fun StorageSettingsScreen(
                                 Text(if (quranDownloadedCount > 0) "Lanjutkan / Unduh Ulang 114 Surah" else "Unduh Seluruh Al-Qur'an (114 Surah)", fontWeight = FontWeight.Bold)
                             }
                         }
+                    }
+                }
+            }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+            // Card 3: Kelola Unduhan Offline Standalone Card
+            item {
+                PixelSectionHeader("Pengelolaan Unduhan")
 
-                        OutlinedButton(
-                            onClick = onNavigateToManageDownloads,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp)
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.18f))
+                ) {
+                    Surface(
+                        onClick = onNavigateToManageDownloads,
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(26.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(20.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text("Kelola Unduhan Offline Surah & Koleksi")
-                                Icon(imageVector = Icons.AutoMirrored.Filled.NavigateNext, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(46.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.DownloadDone,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(14.dp))
+
+                                Column {
+                                    Text(
+                                        text = "Kelola Unduhan Offline",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "Kelola surah, koleksi doa, dan hadis yang tersimpan di perangkat.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
+
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.NavigateNext,
+                                contentDescription = "Kelola Unduhan",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
             }
 
-            // Section 3: Doa & Dzikir Offline Card
+            // Card 4: Doa & Dzikir Offline Card
             item {
                 PixelSectionHeader("Koleksi Doa & Dzikir Offline")
 
@@ -437,7 +584,7 @@ fun StorageSettingsScreen(
                 }
             }
 
-            // Section 4: Hadits Offline Card
+            // Card 5: Hadits Offline Card
             item {
                 PixelSectionHeader("Koleksi Hadits Shahih Offline")
 
@@ -460,20 +607,22 @@ fun StorageSettingsScreen(
 
                         Text("Status: $hadithDownloadedCount Hadits tersimpan (${formatBytes(offlineHadithSize)})", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Button(
-                            onClick = { downloadAllHadiths() },
-                            enabled = !isDownloadingHadith,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
-                        ) {
-                            if (isDownloadingHadith) {
-                                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = MaterialTheme.colorScheme.primary, strokeWidth = 2.dp)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text("Mengunduh Hadits...")
-                            } else {
+                        if (isDownloadingHadith) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(hadithDownloadStatus, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                            Spacer(modifier = Modifier.height(6.dp))
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Button(
+                                onClick = { downloadAllHadiths() },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer)
+                            ) {
                                 Icon(imageVector = Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text("Unduh Koleksi Hadits Shahih", fontWeight = FontWeight.Bold)
@@ -483,7 +632,7 @@ fun StorageSettingsScreen(
                 }
             }
 
-            // Section 5: Bersihkan Cache Sementara (Leaves Offline Files Safe!)
+            // Card 6: Bersihkan Cache Sementara
             item {
                 PixelSectionHeader("Cache Temporer")
 

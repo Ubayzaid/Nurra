@@ -29,6 +29,10 @@ class OfflineStorageManager(private val context: Context) {
     // --- AL-QUR'AN OFFLINE STORAGE ---
 
     fun saveSurahAyahs(surahId: Int, ayahs: List<Ayah>): Boolean {
+        if (ayahs.isEmpty()) {
+            Log.w(TAG, "Refusing to save empty ayahs for Surah $surahId")
+            return false
+        }
         return try {
             val file = File(quranDir, "surah_$surahId.json")
             val tempFile = File(quranDir, "surah_$surahId.tmp")
@@ -38,14 +42,17 @@ class OfflineStorageManager(private val context: Context) {
                 out.write(json.toByteArray(Charsets.UTF_8))
             }
 
-            if (tempFile.exists()) {
+            if (tempFile.exists() && tempFile.length() > 0) {
                 if (file.exists()) file.delete()
                 tempFile.renameTo(file)
             }
-            Log.d(TAG, "Saved offline Surah $surahId with ${ayahs.size} ayahs")
-            true
+            val success = file.exists() && file.length() > 0
+            if (success) {
+                Log.d(TAG, "Saved offline Surah $surahId with ${ayahs.size} ayahs (${file.length()} bytes)")
+            }
+            success
         } catch (e: Exception) {
-            Log.e(TAG, "Error saving offline surah $surahId: ${e.message}")
+            Log.e(TAG, "Error saving offline surah $surahId: ${e.message}", e)
             false
         }
     }
@@ -53,23 +60,23 @@ class OfflineStorageManager(private val context: Context) {
     fun getSurahAyahs(surahId: Int): List<Ayah>? {
         return try {
             val file = File(quranDir, "surah_$surahId.json")
-            if (!file.exists()) return null
+            if (!file.exists() || file.length() <= 0) return null
             val json = file.readText(Charsets.UTF_8)
             val array = gson.fromJson(json, Array<Ayah>::class.java)
-            array.toList()
+            array?.toList()?.filter { it.arabicText.isNotBlank() }
         } catch (e: Exception) {
-            Log.e(TAG, "Error reading offline surah $surahId: ${e.message}")
+            Log.e(TAG, "Error reading offline surah $surahId: ${e.message}", e)
             null
         }
     }
 
     fun isSurahDownloaded(surahId: Int, expectedVerseCount: Int): Boolean {
         val ayahs = getSurahAyahs(surahId) ?: return false
-        return ayahs.size == expectedVerseCount && ayahs.isNotEmpty()
+        return ayahs.isNotEmpty() && (expectedVerseCount <= 0 || ayahs.size >= expectedVerseCount)
     }
 
     fun getDownloadedSurahIds(): List<Int> {
-        val files = quranDir.listFiles { file -> file.name.startsWith("surah_") && file.name.endsWith(".json") }
+        val files = quranDir.listFiles { file -> file.name.startsWith("surah_") && file.name.endsWith(".json") && file.length() > 0 }
         return files?.mapNotNull { file ->
             file.name.replace("surah_", "").replace(".json", "").toIntOrNull()
         }?.sorted() ?: emptyList()
@@ -77,6 +84,8 @@ class OfflineStorageManager(private val context: Context) {
 
     fun deleteSurah(surahId: Int): Boolean {
         val file = File(quranDir, "surah_$surahId.json")
+        val tmpFile = File(quranDir, "surah_$surahId.tmp")
+        if (tmpFile.exists()) tmpFile.delete()
         return if (file.exists()) file.delete() else true
     }
 
@@ -85,6 +94,7 @@ class OfflineStorageManager(private val context: Context) {
             quranDir.listFiles()?.forEach { it.delete() }
             true
         } catch (e: Exception) {
+            Log.e(TAG, "Error deleting all surahs: ${e.message}")
             false
         }
     }
@@ -92,23 +102,31 @@ class OfflineStorageManager(private val context: Context) {
     // --- DOA & DZIKIR OFFLINE STORAGE ---
 
     fun saveDoas(doas: List<DoaItem>): Boolean {
+        val validDoas = doas.filter { it.title.isNotBlank() && it.arabicText.isNotBlank() }
+        if (validDoas.isEmpty()) {
+            Log.w(TAG, "Refusing to save empty or invalid doas collection")
+            return false
+        }
         return try {
             val file = File(doaDir, "doa_collection.json")
             val tempFile = File(doaDir, "doa_collection.tmp")
 
-            val json = gson.toJson(doas)
+            val json = gson.toJson(validDoas)
             FileOutputStream(tempFile).use { out ->
                 out.write(json.toByteArray(Charsets.UTF_8))
             }
 
-            if (tempFile.exists()) {
+            if (tempFile.exists() && tempFile.length() > 0) {
                 if (file.exists()) file.delete()
                 tempFile.renameTo(file)
             }
-            Log.d(TAG, "Saved offline ${doas.size} Doas")
-            true
+            val success = file.exists() && file.length() > 0
+            if (success) {
+                Log.d(TAG, "Saved offline ${validDoas.size} Doas (${file.length()} bytes)")
+            }
+            success
         } catch (e: Exception) {
-            Log.e(TAG, "Error saving offline doas: ${e.message}")
+            Log.e(TAG, "Error saving offline doas: ${e.message}", e)
             false
         }
     }
@@ -116,41 +134,51 @@ class OfflineStorageManager(private val context: Context) {
     fun getDoas(): List<DoaItem>? {
         return try {
             val file = File(doaDir, "doa_collection.json")
-            if (!file.exists()) return null
+            if (!file.exists() || file.length() <= 0) return null
             val json = file.readText(Charsets.UTF_8)
             val array = gson.fromJson(json, Array<DoaItem>::class.java)
-            array.toList()
+            array?.toList()?.filter { it.title.isNotBlank() }
         } catch (e: Exception) {
-            Log.e(TAG, "Error reading offline doas: ${e.message}")
+            Log.e(TAG, "Error reading offline doas: ${e.message}", e)
             null
         }
     }
 
     fun deleteDoas(): Boolean {
         val file = File(doaDir, "doa_collection.json")
+        val tmpFile = File(doaDir, "doa_collection.tmp")
+        if (tmpFile.exists()) tmpFile.delete()
         return if (file.exists()) file.delete() else true
     }
 
     // --- HADITH OFFLINE STORAGE ---
 
     fun saveHadiths(hadiths: List<Hadith>): Boolean {
+        val validHadiths = hadiths.filter { it.id.isNotBlank() && (it.arabicText.isNotBlank() || it.indonesianTranslation.isNotBlank()) }
+        if (validHadiths.isEmpty()) {
+            Log.w(TAG, "Refusing to save empty or invalid hadiths collection")
+            return false
+        }
         return try {
             val file = File(hadithDir, "hadith_collection.json")
             val tempFile = File(hadithDir, "hadith_collection.tmp")
 
-            val json = gson.toJson(hadiths)
+            val json = gson.toJson(validHadiths)
             FileOutputStream(tempFile).use { out ->
                 out.write(json.toByteArray(Charsets.UTF_8))
             }
 
-            if (tempFile.exists()) {
+            if (tempFile.exists() && tempFile.length() > 0) {
                 if (file.exists()) file.delete()
                 tempFile.renameTo(file)
             }
-            Log.d(TAG, "Saved offline ${hadiths.size} Hadiths")
-            true
+            val success = file.exists() && file.length() > 0
+            if (success) {
+                Log.d(TAG, "Saved offline ${validHadiths.size} Hadiths (${file.length()} bytes)")
+            }
+            success
         } catch (e: Exception) {
-            Log.e(TAG, "Error saving offline hadiths: ${e.message}")
+            Log.e(TAG, "Error saving offline hadiths: ${e.message}", e)
             false
         }
     }
@@ -158,18 +186,20 @@ class OfflineStorageManager(private val context: Context) {
     fun getHadiths(): List<Hadith>? {
         return try {
             val file = File(hadithDir, "hadith_collection.json")
-            if (!file.exists()) return null
+            if (!file.exists() || file.length() <= 0) return null
             val json = file.readText(Charsets.UTF_8)
             val array = gson.fromJson(json, Array<Hadith>::class.java)
-            array.toList()
+            array?.toList()?.filter { it.id.isNotBlank() }
         } catch (e: Exception) {
-            Log.e(TAG, "Error reading offline hadiths: ${e.message}")
+            Log.e(TAG, "Error reading offline hadiths: ${e.message}", e)
             null
         }
     }
 
     fun deleteHadiths(): Boolean {
         val file = File(hadithDir, "hadith_collection.json")
+        val tmpFile = File(hadithDir, "hadith_collection.tmp")
+        if (tmpFile.exists()) tmpFile.delete()
         return if (file.exists()) file.delete() else true
     }
 
@@ -196,13 +226,16 @@ class OfflineStorageManager(private val context: Context) {
             context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
             true
         } catch (e: Exception) {
+            Log.e(TAG, "Error clearing temporary cache: ${e.message}")
             false
         }
     }
 
     private fun getFolderSize(file: File): Long {
         if (!file.exists()) return 0L
-        if (file.isFile) return file.length()
+        if (file.isFile) {
+            return if (file.name.endsWith(".tmp")) 0L else file.length()
+        }
         var size = 0L
         file.listFiles()?.forEach { child ->
             size += getFolderSize(child)

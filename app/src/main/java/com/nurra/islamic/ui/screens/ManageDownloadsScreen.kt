@@ -23,7 +23,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -98,7 +97,16 @@ fun ManageDownloadsScreen(
     }
 
     val downloadedSurahs = remember(downloadedIds, allSurahs) {
-        allSurahs.filter { downloadedIds.contains(it.id) }
+        downloadedIds.map { id ->
+            allSurahs.find { it.id == id } ?: com.nurra.islamic.model.Surah(
+                id = id,
+                nameArabic = "سورة $id",
+                nameLatin = "Surah #$id",
+                translationIndonesian = "Terunduh Offline",
+                verseCount = offlineManager.getSurahAyahs(id)?.size ?: 0,
+                revelationType = "Offline"
+            )
+        }
     }
 
     Scaffold(

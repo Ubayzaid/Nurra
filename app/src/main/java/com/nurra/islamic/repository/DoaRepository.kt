@@ -31,6 +31,7 @@ class LocalDoaRepository(
 
     private val TAG = "NurraDoaRepo"
     private val cacheManager = context?.let { CacheManager(it) }
+    private val offlineManager = context?.let { com.nurra.islamic.util.OfflineStorageManager(it) }
     private val KEY_FAVORITE_DOAS = stringPreferencesKey("favorite_doa_ids")
 
     private val favoriteDoaIds = MutableStateFlow<Set<String>>(emptySet())
@@ -56,7 +57,7 @@ class LocalDoaRepository(
         "Doa Diberi Hikmah & Kebijaksanaan" to "QS. Asy-Syu'ara': 83-85"
     )
 
-    private val liveDoaList = MutableStateFlow<List<DoaItem>>(cacheManager?.getDoas() ?: emptyList())
+    private val liveDoaList = MutableStateFlow<List<DoaItem>>(offlineManager?.getDoas() ?: cacheManager?.getDoas() ?: emptyList())
 
     init {
         loadFavoritesFromDataStore()
@@ -145,13 +146,15 @@ class LocalDoaRepository(
                         liveDoaList.value = mappedDoas
                     }
                 } else {
-                    cacheManager?.getDoas()?.let { cached ->
-                        liveDoaList.value = cached
+                    val fallback = offlineManager?.getDoas() ?: cacheManager?.getDoas()
+                    if (!fallback.isNullOrEmpty()) {
+                        liveDoaList.value = fallback
                     }
                 }
             } catch (e: Exception) {
-                cacheManager?.getDoas()?.let { cached ->
-                    liveDoaList.value = cached
+                val fallback = offlineManager?.getDoas() ?: cacheManager?.getDoas()
+                if (!fallback.isNullOrEmpty()) {
+                    liveDoaList.value = fallback
                 }
             }
         }
