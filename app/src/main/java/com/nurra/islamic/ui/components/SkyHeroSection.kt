@@ -23,11 +23,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mosque
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -39,23 +41,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nurra.islamic.model.DailyPrayerSchedule
+import com.nurra.islamic.model.PrayerType
 import com.nurra.islamic.viewmodel.LiveCountdownState
 import java.util.Calendar
 import kotlin.math.sin
 import kotlin.random.Random
 
 enum class SkyPhase {
-    SUBUH_FAJAR,   // 03:00 - 05:59 (Fajr / Dawn)
-    PAGI_SIANG,    // 06:00 - 14:59 (Daylight / Noon)
-    ASAR_SENJA,    // 15:00 - 18:30 (Sunset / Dusk)
-    MAGHRIB_ISYA   // 18:31 - 02:59 (Night / Isha)
+    SUBUH_FAJAR,   // Pagi: Subuh -> Dzuhur
+    PAGI_SIANG,    // Siang: Dzuhur -> Ashar
+    ASAR_SENJA,    // Sore: Ashar -> Maghrib
+    MAGHRIB_ISYA   // Malam: Maghrib -> Subuh
 }
 
 private data class StarData(
@@ -67,43 +73,89 @@ private data class StarData(
     val isBrightFocus: Boolean
 )
 
+private fun calculateSkyPhaseFromSchedule(schedule: DailyPrayerSchedule?): SkyPhase {
+    val now = Calendar.getInstance()
+    val nowMinutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+
+    fun parseTimeToMinutes(rawTime: String?, defaultMinutes: Int): Int {
+        if (rawTime.isNullOrBlank()) return defaultMinutes
+        val clean = rawTime.replace(" WIB", "").replace(" WITA", "").replace(" WIT", "").trim()
+        val parts = clean.split(":")
+        if (parts.size >= 2) {
+            val h = parts[0].toIntOrNull() ?: return defaultMinutes
+            val m = parts[1].toIntOrNull() ?: return defaultMinutes
+            return h * 60 + m
+        }
+        return defaultMinutes
+    }
+
+    val subuhMin = parseTimeToMinutes(schedule?.prayerList?.find { it.type == PrayerType.SUBUH }?.time, 4 * 60 + 30)
+    val dzuhurMin = parseTimeToMinutes(schedule?.prayerList?.find { it.type == PrayerType.DZUHUR }?.time, 12 * 60 + 5)
+    val asharMin = parseTimeToMinutes(schedule?.prayerList?.find { it.type == PrayerType.ASHAR }?.time, 15 * 60 + 15)
+    val maghribMin = parseTimeToMinutes(schedule?.prayerList?.find { it.type == PrayerType.MAGHRIB }?.time, 18 * 60 + 10)
+
+    return when {
+        nowMinutes in subuhMin until dzuhurMin -> SkyPhase.SUBUH_FAJAR
+        nowMinutes in dzuhurMin until asharMin -> SkyPhase.PAGI_SIANG
+        nowMinutes in asharMin until maghribMin -> SkyPhase.ASAR_SENJA
+        else -> SkyPhase.MAGHRIB_ISYA
+    }
+}
+
+private fun DrawScope.drawFluffyCloud(
+    centerX: Float,
+    centerY: Float,
+    scale: Float,
+    cloudColor: Color
+) {
+    val r = 18.dp.toPx() * scale
+    // Left lobe
+    drawCircle(color = cloudColor, radius = r * 0.85f, center = Offset(centerX - r * 1.1f, centerY + r * 0.1f))
+    // Center top lobe
+    drawCircle(color = cloudColor, radius = r * 1.25f, center = Offset(centerX, centerY - r * 0.4f))
+    // Right lobe
+    drawCircle(color = cloudColor, radius = r * 0.9f, center = Offset(centerX + r * 1.1f, centerY + r * 0.15f))
+    // Base pill
+    drawRoundRect(
+        color = cloudColor,
+        topLeft = Offset(centerX - r * 1.8f, centerY - r * 0.1f),
+        size = Size(r * 3.6f, r * 1.1f),
+        cornerRadius = CornerRadius(r * 0.5f)
+    )
+}
+
 @Composable
 fun SkyHeroSection(
     prayerSchedule: DailyPrayerSchedule?,
     liveCountdown: LiveCountdownState = LiveCountdownState(),
     onLocationClick: () -> Unit,
     onQiblaClick: () -> Unit,
+    onSettingsClick: () -> Unit,
     overrideSkyPhase: SkyPhase? = null,
     modifier: Modifier = Modifier
 ) {
-    // Current Sky Phase based on local hour
-    val currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-    val skyPhase = overrideSkyPhase ?: when (currentHour) {
-        in 3..5 -> SkyPhase.SUBUH_FAJAR
-        in 6..14 -> SkyPhase.PAGI_SIANG
-        in 15..18 -> SkyPhase.ASAR_SENJA
-        else -> SkyPhase.MAGHRIB_ISYA
-    }
+    // Determine current Sky Phase from real prayer times or override
+    val skyPhase = overrideSkyPhase ?: calculateSkyPhaseFromSchedule(prayerSchedule)
 
-    // Fixed deterministic star distribution (40 stars)
+    // Fixed deterministic star distribution (35 stars)
     val stars = remember {
         val r = Random(1337)
-        List(40) { index ->
+        List(35) { index ->
             StarData(
                 xRatio = r.nextFloat(),
                 yRatio = r.nextFloat() * 0.82f,
                 baseRadiusDp = 1.2f + r.nextFloat() * 2.2f,
                 phaseOffset = r.nextFloat() * 6.28f,
                 speedFactor = 0.8f + r.nextFloat() * 1.5f,
-                isBrightFocus = index % 7 == 0
+                isBrightFocus = index % 6 == 0
             )
         }
     }
 
-    // Infinite transitions for sky elements
+    // Infinite transitions for organic sky elements
     val infiniteTransition = rememberInfiniteTransition(label = "SkyHeroInfiniteTransition")
 
-    // Time progress (0..2PI) for smooth organic wave twinkling
+    // Time progress (0..2PI) for smooth organic star twinkling
     val animTime by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 6.28318f,
@@ -114,59 +166,70 @@ fun SkyHeroSection(
         label = "SkyAnimTime"
     )
 
-    // Breathing Crescent Moon Aura
-    val moonGlowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.20f,
-        targetValue = 0.48f,
+    // Breathing Crescent Moon & Sun Glow Alpha
+    val glowAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.22f,
+        targetValue = 0.50f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 3800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "MoonGlowAlpha"
+        label = "GlowAlpha"
     )
 
-    // Micro Vertical Float for Moon (1.5dp)
-    val moonFloatDp by infiniteTransition.animateFloat(
-        initialValue = -1.5f,
-        targetValue = 1.5f,
+    // Gentle Floating Offset for Moon/Sun (2dp)
+    val celestialFloatDp by infiniteTransition.animateFloat(
+        initialValue = -2.0f,
+        targetValue = 2.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4200, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 4400, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "MoonFloatDp"
+        label = "CelestialFloatDp"
     )
 
-    // Occasional Shooting Star Progress (0..1f over 8 seconds)
+    // Cloud Horizontal Drifting Animation
+    val cloudDriftRatio by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 28000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "CloudDriftRatio"
+    )
+
+    // Occasional Shooting Star Progress (0..1f over 8.5 seconds)
     val shootingStarProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 8000, easing = LinearEasing),
+            animation = tween(durationMillis = 8500, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "ShootingStarProgress"
     )
 
-    // Dynamic Time-Based Sky Gradient Colors
+    // Dynamic Rich Gradients for the 4 Time Phases
     val targetTopColor = when (skyPhase) {
-        SkyPhase.SUBUH_FAJAR -> Color(0xFF0F172A)  // Deep Midnight Slate
+        SkyPhase.SUBUH_FAJAR -> Color(0xFF1E293B)  // Soft Morning Slate
         SkyPhase.PAGI_SIANG -> Color(0xFF0284C7)   // Deep Sky Blue
-        SkyPhase.ASAR_SENJA -> Color(0xFF1E1B4B)   // Sunset Purple
-        SkyPhase.MAGHRIB_ISYA -> Color(0xFF030712)  // Pure Twilight Pitch Black
+        SkyPhase.ASAR_SENJA -> Color(0xFF2E1065)   // Deep Sunset Violet
+        SkyPhase.MAGHRIB_ISYA -> Color(0xFF0B0F19)  // Deep Midnight Twilight
     }
 
     val targetMiddleColor = when (skyPhase) {
-        SkyPhase.SUBUH_FAJAR -> Color(0xFF1E293B)
-        SkyPhase.PAGI_SIANG -> Color(0xFF0369A1)
-        SkyPhase.ASAR_SENJA -> Color(0xFF9D174D)   // Warm Dusk Crimson
-        SkyPhase.MAGHRIB_ISYA -> Color(0xFF0C1B33)
+        SkyPhase.SUBUH_FAJAR -> Color(0xFF385E8A)  // Dawn Horizon Blue
+        SkyPhase.PAGI_SIANG -> Color(0xFF0369A1)   // Azure Atmosphere
+        SkyPhase.ASAR_SENJA -> Color(0xFFBE123C)   // Sunset Crimson Rose
+        SkyPhase.MAGHRIB_ISYA -> Color(0xFF111827)  // Pitch Night Slate
     }
 
     val targetBottomColor = when (skyPhase) {
-        SkyPhase.SUBUH_FAJAR -> Color(0xFF1E3A8A)  // Dawn Horizon Blue
+        SkyPhase.SUBUH_FAJAR -> Color(0xFFE07A5F)  // Morning Horizon Coral Gold
         SkyPhase.PAGI_SIANG -> Color(0xFF0F766E)   // Fresh Teal Atmosphere
-        SkyPhase.ASAR_SENJA -> Color(0xFFB45309)   // Warm Amber Horizon
-        SkyPhase.MAGHRIB_ISYA -> Color(0xFF0F172A)
+        SkyPhase.ASAR_SENJA -> Color(0xFFF59E0B)   // Golden Sunset Horizon
+        SkyPhase.MAGHRIB_ISYA -> Color(0xFF1E1B4B)  // Twilight Purple Horizon
     }
 
     val topColor by animateColorAsState(targetValue = targetTopColor, animationSpec = tween(1400), label = "TopSkyColor")
@@ -178,17 +241,15 @@ fun SkyHeroSection(
     )
 
     val starVisibilityFactor = when (skyPhase) {
-        SkyPhase.SUBUH_FAJAR -> 0.45f
+        SkyPhase.SUBUH_FAJAR -> 0.25f
         SkyPhase.PAGI_SIANG -> 0.0f
-        SkyPhase.ASAR_SENJA -> 0.35f
+        SkyPhase.ASAR_SENJA -> 0.30f
         SkyPhase.MAGHRIB_ISYA -> 1.0f
     }
 
     val moonVisibilityFactor = when (skyPhase) {
-        SkyPhase.SUBUH_FAJAR -> 0.6f
-        SkyPhase.PAGI_SIANG -> 0.0f
-        SkyPhase.ASAR_SENJA -> 0.75f
         SkyPhase.MAGHRIB_ISYA -> 1.0f
+        else -> 0.0f
     }
 
     // Smooth interpolated progress bar animation
@@ -204,11 +265,14 @@ fun SkyHeroSection(
             .fillMaxWidth()
             .background(brush = skyGradient)
     ) {
-        // Celestial Canvas: Organic Twinkling Stars, Crescent Moon Breathing Glow, & Shooting Star
+        // Native Compose Canvas: Celestial Sun/Moon, Soft Clouds & Stars
         Canvas(
             modifier = Modifier.matchParentSize()
         ) {
-            // Draw Stars with unique phase offsets
+            val w = size.width
+            val h = size.height
+
+            // 1. Draw Stars & Shooting Star for Night / Dawn / Sunset
             if (starVisibilityFactor > 0f) {
                 stars.forEach { star ->
                     val rawWave = sin(animTime * star.speedFactor + star.phaseOffset)
@@ -216,14 +280,13 @@ fun SkyHeroSection(
                     val starAlpha = (alphaMultiplier * starVisibilityFactor).coerceIn(0f, 1f)
 
                     if (starAlpha > 0.05f) {
-                        val x = star.xRatio * size.width
-                        val y = star.yRatio * size.height
+                        val x = star.xRatio * w
+                        val y = star.yRatio * h
                         val radius = star.baseRadiusDp.dp.toPx()
 
-                        // Bright focus stars get an extra subtle halo
                         if (star.isBrightFocus && starAlpha > 0.5f) {
                             drawCircle(
-                                color = Color.White.copy(alpha = starAlpha * 0.3f),
+                                color = Color.White.copy(alpha = starAlpha * 0.30f),
                                 radius = radius * 2.2f,
                                 center = Offset(x, y)
                             )
@@ -237,11 +300,11 @@ fun SkyHeroSection(
                     }
                 }
 
-                // Occasional Shooting Star Streak (0.15..0.30 of 8s cycle)
-                if (shootingStarProgress in 0.15f..0.32f) {
+                // Shooting Star Streak during Night
+                if (skyPhase == SkyPhase.MAGHRIB_ISYA && shootingStarProgress in 0.15f..0.32f) {
                     val progressLocal = (shootingStarProgress - 0.15f) / 0.17f
-                    val startX = size.width * 0.85f - progressLocal * (size.width * 0.45f)
-                    val startY = size.height * 0.12f + progressLocal * (size.height * 0.22f)
+                    val startX = w * 0.85f - progressLocal * (w * 0.45f)
+                    val startY = h * 0.08f + progressLocal * (h * 0.20f)
                     val streakLength = 65.dp.toPx()
                     val streakAlpha = (sin(progressLocal * 3.14159f) * starVisibilityFactor).coerceIn(0f, 0.85f)
 
@@ -256,132 +319,189 @@ fun SkyHeroSection(
                 }
             }
 
-            // Draw Sun Aura if Daytime
-            if (skyPhase == SkyPhase.PAGI_SIANG) {
-                val sunX = size.width - 60.dp.toPx()
-                val sunY = 75.dp.toPx()
-                drawCircle(
-                    color = Color(0xFFFDE047).copy(alpha = 0.28f),
-                    radius = 48.dp.toPx(),
-                    center = Offset(sunX, sunY)
-                )
-                drawCircle(
-                    color = Color(0xFFFEF08A),
-                    radius = 24.dp.toPx(),
-                    center = Offset(sunX, sunY)
-                )
+            // 2. Draw Sun / Moon Celestial Object (Positioned in open upper sky to avoid text/box overlap)
+            val celestialY = h * 0.30f + celestialFloatDp.dp.toPx()
+
+            when (skyPhase) {
+                SkyPhase.SUBUH_FAJAR -> {
+                    // Rising Sun on Morning Horizon
+                    val sunX = w * 0.82f
+                    val sunRadius = 24.dp.toPx()
+
+                    drawCircle(color = Color(0xFFFED7AA).copy(alpha = glowAlpha * 0.45f), radius = sunRadius * 2.6f, center = Offset(sunX, celestialY))
+                    drawCircle(color = Color(0xFFFDBA74).copy(alpha = 0.65f), radius = sunRadius * 1.6f, center = Offset(sunX, celestialY))
+                    drawCircle(color = Color(0xFFFEF3C7), radius = sunRadius, center = Offset(sunX, celestialY))
+                }
+                SkyPhase.PAGI_SIANG -> {
+                    // Bright Daylight Sun
+                    val sunX = w - 62.dp.toPx()
+                    val sunRadius = 26.dp.toPx()
+
+                    drawCircle(color = Color(0xFFFEF08A).copy(alpha = glowAlpha * 0.5f), radius = sunRadius * 2.5f, center = Offset(sunX, celestialY))
+                    drawCircle(color = Color(0xFFFDE047).copy(alpha = 0.6f), radius = sunRadius * 1.5f, center = Offset(sunX, celestialY))
+                    drawCircle(color = Color.White, radius = sunRadius, center = Offset(sunX, celestialY))
+                }
+                SkyPhase.ASAR_SENJA -> {
+                    // Golden Sunset Sun
+                    val sunX = w * 0.82f
+                    val sunRadius = 26.dp.toPx()
+
+                    drawCircle(color = Color(0xFFF43F5E).copy(alpha = glowAlpha * 0.55f), radius = sunRadius * 2.8f, center = Offset(sunX, celestialY))
+                    drawCircle(color = Color(0xFFF97316).copy(alpha = 0.65f), radius = sunRadius * 1.7f, center = Offset(sunX, celestialY))
+                    drawCircle(color = Color(0xFFFDE047), radius = sunRadius, center = Offset(sunX, celestialY))
+                }
+                else -> {}
             }
 
-            // Draw Crescent Moon with Breathing Glow Aura & Floating Offset
+            // 3. Draw Crescent Moon (MALAM)
             if (moonVisibilityFactor > 0f) {
-                val moonCenterX = size.width - 64.dp.toPx()
-                val moonCenterY = size.height * 0.46f + moonFloatDp.dp.toPx()
+                val moonCenterX = w - 62.dp.toPx()
 
                 // Breathing Outer Halo Aura
                 drawCircle(
-                    color = Color(0xFFFBBF24).copy(alpha = moonGlowAlpha * moonVisibilityFactor),
-                    radius = 42.dp.toPx(),
-                    center = Offset(moonCenterX, moonCenterY)
+                    color = Color(0xFFFBBF24).copy(alpha = glowAlpha * moonVisibilityFactor),
+                    radius = 38.dp.toPx(),
+                    center = Offset(moonCenterX, celestialY)
                 )
                 drawCircle(
                     color = Color(0xFFFDE68A).copy(alpha = 0.38f * moonVisibilityFactor),
-                    radius = 30.dp.toPx(),
-                    center = Offset(moonCenterX, moonCenterY)
+                    radius = 28.dp.toPx(),
+                    center = Offset(moonCenterX, celestialY)
                 )
 
                 // Crescent Moon Body
                 drawCircle(
                     color = Color(0xFFFEF08A).copy(alpha = moonVisibilityFactor),
-                    radius = 22.dp.toPx(),
-                    center = Offset(moonCenterX, moonCenterY)
+                    radius = 20.dp.toPx(),
+                    center = Offset(moonCenterX, celestialY)
                 )
 
                 // Crescent Moon Cut Shadow
                 drawCircle(
                     color = middleColor.copy(alpha = moonVisibilityFactor),
-                    radius = 18.dp.toPx(),
-                    center = Offset(moonCenterX - 9.dp.toPx(), moonCenterY - 5.dp.toPx())
+                    radius = 16.dp.toPx(),
+                    center = Offset(moonCenterX - 8.dp.toPx(), celestialY - 4.dp.toPx())
                 )
             }
+
+            // 4. Draw Fluffy Drifting Clouds for PAGI, SIANG, SORE, MALAM
+            val cloudColor = when (skyPhase) {
+                SkyPhase.SUBUH_FAJAR -> Color.White.copy(alpha = 0.50f)
+                SkyPhase.PAGI_SIANG -> Color.White.copy(alpha = 0.75f)
+                SkyPhase.ASAR_SENJA -> Color(0xFFFECDD3).copy(alpha = 0.55f)
+                SkyPhase.MAGHRIB_ISYA -> Color.White.copy(alpha = 0.18f)
+            }
+
+            val driftX1 = (cloudDriftRatio * (w + 160.dp.toPx())) - 80.dp.toPx()
+            val driftX2 = ((cloudDriftRatio + 0.5f) % 1.0f * (w + 160.dp.toPx())) - 80.dp.toPx()
+
+            // Cloud 1
+            drawFluffyCloud(
+                centerX = driftX1,
+                centerY = h * 0.18f,
+                scale = 1.0f,
+                cloudColor = cloudColor
+            )
+
+            // Cloud 2
+            drawFluffyCloud(
+                centerX = driftX2,
+                centerY = h * 0.42f,
+                scale = 0.80f,
+                cloudColor = cloudColor.copy(alpha = cloudColor.alpha * 0.75f)
+            )
         }
 
+        // Spacious Content Layout Column
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .padding(horizontal = 20.dp)
+                .padding(top = 10.dp, bottom = 20.dp)
         ) {
-            // Top Bar Row: Location Pill & Qibla Pill stacked vertically on the Left side
+            // Top Bar Row: Location Pill on the Left, Qibla Icon & Settings Icon on the Right
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 16.dp),
+                    .padding(bottom = 20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    horizontalAlignment = Alignment.Start,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                // Location Pill Badge (Left)
+                Surface(
+                    onClick = onLocationClick,
+                    shape = RoundedCornerShape(18.dp),
+                    color = Color.Black.copy(alpha = 0.30f),
+                    contentColor = Color.White
                 ) {
-                    // Location Pill Badge (Top)
-                    Surface(
-                        onClick = onLocationClick,
-                        shape = RoundedCornerShape(18.dp),
-                        color = Color.Black.copy(alpha = 0.30f),
-                        contentColor = Color.White
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = "Lokasi",
+                            tint = Color.White,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = prayerSchedule?.location?.cityName ?: "Jakarta",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                // Action Icon Buttons on the Right (Qibla & Settings)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    // Qibla Direction Icon Button (Icon only!)
+                    Surface(
+                        onClick = onQiblaClick,
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.30f),
+                        contentColor = Color.White,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.LocationOn,
-                                contentDescription = "Lokasi",
+                                imageVector = Icons.Default.Explore,
+                                contentDescription = "Kompas Kiblat",
                                 tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = prayerSchedule?.location?.cityName ?: "Jakarta",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
 
-                    // Qibla Direction Pill Badge (Below Location)
+                    // Settings Gear Icon Button (Icon only!)
                     Surface(
-                        onClick = onQiblaClick,
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        onClick = onSettingsClick,
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.30f),
+                        contentColor = Color.White,
+                        modifier = Modifier.size(36.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Default.Explore,
-                                contentDescription = "Arah Kiblat",
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Arah Kiblat",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Setelan",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Main Hero Countdown Display (Real-Time Hours : Minutes : Seconds)
+            // Main Hero Countdown Display Group (Neatly positioned below celestial sky elements)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -395,9 +515,9 @@ fun SkyHeroSection(
                         fontWeight = FontWeight.SemiBold
                     )
 
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(3.dp))
 
-                    // 1-LINE HORIZONTAL LIVE COUNTDOWN ROW WITH SECONDS (Tabular Figures to prevent text jump)
+                    // 1-LINE HORIZONTAL LIVE COUNTDOWN ROW WITH SECONDS
                     Row(
                         verticalAlignment = Alignment.Bottom,
                         horizontalArrangement = Arrangement.Start
@@ -447,7 +567,7 @@ fun SkyHeroSection(
                     }
                 }
 
-                // Next Prayer Time Display
+                // Next Prayer Time Display Box (Neatly aligned on the right)
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = Color.Black.copy(alpha = 0.30f),
@@ -521,7 +641,7 @@ fun SkyHeroSection(
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
