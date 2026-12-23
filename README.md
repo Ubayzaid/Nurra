@@ -17,7 +17,7 @@ Aplikasi Islami untuk menemani keseharian dan perjalanan ibadah.
 
 <p>
   <a href="https://github.com/Ubayzaid/Nurra/releases">
-    <img src="https://img.shields.io/badge/GET%20IT%20ON-GitHub%20Releases-181717?style=for-the-badge&logo=github&logoColor=white" alt="Get it on GitHub Releases">
+    <img src="assets/github.png" height="44" alt="Get it on GitHub Releases">
   </a>
   &nbsp;
   <a href="https://rookieenough.github.io/Orion-Data/app/?id=nurra">
