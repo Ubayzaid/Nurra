@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -20,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -50,10 +52,13 @@ fun HomeScreen(
     onNavigateToTasbih: () -> Unit,
     onNavigateToQibla: () -> Unit,
     onNavigateToImsakiyah: () -> Unit,
+    onNavigateToSettings: () -> Unit = {},
     onNavigateToHadithDetail: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val homeLazyListState = rememberLazyListState()
+
     val prayerSchedule by viewModel.prayerScheduleState.collectAsState()
     val liveCountdown by viewModel.liveCountdownState.collectAsState()
     val activeLocation by locationViewModel.activeLocation.collectAsState()
@@ -146,6 +151,7 @@ fun HomeScreen(
                 .padding(innerPadding)
         ) {
             LazyColumn(
+                state = homeLazyListState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
@@ -155,7 +161,8 @@ fun HomeScreen(
                         prayerSchedule = currentSchedule,
                         liveCountdown = liveCountdown,
                         onLocationClick = { locationViewModel.setSheetVisible(true) },
-                        onQiblaClick = onNavigateToQibla
+                        onQiblaClick = onNavigateToQibla,
+                        onSettingsClick = onNavigateToSettings
                     )
                 }
 
@@ -167,7 +174,11 @@ fun HomeScreen(
                         onPreviousDay = { viewModel.changeDateOffset(-1) },
                         onNextDay = { viewModel.changeDateOffset(1) },
                         onTodayReset = { viewModel.resetDateToToday() },
-                        onCalendarClick = { showIslamicCalendarBottomSheet = true }
+                        onCalendarClick = { showIslamicCalendarBottomSheet = true },
+                        onRefreshSchedule = {
+                            viewModel.resetDateToToday()
+                            viewModel.refreshAllData()
+                        }
                     )
                 }
 

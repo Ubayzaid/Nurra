@@ -187,10 +187,11 @@ class HomeViewModel(
     }
 
     fun refreshAllData() {
+        if (_isRefreshing.value) return
         viewModelScope.launch {
             _isRefreshing.value = true
+            selectedDateOffset.value = 0
             refreshRandomHadith()
-            selectedDateOffset.value = selectedDateOffset.value
             delay(600)
             _isRefreshing.value = false
         }
