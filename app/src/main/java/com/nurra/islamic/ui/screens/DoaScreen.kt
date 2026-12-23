@@ -1,5 +1,6 @@
 package com.nurra.islamic.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,9 +18,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.CompassCalibration
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WifiOff
@@ -35,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -61,6 +66,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun DoaScreen(
     viewModel: DoaViewModel,
+    onNavigateToTasbih: () -> Unit = {},
+    onNavigateToAsmaulHusna: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -106,7 +113,7 @@ fun DoaScreen(
                 .padding(innerPadding)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Search Input Box & Favorite Filter Chip
+                // Search Input Box, Favorite Filter, & Tasbih Button
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -117,7 +124,7 @@ fun DoaScreen(
                         value = searchQuery,
                         onValueChange = { viewModel.setSearchQuery(it) },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text("Cari doa (e.g. Makan, Tidur, Dzikir...)") },
+                        placeholder = { Text("Cari doa (Makan, Tidur, Dzikir...)") },
                         leadingIcon = {
                             Icon(imageVector = Icons.Default.Search, contentDescription = "Cari")
                         },
@@ -138,19 +145,114 @@ fun DoaScreen(
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    FilterChip(
-                        selected = isFavoriteFilterActive,
-                        onClick = { isFavoriteFilterActive = !isFavoriteFilterActive },
-                        label = {
+                    // Column containing Bookmark & Tasbih buttons vertically stacked (matching Al-Qur'an tab)
+                    Column(
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        FilterChip(
+                            selected = isFavoriteFilterActive,
+                            onClick = { isFavoriteFilterActive = !isFavoriteFilterActive },
+                            label = {
+                                Icon(
+                                    imageVector = if (isFavoriteFilterActive) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
+                                    contentDescription = "Favorit Doa",
+                                    tint = if (isFavoriteFilterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.height(40.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        FilterChip(
+                            selected = false,
+                            onClick = onNavigateToTasbih,
+                            label = {
+                                Icon(
+                                    imageVector = Icons.Default.CompassCalibration,
+                                    contentDescription = "Tasbih Digital",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.height(40.dp)
+                        )
+                    }
+                }
+
+                // Asmaul Husna Entry Card
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.20f)),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                ) {
+                    Surface(
+                        onClick = onNavigateToAsmaulHusna,
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(22.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.AutoAwesome,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.width(14.dp))
+
+                                Column {
+                                    Text(
+                                        text = "Asmaul Husna",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = "99 nama Allah yang indah",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+
                             Icon(
-                                imageVector = if (isFavoriteFilterActive) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
-                                contentDescription = "Favorit",
-                                tint = if (isFavoriteFilterActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                imageVector = Icons.AutoMirrored.Filled.NavigateNext,
+                                contentDescription = "Buka Asmaul Husna",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                                 modifier = Modifier.size(20.dp)
                             )
-                        },
-                        shape = RoundedCornerShape(16.dp)
-                    )
+                        }
+                    }
                 }
 
                 // Category Filter Chips Row

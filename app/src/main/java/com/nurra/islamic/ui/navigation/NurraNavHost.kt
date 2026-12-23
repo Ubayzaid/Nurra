@@ -130,6 +130,7 @@ fun NurraNavHost(
                 onNavigateToTasbih = { navController.navigate(Screen.Tasbih.route) },
                 onNavigateToQibla = { navController.navigate(Screen.Qibla.route) },
                 onNavigateToImsakiyah = { navController.navigate(Screen.Imsakiyah.route) },
+                onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                 onNavigateToHadithDetail = { hadithId ->
                     navController.navigate(Screen.HadithDetail.createRoute(hadithId))
                 }
@@ -212,7 +213,15 @@ fun NurraNavHost(
 
         composable(Screen.Doa.route) {
             DoaScreen(
-                viewModel = doaViewModel
+                viewModel = doaViewModel,
+                onNavigateToTasbih = { navController.navigate(Screen.Tasbih.route) },
+                onNavigateToAsmaulHusna = { navController.navigate(Screen.AsmaulHusna.route) }
+            )
+        }
+
+        composable(Screen.AsmaulHusna.route) {
+            com.nurra.islamic.ui.screens.AsmaulHusnaScreen(
+                onBackClick = { navController.popBackStack() }
             )
         }
 

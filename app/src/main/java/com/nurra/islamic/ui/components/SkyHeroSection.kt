@@ -143,7 +143,7 @@ fun SkyHeroSection(
         List(35) { index ->
             StarData(
                 xRatio = r.nextFloat(),
-                yRatio = r.nextFloat() * 0.82f,
+                yRatio = r.nextFloat() * 0.85f,
                 baseRadiusDp = 1.2f + r.nextFloat() * 2.2f,
                 phaseOffset = r.nextFloat() * 6.28f,
                 speedFactor = 0.8f + r.nextFloat() * 1.5f,
@@ -199,7 +199,7 @@ fun SkyHeroSection(
         label = "CloudDriftRatio"
     )
 
-    // Occasional Shooting Star Progress (0..1f over 8.5 seconds)
+    // Occasional Shooting Star Progress
     val shootingStarProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
@@ -259,7 +259,7 @@ fun SkyHeroSection(
         label = "AnimatedTimelineProgress"
     )
 
-    // Full Width Sky Hero Container (Starts at Y=0, true edge-to-edge status bar)
+    // Full Width Sky Hero Container
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -319,13 +319,13 @@ fun SkyHeroSection(
                 }
             }
 
-            // 2. Draw Sun / Moon Celestial Object (Positioned in open upper sky to avoid text/box overlap)
-            val celestialY = h * 0.30f + celestialFloatDp.dp.toPx()
+            // 2. Draw Sun / Moon Celestial Object in Middle Zone Sky Space (Y = 85.dp to sit in open sky!)
+            val celestialY = 85.dp.toPx() + celestialFloatDp.dp.toPx()
 
             when (skyPhase) {
                 SkyPhase.SUBUH_FAJAR -> {
                     // Rising Sun on Morning Horizon
-                    val sunX = w * 0.82f
+                    val sunX = w - 56.dp.toPx()
                     val sunRadius = 24.dp.toPx()
 
                     drawCircle(color = Color(0xFFFED7AA).copy(alpha = glowAlpha * 0.45f), radius = sunRadius * 2.6f, center = Offset(sunX, celestialY))
@@ -334,7 +334,7 @@ fun SkyHeroSection(
                 }
                 SkyPhase.PAGI_SIANG -> {
                     // Bright Daylight Sun
-                    val sunX = w - 62.dp.toPx()
+                    val sunX = w - 56.dp.toPx()
                     val sunRadius = 26.dp.toPx()
 
                     drawCircle(color = Color(0xFFFEF08A).copy(alpha = glowAlpha * 0.5f), radius = sunRadius * 2.5f, center = Offset(sunX, celestialY))
@@ -343,7 +343,7 @@ fun SkyHeroSection(
                 }
                 SkyPhase.ASAR_SENJA -> {
                     // Golden Sunset Sun
-                    val sunX = w * 0.82f
+                    val sunX = w - 56.dp.toPx()
                     val sunRadius = 26.dp.toPx()
 
                     drawCircle(color = Color(0xFFF43F5E).copy(alpha = glowAlpha * 0.55f), radius = sunRadius * 2.8f, center = Offset(sunX, celestialY))
@@ -355,7 +355,7 @@ fun SkyHeroSection(
 
             // 3. Draw Crescent Moon (MALAM)
             if (moonVisibilityFactor > 0f) {
-                val moonCenterX = w - 62.dp.toPx()
+                val moonCenterX = w - 56.dp.toPx()
 
                 // Breathing Outer Halo Aura
                 drawCircle(
@@ -395,36 +395,34 @@ fun SkyHeroSection(
             val driftX1 = (cloudDriftRatio * (w + 160.dp.toPx())) - 80.dp.toPx()
             val driftX2 = ((cloudDriftRatio + 0.5f) % 1.0f * (w + 160.dp.toPx())) - 80.dp.toPx()
 
-            // Cloud 1
+            // Cloud 1 in Middle Sky Space (Y = 75dp)
             drawFluffyCloud(
                 centerX = driftX1,
-                centerY = h * 0.18f,
+                centerY = 75.dp.toPx(),
                 scale = 1.0f,
                 cloudColor = cloudColor
             )
 
-            // Cloud 2
+            // Cloud 2 in Middle Sky Space (Y = 110dp)
             drawFluffyCloud(
                 centerX = driftX2,
-                centerY = h * 0.42f,
+                centerY = 110.dp.toPx(),
                 scale = 0.80f,
                 cloudColor = cloudColor.copy(alpha = cloudColor.alpha * 0.75f)
             )
         }
 
-        // Spacious Content Layout Column
+        // 3-ZONE STRUCTURAL COLUMN
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(top = 10.dp, bottom = 20.dp)
+                .padding(top = 10.dp, bottom = 24.dp)
         ) {
-            // Top Bar Row: Location Pill on the Left, Qibla Icon & Settings Icon on the Right
+            // ZONE 1: TOP BAR ROW (Location, Qibla, Settings)
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 20.dp),
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -461,7 +459,7 @@ fun SkyHeroSection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Qibla Direction Icon Button (Icon only!)
+                    // Qibla Direction Icon Button
                     Surface(
                         onClick = onQiblaClick,
                         shape = CircleShape,
@@ -479,7 +477,7 @@ fun SkyHeroSection(
                         }
                     }
 
-                    // Settings Gear Icon Button (Icon only!)
+                    // Settings Gear Icon Button
                     Surface(
                         onClick = onSettingsClick,
                         shape = CircleShape,
@@ -499,9 +497,10 @@ fun SkyHeroSection(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            // ZONE 2: MIDDLE ZONE (DEDICATED SKY ILLUSTRATION SPACE = 80.dp)
+            Spacer(modifier = Modifier.height(80.dp))
 
-            // Main Hero Countdown Display Group (Neatly positioned below celestial sky elements)
+            // ZONE 3: BOTTOM ZONE (PRAYER COUNTDOWN & TIMELINE PROGRESS GROUP)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -567,7 +566,7 @@ fun SkyHeroSection(
                     }
                 }
 
-                // Next Prayer Time Display Box (Neatly aligned on the right)
+                // Next Prayer Time Display Box
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = Color.Black.copy(alpha = 0.30f),

@@ -75,12 +75,11 @@ sealed class Screen(
     object HadithDetail : Screen("hadith_detail/{hadithId}", "Detail Hadis", Icons.Filled.AutoStories, Icons.Outlined.AutoStories) {
         fun createRoute(hadithId: String) = "hadith_detail/$hadithId"
     }
+    object AsmaulHusna : Screen("asmaul_husna", "Asmaul Husna", Icons.Filled.AutoStories, Icons.Outlined.AutoStories)
 }
 
 val bottomNavItems = listOf(
     Screen.Home,
     Screen.Quran,
-    Screen.Tasbih,
-    Screen.Doa,
-    Screen.Settings
+    Screen.Doa
 )
