@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,7 +81,7 @@ fun HadithCard(
                 .fillMaxWidth()
                 .padding(20.dp)
         ) {
-            // Header Row: Category Badge & Action Buttons (Refresh + Share ALWAYS VISIBLE SIDE BY SIDE!)
+            // Header Row: Category Badge & Action Buttons (Refresh + Share)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -134,7 +135,7 @@ fun HadithCard(
                         Spacer(modifier = Modifier.width(4.dp))
                     }
 
-                    // 2. Share Button (ALWAYS VISIBLE right next to Load/Refresh button!)
+                    // 2. Share Button
                     IconButton(
                         onClick = {
                             val shareText = if (hadith != null && hadith.arabicText.isNotBlank()) {
@@ -210,6 +211,7 @@ fun HadithCard(
                 // Animated Hadith Body Text Block
                 AnimatedContent(
                     targetState = hadith,
+                    contentAlignment = Alignment.TopStart,
                     transitionSpec = {
                         (fadeIn(tween(220)) + scaleIn(initialScale = 0.96f)) togetherWith
                         (fadeOut(tween(120)) + scaleOut(targetScale = 0.96f))
@@ -223,18 +225,23 @@ fun HadithCard(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Authentic Arabic Text
+                        // Authentic Arabic Text with Harakat & RTL Wrapping
                         Text(
                             text = targetHadith.arabicText,
-                            style = ArabicTextStyle.copy(fontSize = 22.sp, lineHeight = 42.sp),
+                            style = ArabicTextStyle.copy(
+                                fontSize = 22.sp,
+                                lineHeight = 44.sp,
+                                textDirection = TextDirection.ContentOrRtl
+                            ),
                             color = MaterialTheme.colorScheme.onSurface,
                             textAlign = TextAlign.End,
+                            softWrap = true,
                             modifier = Modifier.fillMaxWidth()
                         )
 
@@ -243,9 +250,13 @@ fun HadithCard(
                         // Indonesian Translation
                         Text(
                             text = "\"${targetHadith.indonesianTranslation}\"",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                lineHeight = 22.sp
+                            ),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.Medium,
+                            softWrap = true,
+                            modifier = Modifier.fillMaxWidth()
                         )
 
                         Spacer(modifier = Modifier.height(14.dp))
@@ -259,13 +270,18 @@ fun HadithCard(
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .padding(end = 8.dp)
                             ) {
                                 Text(
                                     text = "${targetHadith.source} • No. ${targetHadith.hadithNumber}",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 

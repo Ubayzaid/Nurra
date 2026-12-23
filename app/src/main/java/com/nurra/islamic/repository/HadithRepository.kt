@@ -24,37 +24,71 @@ interface HadithRepository {
     fun getAllHadiths(): Flow<List<Hadith>>
 }
 
+fun cleanHadithText(text: String?): String {
+    if (text.isNullOrBlank()) return ""
+    return text
+        .replace("&gt;&gt;", "")
+        .replace("&gt;", "")
+        .replace("&lt;&lt;", "")
+        .replace("&lt;", "")
+        .replace(">>", "")
+        .replace("<<", "")
+        .replace("&quot;", "\"")
+        .replace("&amp;", "&")
+        .replace("&nbsp;", " ")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("\r\n", "\n")
+        .replace("\r", "\n")
+        .replace("<br>", "\n")
+        .replace("<br/>", "\n")
+        .replace("<br />", "\n")
+        .trim()
+}
+
+fun Hadith.sanitized(): Hadith {
+    return copy(
+        title = cleanHadithText(title).ifBlank { "Hadis #$id" },
+        arabicText = cleanHadithText(arabicText),
+        indonesianTranslation = cleanHadithText(indonesianTranslation),
+        source = cleanHadithText(source).ifBlank { "Ensiklopedia Hadis" },
+        bookName = cleanHadithText(bookName).ifBlank { "Ensiklopedia Hadis" },
+        grade = grade?.let { cleanHadithText(it) }?.ifBlank { null },
+        chapter = chapter?.let { cleanHadithText(it) }?.ifBlank { null }
+    )
+}
+
 fun HadithDto.toHadith(): Hadith? {
     val rawId = id?.toString() ?: idHadis?.toString() ?: return null
     if (rawId.isBlank()) return null
 
-    val rawArabic = text?.ar ?: text?.teksArab ?: arabic ?: arab ?: ar ?: teksArab ?: ""
-    val rawIndo = text?.id ?: text?.idn ?: text?.teksIndonesia ?: terjemah ?: indo ?: idn ?: teksIndonesia ?: ""
+    val rawArabic = cleanHadithText(text?.ar ?: text?.teksArab ?: arabic ?: arab ?: ar ?: teksArab)
+    val rawIndo = cleanHadithText(text?.id ?: text?.idn ?: text?.teksIndonesia ?: terjemah ?: indo ?: idn ?: teksIndonesia)
 
     if (rawArabic.isBlank() && rawIndo.isBlank()) return null
 
-    val rawTitle = title ?: judul ?: nama ?: "Hadis #$rawId"
-    val rawSource = takhrij ?: sumber ?: perawi ?: "Ensiklopedia Hadis"
-    val rawBook = kitab ?: book ?: "Ensiklopedia Hadis"
+    val rawTitle = cleanHadithText(title ?: judul ?: nama ?: "Hadis #$rawId")
+    val rawSource = cleanHadithText(takhrij ?: sumber ?: perawi ?: "Ensiklopedia Hadis")
+    val rawBook = cleanHadithText(kitab ?: book ?: "Ensiklopedia Hadis")
     val rawNumber = (no ?: nomor ?: number ?: rawId)?.toString()?.toIntOrNull() ?: rawId.toIntOrNull() ?: 1
-    val rawGrade = grade ?: derajat ?: status
-    val rawBab = hikmah ?: bab
+    val rawGrade = cleanHadithText(grade ?: derajat ?: status).ifBlank { null }
+    val rawBab = cleanHadithText(hikmah ?: bab).ifBlank { null }
     val rawPrev = prev?.toString()
     val rawNext = next?.toString()
 
     return Hadith(
         id = rawId,
-        title = rawTitle,
+        title = if (rawTitle.isBlank()) "Hadis #$rawId" else rawTitle,
         arabicText = rawArabic,
         indonesianTranslation = rawIndo,
-        source = rawSource,
-        bookName = rawBook,
+        source = if (rawSource.isBlank()) "Ensiklopedia Hadis" else rawSource,
+        bookName = if (rawBook.isBlank()) "Ensiklopedia Hadis" else rawBook,
         hadithNumber = rawNumber,
         grade = rawGrade,
         chapter = rawBab,
         prevId = rawPrev,
         nextId = rawNext
-    )
+    ).sanitized()
 }
 
 fun parseHadithDtoFromJson(jsonElement: JsonElement?): HadithDto? {
@@ -111,10 +145,12 @@ class RemoteHadithRepository(
 
     init {
         cacheManager?.getHadith()?.let {
-            cachedHadithsMap[it.id] = it
+            val sanitized = it.sanitized()
+            cachedHadithsMap[sanitized.id] = sanitized
         }
         offlineManager?.getHadiths()?.forEach {
-            cachedHadithsMap[it.id] = it
+            val sanitized = it.sanitized()
+            cachedHadithsMap[sanitized.id] = sanitized
         }
     }
 
@@ -129,7 +165,7 @@ class RemoteHadithRepository(
 
             if (response.isSuccessful && response.body() != null) {
                 val dto = parseHadithDtoFromJson(response.body())
-                val hadith = dto?.toHadith()
+                val hadith = dto?.toHadith()?.sanitized()
                 if (hadith != null) {
                     cachedHadithsMap[hadith.id] = hadith
                     cacheManager?.saveHadith(hadith)
@@ -157,7 +193,7 @@ class RemoteHadithRepository(
 
             if (response.isSuccessful && response.body() != null) {
                 val dto = parseHadithDtoFromJson(response.body())
-                val hadith = dto?.toHadith()
+                val hadith = dto?.toHadith()?.sanitized()
                 if (hadith != null) {
                     cachedHadithsMap[hadith.id] = hadith
                     cacheManager?.saveHadith(hadith)
@@ -170,7 +206,7 @@ class RemoteHadithRepository(
         }
 
         // 3. Disk / Cache Fallback for Daily Hadith
-        val cachedDisk = cacheManager?.getHadith()
+        val cachedDisk = cacheManager?.getHadith()?.sanitized()
         if (cachedDisk != null && cachedDisk.arabicText.isNotBlank()) {
             Log.d(TAG, "Returning cached API Hadith from disk for Daily Hadith")
             return Result.success(cachedDisk)
@@ -178,12 +214,12 @@ class RemoteHadithRepository(
 
         val offlineHadiths = offlineManager?.getHadiths()
         if (!offlineHadiths.isNullOrEmpty()) {
-            val cachedOffline = offlineHadiths.random()
+            val cachedOffline = offlineHadiths.random().sanitized()
             return Result.success(cachedOffline)
         }
 
         if (cachedHadithsMap.isNotEmpty()) {
-            val memoryCached = cachedHadithsMap.values.random()
+            val memoryCached = cachedHadithsMap.values.random().sanitized()
             return Result.success(memoryCached)
         }
 
@@ -191,7 +227,7 @@ class RemoteHadithRepository(
     }
 
     override suspend fun getHadithDetailFromApi(id: String): Result<Hadith> {
-        val cachedMemory = cachedHadithsMap[id]
+        val cachedMemory = cachedHadithsMap[id]?.sanitized()
         if (cachedMemory != null && cachedMemory.arabicText.isNotBlank() && cachedMemory.indonesianTranslation.isNotBlank()) {
             Log.d(TAG, "Returning in-memory cached Hadith detail for ID=$id")
             return Result.success(cachedMemory)
@@ -207,7 +243,7 @@ class RemoteHadithRepository(
 
             if (response.isSuccessful && response.body() != null) {
                 val dto = parseHadithDtoFromJson(response.body())
-                val hadith = dto?.toHadith()
+                val hadith = dto?.toHadith()?.sanitized()
                 if (hadith != null) {
                     cachedHadithsMap[hadith.id] = hadith
                     Log.d(TAG, "[API Success] Hadith detail loaded from v3 show endpoint: ID=${hadith.id}")
@@ -226,12 +262,12 @@ class RemoteHadithRepository(
 
         // Check Disk Cache
         val offlineHadiths = offlineManager?.getHadiths()
-        val cachedOffline = offlineHadiths?.find { it.id == id }
+        val cachedOffline = offlineHadiths?.find { it.id == id }?.sanitized()
         if (cachedOffline != null) {
             return Result.success(cachedOffline)
         }
 
-        val cachedDaily = cacheManager?.getHadith()
+        val cachedDaily = cacheManager?.getHadith()?.sanitized()
         if (cachedDaily?.id == id) {
             return Result.success(cachedDaily)
         }
@@ -257,16 +293,16 @@ class RemoteHadithRepository(
     }
 
     override fun getDailyHadith(): Hadith? {
-        return cacheManager?.getHadith() ?: cachedHadithsMap.values.firstOrNull()
+        return (cacheManager?.getHadith() ?: cachedHadithsMap.values.firstOrNull())?.sanitized()
     }
 
     override fun getRandomHadith(): Hadith? {
         val list = offlineManager?.getHadiths() ?: cachedHadithsMap.values.toList()
-        return list.randomOrNull()
+        return list.randomOrNull()?.sanitized()
     }
 
     override fun getAllHadiths(): Flow<List<Hadith>> {
-        val list = offlineManager?.getHadiths() ?: cachedHadithsMap.values.toList()
+        val list = (offlineManager?.getHadiths() ?: cachedHadithsMap.values.toList()).map { it.sanitized() }
         return MutableStateFlow(list).asStateFlow()
     }
 }

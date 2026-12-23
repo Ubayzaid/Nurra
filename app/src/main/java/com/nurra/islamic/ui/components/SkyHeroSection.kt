@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mosque
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -129,6 +131,7 @@ fun SkyHeroSection(
     prayerSchedule: DailyPrayerSchedule?,
     liveCountdown: LiveCountdownState = LiveCountdownState(),
     onLocationClick: () -> Unit,
+    onCalendarClick: () -> Unit = {},
     onQiblaClick: () -> Unit,
     onSettingsClick: () -> Unit,
     overrideSkyPhase: SkyPhase? = null,
@@ -454,11 +457,29 @@ fun SkyHeroSection(
                     }
                 }
 
-                // Action Icon Buttons on the Right (Qibla & Settings)
+                // Action Icon Buttons on the Right (Calendar, Qibla & Settings)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    // Islamic Calendar Icon Button
+                    Surface(
+                        onClick = onCalendarClick,
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.30f),
+                        contentColor = Color.White,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Today,
+                                contentDescription = "Kalender Islam",
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
                     // Qibla Direction Icon Button
                     Surface(
                         onClick = onQiblaClick,
@@ -497,8 +518,8 @@ fun SkyHeroSection(
                 }
             }
 
-            // ZONE 2: MIDDLE ZONE (DEDICATED SKY ILLUSTRATION SPACE = 80.dp)
-            Spacer(modifier = Modifier.height(80.dp))
+            // ZONE 2: MIDDLE ZONE (DEDICATED SKY ILLUSTRATION SPACE = 105.dp)
+            Spacer(modifier = Modifier.height(105.dp))
 
             // ZONE 3: BOTTOM ZONE (PRAYER COUNTDOWN & TIMELINE PROGRESS GROUP)
             Row(
@@ -643,4 +664,15 @@ fun SkyHeroSection(
             Spacer(modifier = Modifier.height(8.dp))
         }
     }
+}
+
+@Preview
+@Composable
+private fun SkyHeroSectionPreview() {
+    SkyHeroSection(
+        prayerSchedule = null,
+        onLocationClick = {},
+        onQiblaClick = {},
+        onSettingsClick = {}
+    )
 }

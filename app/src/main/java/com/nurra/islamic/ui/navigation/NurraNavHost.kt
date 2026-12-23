@@ -207,7 +207,14 @@ fun NurraNavHost(
 
         composable(Screen.Tasbih.route) {
             TasbihScreen(
-                viewModel = tasbihViewModel
+                viewModel = tasbihViewModel,
+                onBackClick = {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(Screen.Doa.route) {
+                            launchSingleTop = true
+                        }
+                    }
+                }
             )
         }
 
@@ -233,7 +240,14 @@ fun NurraNavHost(
                 onNavigateToNotification = { navController.navigate(Screen.NotificationSettings.route) },
                 onNavigateToStorage = { navController.navigate(Screen.StorageSettings.route) },
                 onNavigateToUpdate = { navController.navigate(Screen.AppUpdate.route) },
-                onNavigateToAbout = { navController.navigate(Screen.AboutSettings.route) }
+                onNavigateToAbout = { navController.navigate(Screen.AboutSettings.route) },
+                onBackClick = {
+                    if (!navController.popBackStack()) {
+                        navController.navigate(Screen.Home.route) {
+                            launchSingleTop = true
+                        }
+                    }
+                }
             )
         }
 

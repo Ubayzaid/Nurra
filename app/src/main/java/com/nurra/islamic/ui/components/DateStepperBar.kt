@@ -22,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Today
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -43,7 +42,6 @@ fun DateStepperBar(
     onPreviousDay: () -> Unit,
     onNextDay: () -> Unit,
     onTodayReset: () -> Unit,
-    onCalendarClick: (() -> Unit)? = null,
     onRefreshSchedule: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -69,36 +67,19 @@ fun DateStepperBar(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Refresh / Reset to Today Button (Far Left)
-                if (onRefreshSchedule != null) {
-                    IconButton(
-                        onClick = onRefreshSchedule,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh / Kembali ke Hari Ini",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(2.dp))
-                }
-
-                // Previous Day Stepper Button
-                IconButton(
-                    onClick = onPreviousDay,
-                    modifier = Modifier.size(36.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.NavigateBefore,
-                        contentDescription = "Hari Sebelumnya",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+            // Previous Day Stepper Button (Left)
+            IconButton(
+                onClick = onPreviousDay,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.NavigateBefore,
+                    contentDescription = "Hari Sebelumnya",
+                    tint = MaterialTheme.colorScheme.primary
+                )
             }
 
-            // Dates Info Column with AnimatedContent Transition
+            // Dates Info Column with AnimatedContent Transition (Center)
             AnimatedContent(
                 targetState = Pair(dateMasehi, dateHijriah),
                 transitionSpec = {
@@ -134,12 +115,12 @@ fun DateStepperBar(
                 }
             }
 
-            // Next Day & Today Reset Buttons / Calendar Sheet Button
+            // Refresh Schedule & Next Day Buttons (Right)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = {
-                        if (onCalendarClick != null) {
-                            onCalendarClick()
+                        if (onRefreshSchedule != null) {
+                            onRefreshSchedule()
                         } else {
                             onTodayReset()
                         }
@@ -147,9 +128,9 @@ fun DateStepperBar(
                     modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Today,
-                        contentDescription = "Kalender Islam",
-                        tint = MaterialTheme.colorScheme.secondary
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Refresh Jadwal Salat",
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
 

@@ -161,12 +161,13 @@ fun HomeScreen(
                         prayerSchedule = currentSchedule,
                         liveCountdown = liveCountdown,
                         onLocationClick = { locationViewModel.setSheetVisible(true) },
+                        onCalendarClick = { showIslamicCalendarBottomSheet = true },
                         onQiblaClick = onNavigateToQibla,
                         onSettingsClick = onNavigateToSettings
                     )
                 }
 
-                // 2. Date Stepper Navigation Bar (Kartu Tanggal & Kalender Hijriah)
+                // 2. Date Stepper Navigation Bar (Kartu Tanggal & Refresh Jadwal Salat)
                 item {
                     DateStepperBar(
                         dateMasehi = currentSchedule?.dateMasehi ?: "Rabu, 26 Februari 2025",
@@ -174,7 +175,6 @@ fun HomeScreen(
                         onPreviousDay = { viewModel.changeDateOffset(-1) },
                         onNextDay = { viewModel.changeDateOffset(1) },
                         onTodayReset = { viewModel.resetDateToToday() },
-                        onCalendarClick = { showIslamicCalendarBottomSheet = true },
                         onRefreshSchedule = {
                             viewModel.resetDateToToday()
                             viewModel.refreshAllData()
