@@ -12,6 +12,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -67,52 +68,88 @@ fun NurraNavHost(
     val settings by settingsViewModel.settings.collectAsState()
     val isAnimDisabled = settings.isAnimationDisabled
 
+    val bottomNavRoutes = remember {
+        setOf(Screen.Home.route, Screen.Quran.route, Screen.Doa.route)
+    }
+
     NavHost(
         navController = navController,
         startDestination = Screen.Home.route,
         modifier = modifier,
         enterTransition = {
+            val initialRoute = initialState.destination.route
+            val targetRoute = targetState.destination.route
+            val isMainTabSwitch = bottomNavRoutes.contains(initialRoute) && bottomNavRoutes.contains(targetRoute)
+
             if (isAnimDisabled) EnterTransition.None else {
-                slideInHorizontally(
-                    initialOffsetX = { it / 6 },
-                    animationSpec = spring(
-                        dampingRatio = 0.9f,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                ) + fadeIn(tween(220))
+                if (isMainTabSwitch) {
+                    fadeIn(animationSpec = tween(180))
+                } else {
+                    slideInHorizontally(
+                        initialOffsetX = { it / 6 },
+                        animationSpec = spring(
+                            dampingRatio = 0.85f,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    ) + fadeIn(tween(200))
+                }
             }
         },
         exitTransition = {
+            val initialRoute = initialState.destination.route
+            val targetRoute = targetState.destination.route
+            val isMainTabSwitch = bottomNavRoutes.contains(initialRoute) && bottomNavRoutes.contains(targetRoute)
+
             if (isAnimDisabled) ExitTransition.None else {
-                slideOutHorizontally(
-                    targetOffsetX = { -it / 12 },
-                    animationSpec = spring(
-                        dampingRatio = 1f,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                ) + fadeOut(tween(150))
+                if (isMainTabSwitch) {
+                    fadeOut(animationSpec = tween(180))
+                } else {
+                    slideOutHorizontally(
+                        targetOffsetX = { -it / 12 },
+                        animationSpec = spring(
+                            dampingRatio = 1f,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    ) + fadeOut(tween(150))
+                }
             }
         },
         popEnterTransition = {
+            val initialRoute = initialState.destination.route
+            val targetRoute = targetState.destination.route
+            val isMainTabSwitch = bottomNavRoutes.contains(initialRoute) && bottomNavRoutes.contains(targetRoute)
+
             if (isAnimDisabled) EnterTransition.None else {
-                slideInHorizontally(
-                    initialOffsetX = { -it / 12 },
-                    animationSpec = spring(
-                        dampingRatio = 0.9f,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                ) + fadeIn(tween(200))
+                if (isMainTabSwitch) {
+                    fadeIn(animationSpec = tween(180))
+                } else {
+                    slideInHorizontally(
+                        initialOffsetX = { -it / 12 },
+                        animationSpec = spring(
+                            dampingRatio = 0.85f,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    ) + fadeIn(tween(200))
+                }
             }
         },
         popExitTransition = {
+            val initialRoute = initialState.destination.route
+            val targetRoute = targetState.destination.route
+            val isMainTabSwitch = bottomNavRoutes.contains(initialRoute) && bottomNavRoutes.contains(targetRoute)
+
             if (isAnimDisabled) ExitTransition.None else {
-                slideOutHorizontally(
-                    targetOffsetX = { it / 6 },
-                    animationSpec = spring(
-                        dampingRatio = 1f,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                ) + fadeOut(tween(150))
+                if (isMainTabSwitch) {
+                    fadeOut(animationSpec = tween(180))
+                } else {
+                    slideOutHorizontally(
+                        targetOffsetX = { it / 6 },
+                        animationSpec = spring(
+                            dampingRatio = 1f,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    ) + fadeOut(tween(150))
+                }
             }
         }
     ) {
