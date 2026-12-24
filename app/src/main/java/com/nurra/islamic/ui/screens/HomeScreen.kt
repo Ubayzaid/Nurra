@@ -84,7 +84,7 @@ fun HomeScreen(
     // Schedule alarms whenever prayerSchedule or settings change
     LaunchedEffect(prayerSchedule, settings) {
         prayerSchedule?.let { schedule ->
-            NotificationScheduler(context).schedulePrayerAlarms(schedule, settings)
+            NotificationScheduler(context).scheduleAllReminders(schedule, settings)
         }
     }
 

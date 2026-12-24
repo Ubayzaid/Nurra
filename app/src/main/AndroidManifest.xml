@@ -40,6 +40,11 @@
             android:enabled="true"
             android:exported="false" />
 
+        <receiver
+            android:name="com.nurra.islamic.notification.SpecialReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <activity
             android:name="com.nurra.islamic.MainActivity"
             android:exported="true"

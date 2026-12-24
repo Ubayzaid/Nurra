@@ -9,6 +9,9 @@ import android.os.Build
 import android.util.Log
 import com.nurra.islamic.model.DailyPrayerSchedule
 import com.nurra.islamic.repository.AppSettings
+import com.nurra.islamic.util.HijriCalendarUtils
+import java.time.DayOfWeek
+import java.time.LocalDate
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -16,6 +19,31 @@ class NotificationScheduler(private val context: Context) {
 
     private val TAG = "NurraNotifScheduler"
     private val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+
+    @SuppressLint("ScheduleExactAlarm")
+    fun scheduleAllReminders(
+        schedule: DailyPrayerSchedule,
+        settings: AppSettings
+    ) {
+        // 1. Schedule Adhan and Pre-Prayer Alarms
+        schedulePrayerAlarms(schedule, settings)
+
+        // 2. Schedule Islamic Holiday Reminders
+        if (settings.isIslamicHolidayReminderEnabled) {
+            scheduleIslamicHolidayReminders(settings)
+        }
+
+        // 3. Schedule Sunnah Fasting Reminders (Mon/Thu)
+        scheduleSunnahFastingReminders(settings)
+
+        // 4. Schedule Friday Blessings Reminders
+        if (settings.isFridayBlessingReminderEnabled) {
+            scheduleFridayBlessingReminders(settings)
+        }
+
+        // 5. Schedule Sahur & Iftar Reminders
+        scheduleSahurAndIftarReminders(schedule, settings)
+    }
 
     @SuppressLint("ScheduleExactAlarm")
     fun schedulePrayerAlarms(
@@ -27,7 +55,6 @@ class NotificationScheduler(private val context: Context) {
             return
         }
 
-        val tz = TimeZone.getTimeZone(schedule.location.countryName)
         val now = Calendar.getInstance()
 
         schedule.prayerList.forEach { item ->
@@ -61,7 +88,6 @@ class NotificationScheduler(private val context: Context) {
                     set(Calendar.MILLISECOND, 0)
                 }
 
-                // If prayer time today has passed, schedule for tomorrow at the same time
                 if (prayerCal.timeInMillis <= now.timeInMillis) {
                     prayerCal.add(Calendar.DAY_OF_YEAR, 1)
                 }
@@ -93,12 +119,10 @@ class NotificationScheduler(private val context: Context) {
                             pendingIntent
                         )
                     }
-                    Log.d(TAG, "Scheduled Adhan Alarm for $prayerName (${settings.notificationSoundType}) at ${prayerCal.time}")
                 } catch (e: Exception) {
                     Log.e(TAG, "Error scheduling alarm for $prayerName: ${e.message}")
                 }
 
-                // Pre-Prayer Reminder if enabled
                 if (settings.isPrePrayerReminderEnabled) {
                     val preCal = (prayerCal.clone() as Calendar).apply {
                         add(Calendar.MINUTE, -settings.prePrayerMinutes)
@@ -127,6 +151,156 @@ class NotificationScheduler(private val context: Context) {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    @SuppressLint("ScheduleExactAlarm")
+    private fun scheduleIslamicHolidayReminders(settings: AppSettings) {
+        val today = LocalDate.now()
+        for (i in 0..60) {
+            val checkDate = today.plusDays(i.toLong())
+            val eventTitle = HijriCalendarUtils.getIslamicEventForDate(checkDate)
+            if (eventTitle != null) {
+                val cal = Calendar.getInstance().apply {
+                    set(Calendar.YEAR, checkDate.year)
+                    set(Calendar.MONTH, checkDate.monthValue - 1)
+                    set(Calendar.DAY_OF_MONTH, checkDate.dayOfMonth)
+                    set(Calendar.HOUR_OF_DAY, settings.islamicHolidayReminderHour)
+                    set(Calendar.MINUTE, settings.islamicHolidayReminderMinute)
+                    set(Calendar.SECOND, 0)
+                }
+                if (cal.timeInMillis > System.currentTimeMillis()) {
+                    val intent = Intent(context, SpecialReminderReceiver::class.java).apply {
+                        putExtra("EXTRA_TITLE", "✨ $eventTitle")
+                        putExtra("EXTRA_MESSAGE", HijriCalendarUtils.getIslamicEventDescription(eventTitle))
+                        putExtra("EXTRA_NOTIF_ID", 50000 + i)
+                    }
+                    val pi = PendingIntent.getBroadcast(context, 50000 + i, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    try {
+                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                    } catch (e: Exception) { }
+                }
+            }
+        }
+    }
+
+    @SuppressLint("ScheduleExactAlarm")
+    private fun scheduleSunnahFastingReminders(settings: AppSettings) {
+        val today = LocalDate.now()
+        for (i in 0..14) {
+            val checkDate = today.plusDays(i.toLong())
+            val dayOfWeek = checkDate.dayOfWeek
+            val isMondayEve = (dayOfWeek == DayOfWeek.SUNDAY && settings.isMondayFastReminderEnabled)
+            val isThursdayEve = (dayOfWeek == DayOfWeek.WEDNESDAY && settings.isThursdayFastReminderEnabled)
+
+            if (isMondayEve || isThursdayEve) {
+                val fastDayName = if (isMondayEve) "Senin" else "Kamis"
+                val cal = Calendar.getInstance().apply {
+                    set(Calendar.YEAR, checkDate.year)
+                    set(Calendar.MONTH, checkDate.monthValue - 1)
+                    set(Calendar.DAY_OF_MONTH, checkDate.dayOfMonth)
+                    set(Calendar.HOUR_OF_DAY, settings.fastingReminderHour)
+                    set(Calendar.MINUTE, settings.fastingReminderMinute)
+                    set(Calendar.SECOND, 0)
+                }
+                if (cal.timeInMillis > System.currentTimeMillis()) {
+                    val intent = Intent(context, SpecialReminderReceiver::class.java).apply {
+                        putExtra("EXTRA_TITLE", "🌙 Pengingat Puasa Sunnah $fastDayName")
+                        putExtra("EXTRA_MESSAGE", "Besok adalah hari puasa sunnah $fastDayName. Jangan lupa sahur dan berniat puasa sunnah.")
+                        putExtra("EXTRA_NOTIF_ID", 60000 + i)
+                    }
+                    val pi = PendingIntent.getBroadcast(context, 60000 + i, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    try {
+                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                    } catch (e: Exception) { }
+                }
+            }
+        }
+    }
+
+    @SuppressLint("ScheduleExactAlarm")
+    private fun scheduleFridayBlessingReminders(settings: AppSettings) {
+        val today = LocalDate.now()
+        for (i in 0..14) {
+            val checkDate = today.plusDays(i.toLong())
+            if (checkDate.dayOfWeek == DayOfWeek.FRIDAY) {
+                val cal = Calendar.getInstance().apply {
+                    set(Calendar.YEAR, checkDate.year)
+                    set(Calendar.MONTH, checkDate.monthValue - 1)
+                    set(Calendar.DAY_OF_MONTH, checkDate.dayOfMonth)
+                    set(Calendar.HOUR_OF_DAY, settings.fridayReminderHour)
+                    set(Calendar.MINUTE, settings.fridayReminderMinute)
+                    set(Calendar.SECOND, 0)
+                }
+                if (cal.timeInMillis > System.currentTimeMillis()) {
+                    val intent = Intent(context, SpecialReminderReceiver::class.java).apply {
+                        putExtra("EXTRA_TITLE", "Jumat Berkah 🌙")
+                        putExtra("EXTRA_MESSAGE", "Jangan lupa membaca Surah Al-Kahfi dan memperbanyak shalawat kepada Nabi Muhammad SAW. Semoga Jumatmu penuh berkah.")
+                        putExtra("EXTRA_NOTIF_ID", 70000 + i)
+                    }
+                    val pi = PendingIntent.getBroadcast(context, 70000 + i, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    try {
+                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                    } catch (e: Exception) { }
+                }
+            }
+        }
+    }
+
+    @SuppressLint("ScheduleExactAlarm")
+    private fun scheduleSahurAndIftarReminders(schedule: DailyPrayerSchedule, settings: AppSettings) {
+        val imsakItem = schedule.prayerList.find { it.name.equals("Imsak", ignoreCase = true) } ?: schedule.prayerList.find { it.name.equals("Subuh", ignoreCase = true) }
+        val maghribItem = schedule.prayerList.find { it.name.equals("Maghrib", ignoreCase = true) }
+
+        if (settings.isSahurReminderEnabled && imsakItem != null) {
+            val parts = imsakItem.time.replace(" WIB", "").replace(" WITA", "").replace(" WIT", "").trim().split(":")
+            if (parts.size == 2) {
+                val h = parts[0].toIntOrNull() ?: 4
+                val m = parts[1].toIntOrNull() ?: 30
+                val cal = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, h)
+                    set(Calendar.MINUTE, m)
+                    set(Calendar.SECOND, 0)
+                    add(Calendar.MINUTE, -settings.sahurMinutesBefore)
+                }
+                if (cal.timeInMillis <= System.currentTimeMillis()) {
+                    cal.add(Calendar.DAY_OF_YEAR, 1)
+                }
+                val intent = Intent(context, SpecialReminderReceiver::class.java).apply {
+                    putExtra("EXTRA_TITLE", "Waktu Sahur 🌙")
+                    putExtra("EXTRA_MESSAGE", "Jangan lupa sahur untuk mempersiapkan puasa hari ini (${settings.sahurMinutesBefore} menit lagi menuju Imsak/Subuh). Semoga puasamu dimudahkan.")
+                    putExtra("EXTRA_NOTIF_ID", 80001)
+                }
+                val pi = PendingIntent.getBroadcast(context, 80001, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                try {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                } catch (e: Exception) { }
+            }
+        }
+
+        if (settings.isIftarReminderEnabled && maghribItem != null) {
+            val parts = maghribItem.time.replace(" WIB", "").replace(" WITA", "").replace(" WIT", "").trim().split(":")
+            if (parts.size == 2) {
+                val h = parts[0].toIntOrNull() ?: 18
+                val m = parts[1].toIntOrNull() ?: 0
+                val cal = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, h)
+                    set(Calendar.MINUTE, m)
+                    set(Calendar.SECOND, 0)
+                }
+                if (cal.timeInMillis <= System.currentTimeMillis()) {
+                    cal.add(Calendar.DAY_OF_YEAR, 1)
+                }
+                val intent = Intent(context, SpecialReminderReceiver::class.java).apply {
+                    putExtra("EXTRA_TITLE", "Waktu Berbuka 🌅")
+                    putExtra("EXTRA_MESSAGE", "Alhamdulillah, waktu berbuka puasa telah tiba. Selamat berbuka puasa.")
+                    putExtra("EXTRA_NOTIF_ID", 80002)
+                }
+                val pi = PendingIntent.getBroadcast(context, 80002, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                try {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+                } catch (e: Exception) { }
             }
         }
     }

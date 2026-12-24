@@ -35,6 +35,12 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.NightsStay
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.WbTwilight
+import java.util.Locale
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -292,6 +298,172 @@ fun NotificationSettingsScreen(
                         icon = Icons.AutoMirrored.Filled.VolumeUp,
                         checked = settings.isTasbihVibrationEnabled,
                         onCheckedChange = { viewModel.toggleTasbihVibration(it) }
+                    )
+                }
+            }
+
+            // Section 2: Hari Besar Islam
+            item {
+                PixelSectionHeader("Hari Besar Islam")
+
+                PixelPreferenceGroup {
+                    PixelSwitchPreference(
+                        title = "Pengingat Hari Besar Islam",
+                        subtitle = "Tahun Baru Islam, Asyura, Maulid Nabi, Isra Mikraj, Nisfu Sya'ban, Ramadan, Nuzulul Qur'an, Idul Fitri, Arafah, Idul Adha, Tasyrik",
+                        icon = Icons.Default.DateRange,
+                        checked = settings.isIslamicHolidayReminderEnabled,
+                        onCheckedChange = { viewModel.toggleIslamicHolidayReminder(it) }
+                    )
+
+                    if (settings.isIslamicHolidayReminderEnabled) {
+                        PixelPreferenceDivider()
+                        val timeStr = String.format(Locale.getDefault(), "%02d:%02d", settings.islamicHolidayReminderHour, settings.islamicHolidayReminderMinute)
+                        PixelPreferenceItem(
+                            title = "Waktu Notifikasi Hari Besar",
+                            subtitle = "Jam pengingat dikirim pada hari tersebut",
+                            trailingText = timeStr,
+                            onClick = {
+                                android.app.TimePickerDialog(
+                                    context,
+                                    { _, h, m -> viewModel.updateIslamicHolidayReminderTime(h, m) },
+                                    settings.islamicHolidayReminderHour,
+                                    settings.islamicHolidayReminderMinute,
+                                    true
+                                ).show()
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Section 3: Puasa Sunnah
+            item {
+                PixelSectionHeader("Puasa Sunnah")
+
+                PixelPreferenceGroup {
+                    PixelSwitchPreference(
+                        title = "Pengingat Puasa Senin",
+                        subtitle = "Ingatkan malam sebelum hari Senin",
+                        icon = Icons.Default.NightsStay,
+                        checked = settings.isMondayFastReminderEnabled,
+                        onCheckedChange = { viewModel.toggleMondayFastReminder(it) }
+                    )
+
+                    PixelPreferenceDivider()
+
+                    PixelSwitchPreference(
+                        title = "Pengingat Puasa Kamis",
+                        subtitle = "Ingatkan malam sebelum hari Kamis",
+                        icon = Icons.Default.NightsStay,
+                        checked = settings.isThursdayFastReminderEnabled,
+                        onCheckedChange = { viewModel.toggleThursdayFastReminder(it) }
+                    )
+
+                    if (settings.isMondayFastReminderEnabled || settings.isThursdayFastReminderEnabled) {
+                        PixelPreferenceDivider()
+                        val timeStr = String.format(Locale.getDefault(), "%02d:%02d", settings.fastingReminderHour, settings.fastingReminderMinute)
+                        PixelPreferenceItem(
+                            title = "Waktu Pengingat Malam Sebelum",
+                            subtitle = "Jam notifikasi persiapan puasa sunnah",
+                            trailingText = timeStr,
+                            onClick = {
+                                android.app.TimePickerDialog(
+                                    context,
+                                    { _, h, m -> viewModel.updateFastingReminderTime(h, m) },
+                                    settings.fastingReminderHour,
+                                    settings.fastingReminderMinute,
+                                    true
+                                ).show()
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Section 4: Jumat Berkah
+            item {
+                PixelSectionHeader("Jumat Berkah")
+
+                PixelPreferenceGroup {
+                    PixelSwitchPreference(
+                        title = "Jumat Berkah (Al-Kahfi & Shalawat)",
+                        subtitle = "Ingatkan membaca Surah Al-Kahfi dan shalawat setiap hari Jumat",
+                        icon = Icons.Default.Star,
+                        checked = settings.isFridayBlessingReminderEnabled,
+                        onCheckedChange = { viewModel.toggleFridayBlessingReminder(it) }
+                    )
+
+                    if (settings.isFridayBlessingReminderEnabled) {
+                        PixelPreferenceDivider()
+                        val timeStr = String.format(Locale.getDefault(), "%02d:%02d", settings.fridayReminderHour, settings.fridayReminderMinute)
+                        PixelPreferenceItem(
+                            title = "Waktu Pengingat Jumat",
+                            subtitle = "Jam pengingat Jumat Berkah",
+                            trailingText = timeStr,
+                            onClick = {
+                                android.app.TimePickerDialog(
+                                    context,
+                                    { _, h, m -> viewModel.updateFridayReminderTime(h, m) },
+                                    settings.fridayReminderHour,
+                                    settings.fridayReminderMinute,
+                                    true
+                                ).show()
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Section 5: Pengingat Puasa (Sahur & Berbuka)
+            item {
+                PixelSectionHeader("Pengingat Puasa")
+
+                PixelPreferenceGroup {
+                    PixelSwitchPreference(
+                        title = "Pengingat Sahur",
+                        subtitle = "Ingatkan sahur menjelang waktu Imsak atau Subuh",
+                        icon = Icons.Default.Restaurant,
+                        checked = settings.isSahurReminderEnabled,
+                        onCheckedChange = { viewModel.toggleSahurReminder(it) }
+                    )
+
+                    if (settings.isSahurReminderEnabled) {
+                        PixelPreferenceDivider()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 12.dp)
+                        ) {
+                            Text(
+                                text = "Waktu Sebelum Imsak/Subuh",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            val sahurOptions = listOf(15, 30, 45, 60)
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                items(sahurOptions) { mins ->
+                                    val isSelected = settings.sahurMinutesBefore == mins
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = { viewModel.updateSahurMinutesBefore(mins) },
+                                        label = { Text("$mins Menit") },
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    PixelPreferenceDivider()
+
+                    PixelSwitchPreference(
+                        title = "Pengingat Berbuka Puasa",
+                        subtitle = "Ingatkan tepat saat waktu Maghrib tiba",
+                        icon = Icons.Default.WbTwilight,
+                        checked = settings.isIftarReminderEnabled,
+                        onCheckedChange = { viewModel.toggleIftarReminder(it) }
                     )
                 }
             }
