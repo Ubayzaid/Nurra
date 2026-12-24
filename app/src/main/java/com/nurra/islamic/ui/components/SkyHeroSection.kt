@@ -12,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -140,13 +142,35 @@ fun SkyHeroSection(
     // Determine current Sky Phase from real prayer times or override
     val skyPhase = overrideSkyPhase ?: calculateSkyPhaseFromSchedule(prayerSchedule)
 
+    // Detect theme mode for optimal contrast on Light vs Dark/AMOLED modes
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
+    // Theme-adjusted colors for text and UI elements over SkyHero background
+    val topPillBgColor = if (isDarkTheme) Color.Black.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.75f)
+    val topPillContentColor = if (isDarkTheme) Color.White else MaterialTheme.colorScheme.onSurface
+
+    val timerTitleColor = if (isDarkTheme) Color.White.copy(alpha = 0.90f) else MaterialTheme.colorScheme.onSurface
+    val timerNumberColor = if (isDarkTheme) Color.White else MaterialTheme.colorScheme.onSurface
+    val timerUnitColor = if (isDarkTheme) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+
+    val cardBgColor = if (isDarkTheme) Color.Black.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.85f)
+    val cardBorderColor = if (isDarkTheme) Color.White.copy(alpha = 0.30f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+    val cardIconTint = if (isDarkTheme) Color.White else MaterialTheme.colorScheme.primary
+    val cardPrayerNameColor = if (isDarkTheme) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val cardPrayerTimeColor = if (isDarkTheme) Color.White else MaterialTheme.colorScheme.onSurface
+
+    val prevPrayerTextColor = if (isDarkTheme) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val nextPrayerTextColor = if (isDarkTheme) Color.White else MaterialTheme.colorScheme.onSurface
+    val progressTrackColor = if (isDarkTheme) Color.White.copy(alpha = 0.30f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.20f)
+    val progressIndicatorColor = if (isDarkTheme) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
+
     // Fixed deterministic star distribution (35 stars)
     val stars = remember {
         val r = Random(1337)
         List(35) { index ->
             StarData(
                 xRatio = r.nextFloat(),
-                yRatio = r.nextFloat() * 0.85f,
+                yRatio = 0.10f + r.nextFloat() * 0.75f,
                 baseRadiusDp = 1.2f + r.nextFloat() * 2.2f,
                 phaseOffset = r.nextFloat() * 6.28f,
                 speedFactor = 0.8f + r.nextFloat() * 1.5f,
@@ -239,8 +263,12 @@ fun SkyHeroSection(
     val middleColor by animateColorAsState(targetValue = targetMiddleColor, animationSpec = tween(1400), label = "MidSkyColor")
     val bottomColor by animateColorAsState(targetValue = targetBottomColor, animationSpec = tween(1400), label = "BotSkyColor")
 
+    // Smooth gradient transition dissolving to transparent at the bottom edge
     val skyGradient = Brush.verticalGradient(
-        colors = listOf(topColor, middleColor, bottomColor)
+        0.0f to topColor,
+        0.40f to middleColor,
+        0.78f to bottomColor,
+        1.0f to Color.Transparent
     )
 
     val starVisibilityFactor = when (skyPhase) {
@@ -307,7 +335,7 @@ fun SkyHeroSection(
                 if (skyPhase == SkyPhase.MAGHRIB_ISYA && shootingStarProgress in 0.15f..0.32f) {
                     val progressLocal = (shootingStarProgress - 0.15f) / 0.17f
                     val startX = w * 0.85f - progressLocal * (w * 0.45f)
-                    val startY = h * 0.08f + progressLocal * (h * 0.20f)
+                    val startY = h * 0.15f + progressLocal * (h * 0.20f)
                     val streakLength = 65.dp.toPx()
                     val streakAlpha = (sin(progressLocal * 3.14159f) * starVisibilityFactor).coerceIn(0f, 0.85f)
 
@@ -322,8 +350,8 @@ fun SkyHeroSection(
                 }
             }
 
-            // 2. Draw Sun / Moon Celestial Object in Middle Zone Sky Space (Y = 85.dp to sit in open sky!)
-            val celestialY = 85.dp.toPx() + celestialFloatDp.dp.toPx()
+            // 2. Draw Sun / Moon Celestial Object in Middle Zone Sky Space (Y = 145.dp to sit lower in open sky!)
+            val celestialY = 145.dp.toPx() + celestialFloatDp.dp.toPx()
 
             when (skyPhase) {
                 SkyPhase.SUBUH_FAJAR -> {
@@ -398,18 +426,18 @@ fun SkyHeroSection(
             val driftX1 = (cloudDriftRatio * (w + 160.dp.toPx())) - 80.dp.toPx()
             val driftX2 = ((cloudDriftRatio + 0.5f) % 1.0f * (w + 160.dp.toPx())) - 80.dp.toPx()
 
-            // Cloud 1 in Middle Sky Space (Y = 75dp)
+            // Cloud 1 in Middle Sky Space (Y = 132dp)
             drawFluffyCloud(
                 centerX = driftX1,
-                centerY = 75.dp.toPx(),
+                centerY = 132.dp.toPx(),
                 scale = 1.0f,
                 cloudColor = cloudColor
             )
 
-            // Cloud 2 in Middle Sky Space (Y = 110dp)
+            // Cloud 2 in Middle Sky Space (Y = 155dp)
             drawFluffyCloud(
                 centerX = driftX2,
-                centerY = 110.dp.toPx(),
+                centerY = 155.dp.toPx(),
                 scale = 0.80f,
                 cloudColor = cloudColor.copy(alpha = cloudColor.alpha * 0.75f)
             )
@@ -421,7 +449,7 @@ fun SkyHeroSection(
                 .fillMaxWidth()
                 .statusBarsPadding()
                 .padding(horizontal = 20.dp)
-                .padding(top = 10.dp, bottom = 24.dp)
+                .padding(top = 10.dp, bottom = 16.dp)
         ) {
             // ZONE 1: TOP BAR ROW (Location, Qibla, Settings)
             Row(
@@ -433,8 +461,8 @@ fun SkyHeroSection(
                 Surface(
                     onClick = onLocationClick,
                     shape = RoundedCornerShape(18.dp),
-                    color = Color.Black.copy(alpha = 0.30f),
-                    contentColor = Color.White
+                    color = topPillBgColor,
+                    contentColor = topPillContentColor
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
@@ -443,7 +471,7 @@ fun SkyHeroSection(
                         Icon(
                             imageVector = Icons.Default.LocationOn,
                             contentDescription = "Lokasi",
-                            tint = Color.White,
+                            tint = topPillContentColor,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -451,7 +479,7 @@ fun SkyHeroSection(
                             text = prayerSchedule?.location?.cityName ?: "Jakarta",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = topPillContentColor,
                             maxLines = 1
                         )
                     }
@@ -466,15 +494,15 @@ fun SkyHeroSection(
                     Surface(
                         onClick = onCalendarClick,
                         shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.30f),
-                        contentColor = Color.White,
+                        color = topPillBgColor,
+                        contentColor = topPillContentColor,
                         modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Today,
                                 contentDescription = "Kalender Islam",
-                                tint = Color.White,
+                                tint = topPillContentColor,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -484,15 +512,15 @@ fun SkyHeroSection(
                     Surface(
                         onClick = onQiblaClick,
                         shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.30f),
-                        contentColor = Color.White,
+                        color = topPillBgColor,
+                        contentColor = topPillContentColor,
                         modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Explore,
                                 contentDescription = "Kompas Kiblat",
-                                tint = Color.White,
+                                tint = topPillContentColor,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -502,15 +530,15 @@ fun SkyHeroSection(
                     Surface(
                         onClick = onSettingsClick,
                         shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.30f),
-                        contentColor = Color.White,
+                        color = topPillBgColor,
+                        contentColor = topPillContentColor,
                         modifier = Modifier.size(36.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
                                 contentDescription = "Setelan",
-                                tint = Color.White,
+                                tint = topPillContentColor,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -531,7 +559,7 @@ fun SkyHeroSection(
                     Text(
                         text = "${liveCountdown.nextPrayerName} Dalam",
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.90f),
+                        color = timerTitleColor,
                         fontWeight = FontWeight.SemiBold
                     )
 
@@ -546,55 +574,55 @@ fun SkyHeroSection(
                             text = liveCountdown.hoursFormatted,
                             fontSize = 32.sp,
                             fontWeight = FontWeight.Black,
-                            color = Color.White,
+                            color = timerNumberColor,
                             lineHeight = 34.sp
                         )
                         Text(
                             text = "j ",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = timerUnitColor,
                             modifier = Modifier.padding(bottom = 2.dp)
                         )
                         Text(
                             text = liveCountdown.minutesFormatted,
                             fontSize = 32.sp,
                             fontWeight = FontWeight.Black,
-                            color = Color.White,
+                            color = timerNumberColor,
                             lineHeight = 34.sp
                         )
                         Text(
                             text = "m ",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = timerUnitColor,
                             modifier = Modifier.padding(bottom = 2.dp)
                         )
                         Text(
                             text = liveCountdown.secondsFormatted,
                             fontSize = 32.sp,
                             fontWeight = FontWeight.Black,
-                            color = Color.White,
+                            color = timerNumberColor,
                             lineHeight = 34.sp
                         )
                         Text(
                             text = "d",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = timerUnitColor,
                             modifier = Modifier.padding(bottom = 2.dp)
                         )
                     }
                 }
 
-                // Next Prayer Time Display Box
+                // Next Prayer Time Display Box (Transparent Glassmorphism)
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color.Black.copy(alpha = 0.30f),
-                    contentColor = Color.White,
+                    color = cardBgColor,
+                    contentColor = cardPrayerTimeColor,
                     modifier = Modifier.border(
                         width = 1.dp,
-                        color = Color.White.copy(alpha = 0.30f),
+                        color = cardBorderColor,
                         shape = RoundedCornerShape(16.dp)
                     )
                 ) {
@@ -605,7 +633,7 @@ fun SkyHeroSection(
                         Icon(
                             imageVector = Icons.Default.Mosque,
                             contentDescription = null,
-                            tint = Color.White,
+                            tint = cardIconTint,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
@@ -614,13 +642,13 @@ fun SkyHeroSection(
                                 text = liveCountdown.nextPrayerName,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontSize = 10.sp,
-                                color = Color.White.copy(alpha = 0.85f)
+                                color = cardPrayerNameColor
                             )
                             Text(
                                 text = liveCountdown.nextPrayerTime,
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Black,
-                                color = Color.White
+                                color = cardPrayerTimeColor
                             )
                         }
                     }
@@ -638,12 +666,12 @@ fun SkyHeroSection(
                     Text(
                         text = "${liveCountdown.prevPrayerName} ${liveCountdown.prevPrayerTime.replace(" WIB", "")}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.85f)
+                        color = prevPrayerTextColor
                     )
                     Text(
                         text = "${liveCountdown.nextPrayerName} ${liveCountdown.nextPrayerTime.replace(" WIB", "")}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
+                        color = nextPrayerTextColor,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -656,8 +684,8 @@ fun SkyHeroSection(
                         .fillMaxWidth()
                         .height(6.dp)
                         .clip(RoundedCornerShape(3.dp)),
-                    color = MaterialTheme.colorScheme.secondary,
-                    trackColor = Color.White.copy(alpha = 0.30f)
+                    color = progressIndicatorColor,
+                    trackColor = progressTrackColor
                 )
             }
 

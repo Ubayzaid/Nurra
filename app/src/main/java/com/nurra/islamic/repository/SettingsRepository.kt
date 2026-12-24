@@ -59,7 +59,21 @@ data class AppSettings(
     val lastUpdateCheckTimestamp: Long = 0L,
     val isAutoCheckUpdateEnabled: Boolean = true,
     val isUpdateNotificationEnabled: Boolean = true,
-    val includeBetaReleases: Boolean = true
+    val includeBetaReleases: Boolean = true,
+    val isIslamicHolidayReminderEnabled: Boolean = true,
+    val islamicHolidayReminderHour: Int = 7,
+    val islamicHolidayReminderMinute: Int = 0,
+    val isMondayFastReminderEnabled: Boolean = true,
+    val isThursdayFastReminderEnabled: Boolean = true,
+    val fastingReminderHour: Int = 20,
+    val fastingReminderMinute: Int = 0,
+    val isFridayBlessingReminderEnabled: Boolean = true,
+    val fridayReminderHour: Int = 8,
+    val fridayReminderMinute: Int = 0,
+    val isSahurReminderEnabled: Boolean = true,
+    val sahurMinutesBefore: Int = 30,
+    val isIftarReminderEnabled: Boolean = true,
+    val isNextAdhanOngoingNotifEnabled: Boolean = true
 )
 
 interface SettingsRepository {
@@ -86,6 +100,17 @@ interface SettingsRepository {
     fun toggleAutoCheckUpdate(enabled: Boolean)
     fun toggleUpdateNotification(enabled: Boolean)
     fun toggleIncludeBetaReleases(enabled: Boolean)
+    fun toggleIslamicHolidayReminder(enabled: Boolean)
+    fun updateIslamicHolidayReminderTime(hour: Int, minute: Int)
+    fun toggleMondayFastReminder(enabled: Boolean)
+    fun toggleThursdayFastReminder(enabled: Boolean)
+    fun updateFastingReminderTime(hour: Int, minute: Int)
+    fun toggleFridayBlessingReminder(enabled: Boolean)
+    fun updateFridayReminderTime(hour: Int, minute: Int)
+    fun toggleSahurReminder(enabled: Boolean)
+    fun updateSahurMinutesBefore(minutes: Int)
+    fun toggleIftarReminder(enabled: Boolean)
+    fun toggleNextAdhanOngoingNotif(enabled: Boolean)
 }
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "nurra_settings")
@@ -127,6 +152,24 @@ class LocalSettingsRepository(
     private val KEY_AUTO_CHECK_UPDATE = booleanPreferencesKey("auto_check_update")
     private val KEY_UPDATE_NOTIF = booleanPreferencesKey("update_notif")
     private val KEY_INCLUDE_BETA = booleanPreferencesKey("include_beta")
+
+    private val KEY_ISLAMIC_HOLIDAY_NOTIF = booleanPreferencesKey("islamic_holiday_notif")
+    private val KEY_ISLAMIC_HOLIDAY_HOUR = intPreferencesKey("islamic_holiday_hour")
+    private val KEY_ISLAMIC_HOLIDAY_MINUTE = intPreferencesKey("islamic_holiday_minute")
+
+    private val KEY_MONDAY_FAST_NOTIF = booleanPreferencesKey("monday_fast_notif")
+    private val KEY_THURSDAY_FAST_NOTIF = booleanPreferencesKey("thursday_fast_notif")
+    private val KEY_FASTING_REMINDER_HOUR = intPreferencesKey("fasting_reminder_hour")
+    private val KEY_FASTING_REMINDER_MINUTE = intPreferencesKey("fasting_reminder_minute")
+
+    private val KEY_FRIDAY_BLESSING_NOTIF = booleanPreferencesKey("friday_blessing_notif")
+    private val KEY_FRIDAY_REMINDER_HOUR = intPreferencesKey("friday_reminder_hour")
+    private val KEY_FRIDAY_REMINDER_MINUTE = intPreferencesKey("friday_reminder_minute")
+
+    private val KEY_SAHUR_NOTIF = booleanPreferencesKey("sahur_notif")
+    private val KEY_SAHUR_MINUTES_BEFORE = intPreferencesKey("sahur_minutes_before")
+    private val KEY_IFTAR_NOTIF = booleanPreferencesKey("iftar_notif")
+    private val KEY_NEXT_ADHAN_ONGOING_NOTIF = booleanPreferencesKey("next_adhan_ongoing_notif")
 
     private val inMemorySettings = MutableStateFlow(AppSettings())
 
@@ -176,7 +219,21 @@ class LocalSettingsRepository(
                 lastUpdateCheckTimestamp = prefs[KEY_LAST_UPDATE_CHECK_TIMESTAMP] ?: 0L,
                 isAutoCheckUpdateEnabled = prefs[KEY_AUTO_CHECK_UPDATE] ?: true,
                 isUpdateNotificationEnabled = prefs[KEY_UPDATE_NOTIF] ?: true,
-                includeBetaReleases = prefs[KEY_INCLUDE_BETA] ?: true
+                includeBetaReleases = prefs[KEY_INCLUDE_BETA] ?: true,
+                isIslamicHolidayReminderEnabled = prefs[KEY_ISLAMIC_HOLIDAY_NOTIF] ?: true,
+                islamicHolidayReminderHour = prefs[KEY_ISLAMIC_HOLIDAY_HOUR] ?: 7,
+                islamicHolidayReminderMinute = prefs[KEY_ISLAMIC_HOLIDAY_MINUTE] ?: 0,
+                isMondayFastReminderEnabled = prefs[KEY_MONDAY_FAST_NOTIF] ?: true,
+                isThursdayFastReminderEnabled = prefs[KEY_THURSDAY_FAST_NOTIF] ?: true,
+                fastingReminderHour = prefs[KEY_FASTING_REMINDER_HOUR] ?: 20,
+                fastingReminderMinute = prefs[KEY_FASTING_REMINDER_MINUTE] ?: 0,
+                isFridayBlessingReminderEnabled = prefs[KEY_FRIDAY_BLESSING_NOTIF] ?: true,
+                fridayReminderHour = prefs[KEY_FRIDAY_REMINDER_HOUR] ?: 8,
+                fridayReminderMinute = prefs[KEY_FRIDAY_REMINDER_MINUTE] ?: 0,
+                isSahurReminderEnabled = prefs[KEY_SAHUR_NOTIF] ?: true,
+                sahurMinutesBefore = prefs[KEY_SAHUR_MINUTES_BEFORE] ?: 30,
+                isIftarReminderEnabled = prefs[KEY_IFTAR_NOTIF] ?: true,
+                isNextAdhanOngoingNotifEnabled = prefs[KEY_NEXT_ADHAN_ONGOING_NOTIF] ?: true
             )
         }
     }
@@ -447,5 +504,71 @@ class LocalSettingsRepository(
         } else {
             inMemorySettings.value = inMemorySettings.value.copy(includeBetaReleases = enabled)
         }
+    }
+
+    override fun toggleIslamicHolidayReminder(enabled: Boolean) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_ISLAMIC_HOLIDAY_NOTIF] = enabled } }
+        } else { inMemorySettings.value = inMemorySettings.value.copy(isIslamicHolidayReminderEnabled = enabled) }
+    }
+
+    override fun updateIslamicHolidayReminderTime(hour: Int, minute: Int) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_ISLAMIC_HOLIDAY_HOUR] = hour; it[KEY_ISLAMIC_HOLIDAY_MINUTE] = minute } }
+        } else { inMemorySettings.value = inMemorySettings.value.copy(islamicHolidayReminderHour = hour, islamicHolidayReminderMinute = minute) }
+    }
+
+    override fun toggleMondayFastReminder(enabled: Boolean) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_MONDAY_FAST_NOTIF] = enabled } }
+        } else { inMemorySettings.value = inMemorySettings.value.copy(isMondayFastReminderEnabled = enabled) }
+    }
+
+    override fun toggleThursdayFastReminder(enabled: Boolean) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_THURSDAY_FAST_NOTIF] = enabled } }
+        } else { inMemorySettings.value = inMemorySettings.value.copy(isThursdayFastReminderEnabled = enabled) }
+    }
+
+    override fun updateFastingReminderTime(hour: Int, minute: Int) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_FASTING_REMINDER_HOUR] = hour; it[KEY_FASTING_REMINDER_MINUTE] = minute } }
+        } else { inMemorySettings.value = inMemorySettings.value.copy(fastingReminderHour = hour, fastingReminderMinute = minute) }
+    }
+
+    override fun toggleFridayBlessingReminder(enabled: Boolean) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_FRIDAY_BLESSING_NOTIF] = enabled } }
+        } else { inMemorySettings.value = inMemorySettings.value.copy(isFridayBlessingReminderEnabled = enabled) }
+    }
+
+    override fun updateFridayReminderTime(hour: Int, minute: Int) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_FRIDAY_REMINDER_HOUR] = hour; it[KEY_FRIDAY_REMINDER_MINUTE] = minute } }
+        } else { inMemorySettings.value = inMemorySettings.value.copy(fridayReminderHour = hour, fridayReminderMinute = minute) }
+    }
+
+    override fun toggleSahurReminder(enabled: Boolean) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_SAHUR_NOTIF] = enabled } }
+        } else { inMemorySettings.value = inMemorySettings.value.copy(isSahurReminderEnabled = enabled) }
+    }
+
+    override fun updateSahurMinutesBefore(minutes: Int) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_SAHUR_MINUTES_BEFORE] = minutes } }
+        } else { inMemorySettings.value = inMemorySettings.value.copy(sahurMinutesBefore = minutes) }
+    }
+
+    override fun toggleIftarReminder(enabled: Boolean) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_IFTAR_NOTIF] = enabled } }
+        } else { inMemorySettings.value = inMemorySettings.value.copy(isIftarReminderEnabled = enabled) }
+    }
+
+    override fun toggleNextAdhanOngoingNotif(enabled: Boolean) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_NEXT_ADHAN_ONGOING_NOTIF] = enabled } }
+        } else { inMemorySettings.value = inMemorySettings.value.copy(isNextAdhanOngoingNotifEnabled = enabled) }
     }
 }

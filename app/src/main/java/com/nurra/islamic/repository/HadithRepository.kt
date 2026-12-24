@@ -26,24 +26,60 @@ interface HadithRepository {
 
 fun cleanHadithText(text: String?): String {
     if (text.isNullOrBlank()) return ""
-    return text
-        .replace("&gt;&gt;", "")
-        .replace("&gt;", "")
-        .replace("&lt;&lt;", "")
-        .replace("&lt;", "")
-        .replace(">>", "")
-        .replace("<<", "")
-        .replace("&quot;", "\"")
+
+    var cleaned = text
+
+    // 1. Decode HTML entities and line breaks
+    cleaned = cleaned
         .replace("&amp;", "&")
-        .replace("&nbsp;", " ")
+        .replace("&quot;", "\"")
         .replace("&#39;", "'")
         .replace("&apos;", "'")
-        .replace("\r\n", "\n")
-        .replace("\r", "\n")
+        .replace("&nbsp;", " ")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&laquo;", "«")
+        .replace("&raquo;", "»")
+        .replace("&lsaquo;", "‹")
+        .replace("&rsaquo;", "›")
         .replace("<br>", "\n")
         .replace("<br/>", "\n")
         .replace("<br />", "\n")
+        .replace("\r\n", "\n")
+        .replace("\r", "\n")
+
+    // 2. Remove guillemets and quotation markup symbols («, », ‹, ›, <<, >>)
+    cleaned = cleaned
+        .replace("«", "")
+        .replace("»", "")
+        .replace("‹", "")
+        .replace("›", "")
+        .replace("<<", "")
+        .replace(">>", "")
+
+    // 3. Remove zero-width and invisible control characters that break Arabic font rendering & harakat anchoring
+    // \u200C: Zero-Width Non-Joiner (ZWNJ) - breaks cursive Arabic joining & causes harakat detachment
+    // \u200D: Zero-Width Joiner (ZWJ)
+    // \u200E: Left-to-Right Mark (LRM)
+    // \u200F: Right-to-Left Mark (RLM)
+    // \uFEFF: Byte Order Mark / Zero-Width No-Break Space
+    // \u00AD: Soft Hyphen
+    cleaned = cleaned
+        .replace("\u200C", "")
+        .replace("\u200D", "")
+        .replace("\u200E", "")
+        .replace("\u200F", "")
+        .replace("\uFEFF", "")
+        .replace("\u00AD", "")
+        .replace("\u00A0", " ")
+
+    // 4. Normalize multiple whitespace and newlines while preserving all Arabic characters and harakat
+    cleaned = cleaned
+        .replace(Regex("[ \\t]+"), " ")
+        .replace(Regex("\\n{3,}"), "\n\n")
         .trim()
+
+    return cleaned
 }
 
 fun Hadith.sanitized(): Hadith {

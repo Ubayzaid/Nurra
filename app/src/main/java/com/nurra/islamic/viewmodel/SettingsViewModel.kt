@@ -96,4 +96,48 @@ class SettingsViewModel(
     fun toggleIncludeBetaReleases(enabled: Boolean) {
         repository.toggleIncludeBetaReleases(enabled)
     }
+
+    fun toggleIslamicHolidayReminder(enabled: Boolean) {
+        repository.toggleIslamicHolidayReminder(enabled)
+    }
+
+    fun updateIslamicHolidayReminderTime(hour: Int, minute: Int) {
+        repository.updateIslamicHolidayReminderTime(hour, minute)
+    }
+
+    fun toggleMondayFastReminder(enabled: Boolean) {
+        repository.toggleMondayFastReminder(enabled)
+    }
+
+    fun toggleThursdayFastReminder(enabled: Boolean) {
+        repository.toggleThursdayFastReminder(enabled)
+    }
+
+    fun updateFastingReminderTime(hour: Int, minute: Int) {
+        repository.updateFastingReminderTime(hour, minute)
+    }
+
+    fun toggleFridayBlessingReminder(enabled: Boolean) {
+        repository.toggleFridayBlessingReminder(enabled)
+    }
+
+    fun updateFridayReminderTime(hour: Int, minute: Int) {
+        repository.updateFridayReminderTime(hour, minute)
+    }
+
+    fun toggleSahurReminder(enabled: Boolean) {
+        repository.toggleSahurReminder(enabled)
+    }
+
+    fun updateSahurMinutesBefore(minutes: Int) {
+        repository.updateSahurMinutesBefore(minutes)
+    }
+
+    fun toggleIftarReminder(enabled: Boolean) {
+        repository.toggleIftarReminder(enabled)
+    }
+
+    fun toggleNextAdhanOngoingNotif(enabled: Boolean) {
+        repository.toggleNextAdhanOngoingNotif(enabled)
+    }
 }
