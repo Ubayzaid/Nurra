@@ -77,6 +77,7 @@ import com.nurra.islamic.ui.components.PixelPreferenceGroup
 import com.nurra.islamic.ui.components.PixelPreferenceItem
 import com.nurra.islamic.ui.components.PixelSectionHeader
 import com.nurra.islamic.ui.components.PixelSwitchPreference
+import com.nurra.islamic.util.SnackbarManager
 import com.nurra.islamic.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -99,9 +100,9 @@ fun NotificationSettingsScreen(
     ) { isGranted ->
         if (isGranted) {
             viewModel.toggleAdhanNotification(true)
-            Toast.makeText(context, "Izin notifikasi diberikan", Toast.LENGTH_SHORT).show()
+            SnackbarManager.showMessage("Pengingat jadwal salat diaktifkan.")
         } else {
-            Toast.makeText(context, "Izin notifikasi ditolak", Toast.LENGTH_SHORT).show()
+            SnackbarManager.showMessage("Izin notifikasi diperlukan untuk mengaktifkan pengingat.")
         }
     }
 
@@ -170,9 +171,11 @@ fun NotificationSettingsScreen(
                             if (enabled) {
                                 requestNotificationPermission {
                                     viewModel.toggleAdhanNotification(true)
+                                    SnackbarManager.showMessage("Pengingat jadwal salat diaktifkan.")
                                 }
                             } else {
                                 viewModel.toggleAdhanNotification(false)
+                                SnackbarManager.showMessage("Pengingat jadwal salat dinonaktifkan.")
                             }
                         }
                     )
@@ -196,6 +199,7 @@ fun NotificationSettingsScreen(
                             onCheckedChange = { enabled ->
                                 if (settings.isAdhanNotificationEnabled) {
                                     viewModel.togglePrayerNotif(name, enabled)
+                                    SnackbarManager.showMessage("Pengingat $name ${if (enabled) "diaktifkan" else "dinonaktifkan"}.")
                                 }
                             }
                         )
@@ -217,7 +221,10 @@ fun NotificationSettingsScreen(
                         subtitle = "Beri peringatan beberapa menit sebelum waktu adzan tiba",
                         icon = Icons.Default.Schedule,
                         checked = settings.isPrePrayerReminderEnabled,
-                        onCheckedChange = { viewModel.togglePrePrayerReminder(it) }
+                        onCheckedChange = {
+                            viewModel.togglePrePrayerReminder(it)
+                            SnackbarManager.showMessage("Pengingat sebelum salat ${if (it) "diaktifkan" else "dinonaktifkan"}.")
+                        }
                     )
 
                     if (settings.isPrePrayerReminderEnabled) {
@@ -245,7 +252,10 @@ fun NotificationSettingsScreen(
                                     val isSelected = settings.prePrayerMinutes == minutes
                                     FilterChip(
                                         selected = isSelected,
-                                        onClick = { viewModel.updatePrePrayerMinutes(minutes) },
+                                        onClick = {
+                                            viewModel.updatePrePrayerMinutes(minutes)
+                                            SnackbarManager.showMessage("Pengingat jadwal salat berhasil diperbarui.")
+                                        },
                                         label = {
                                             Text(
                                                 text = "$minutes Menit",
@@ -287,7 +297,10 @@ fun NotificationSettingsScreen(
                         subtitle = "Bunyikan nada saat adzan atau pengingat shalat tiba",
                         icon = Icons.AutoMirrored.Filled.VolumeUp,
                         checked = settings.isNotificationSoundEnabled,
-                        onCheckedChange = { viewModel.toggleNotificationSound(it) }
+                        onCheckedChange = {
+                            viewModel.toggleNotificationSound(it)
+                            SnackbarManager.showMessage("Suara notifikasi ${if (it) "diaktifkan" else "dinonaktifkan"}.")
+                        }
                     )
 
                     PixelPreferenceDivider()
@@ -297,7 +310,10 @@ fun NotificationSettingsScreen(
                         subtitle = "Getarkan HP saat adzan dan ketukan tasbih digital",
                         icon = Icons.AutoMirrored.Filled.VolumeUp,
                         checked = settings.isTasbihVibrationEnabled,
-                        onCheckedChange = { viewModel.toggleTasbihVibration(it) }
+                        onCheckedChange = {
+                            viewModel.toggleTasbihVibration(it)
+                            SnackbarManager.showMessage("Getaran haptik ${if (it) "diaktifkan" else "dinonaktifkan"}.")
+                        }
                     )
                 }
             }
@@ -312,7 +328,10 @@ fun NotificationSettingsScreen(
                         subtitle = "Tahun Baru Islam, Asyura, Maulid Nabi, Isra Mikraj, Nisfu Sya'ban, Ramadan, Nuzulul Qur'an, Idul Fitri, Arafah, Idul Adha, Tasyrik",
                         icon = Icons.Default.DateRange,
                         checked = settings.isIslamicHolidayReminderEnabled,
-                        onCheckedChange = { viewModel.toggleIslamicHolidayReminder(it) }
+                        onCheckedChange = {
+                            viewModel.toggleIslamicHolidayReminder(it)
+                            SnackbarManager.showMessage("Pengingat Hari Besar Islam ${if (it) "diaktifkan" else "dinonaktifkan"}.")
+                        }
                     )
 
                     if (settings.isIslamicHolidayReminderEnabled) {
@@ -325,7 +344,10 @@ fun NotificationSettingsScreen(
                             onClick = {
                                 android.app.TimePickerDialog(
                                     context,
-                                    { _, h, m -> viewModel.updateIslamicHolidayReminderTime(h, m) },
+                                    { _, h, m ->
+                                        viewModel.updateIslamicHolidayReminderTime(h, m)
+                                        SnackbarManager.showMessage("Waktu pengingat Hari Besar berhasil disimpan.")
+                                    },
                                     settings.islamicHolidayReminderHour,
                                     settings.islamicHolidayReminderMinute,
                                     true
@@ -346,7 +368,10 @@ fun NotificationSettingsScreen(
                         subtitle = "Ingatkan malam sebelum hari Senin",
                         icon = Icons.Default.NightsStay,
                         checked = settings.isMondayFastReminderEnabled,
-                        onCheckedChange = { viewModel.toggleMondayFastReminder(it) }
+                        onCheckedChange = {
+                            viewModel.toggleMondayFastReminder(it)
+                            SnackbarManager.showMessage("Pengingat Puasa Senin ${if (it) "diaktifkan" else "dinonaktifkan"}.")
+                        }
                     )
 
                     PixelPreferenceDivider()
@@ -356,7 +381,10 @@ fun NotificationSettingsScreen(
                         subtitle = "Ingatkan malam sebelum hari Kamis",
                         icon = Icons.Default.NightsStay,
                         checked = settings.isThursdayFastReminderEnabled,
-                        onCheckedChange = { viewModel.toggleThursdayFastReminder(it) }
+                        onCheckedChange = {
+                            viewModel.toggleThursdayFastReminder(it)
+                            SnackbarManager.showMessage("Pengingat Puasa Kamis ${if (it) "diaktifkan" else "dinonaktifkan"}.")
+                        }
                     )
 
                     if (settings.isMondayFastReminderEnabled || settings.isThursdayFastReminderEnabled) {
@@ -369,7 +397,10 @@ fun NotificationSettingsScreen(
                             onClick = {
                                 android.app.TimePickerDialog(
                                     context,
-                                    { _, h, m -> viewModel.updateFastingReminderTime(h, m) },
+                                    { _, h, m ->
+                                        viewModel.updateFastingReminderTime(h, m)
+                                        SnackbarManager.showMessage("Waktu pengingat puasa sunnah berhasil disimpan.")
+                                    },
                                     settings.fastingReminderHour,
                                     settings.fastingReminderMinute,
                                     true
@@ -390,7 +421,10 @@ fun NotificationSettingsScreen(
                         subtitle = "Ingatkan membaca Surah Al-Kahfi dan shalawat setiap hari Jumat",
                         icon = Icons.Default.Star,
                         checked = settings.isFridayBlessingReminderEnabled,
-                        onCheckedChange = { viewModel.toggleFridayBlessingReminder(it) }
+                        onCheckedChange = {
+                            viewModel.toggleFridayBlessingReminder(it)
+                            SnackbarManager.showMessage("Pengingat Jumat Berkah ${if (it) "diaktifkan" else "dinonaktifkan"}.")
+                        }
                     )
 
                     if (settings.isFridayBlessingReminderEnabled) {
@@ -403,7 +437,10 @@ fun NotificationSettingsScreen(
                             onClick = {
                                 android.app.TimePickerDialog(
                                     context,
-                                    { _, h, m -> viewModel.updateFridayReminderTime(h, m) },
+                                    { _, h, m ->
+                                        viewModel.updateFridayReminderTime(h, m)
+                                        SnackbarManager.showMessage("Waktu pengingat Jumat Berkah berhasil disimpan.")
+                                    },
                                     settings.fridayReminderHour,
                                     settings.fridayReminderMinute,
                                     true
@@ -424,7 +461,10 @@ fun NotificationSettingsScreen(
                         subtitle = "Ingatkan sahur menjelang waktu Imsak atau Subuh",
                         icon = Icons.Default.Restaurant,
                         checked = settings.isSahurReminderEnabled,
-                        onCheckedChange = { viewModel.toggleSahurReminder(it) }
+                        onCheckedChange = {
+                            viewModel.toggleSahurReminder(it)
+                            SnackbarManager.showMessage("Pengingat Sahur ${if (it) "diaktifkan" else "dinonaktifkan"}.")
+                        }
                     )
 
                     if (settings.isSahurReminderEnabled) {
@@ -447,7 +487,10 @@ fun NotificationSettingsScreen(
                                     val isSelected = settings.sahurMinutesBefore == mins
                                     FilterChip(
                                         selected = isSelected,
-                                        onClick = { viewModel.updateSahurMinutesBefore(mins) },
+                                        onClick = {
+                                            viewModel.updateSahurMinutesBefore(mins)
+                                            SnackbarManager.showMessage("Pengaturan sahur berhasil diperbarui.")
+                                        },
                                         label = { Text("$mins Menit") },
                                         shape = RoundedCornerShape(14.dp)
                                     )
@@ -463,7 +506,10 @@ fun NotificationSettingsScreen(
                         subtitle = "Ingatkan tepat saat waktu Maghrib tiba",
                         icon = Icons.Default.WbTwilight,
                         checked = settings.isIftarReminderEnabled,
-                        onCheckedChange = { viewModel.toggleIftarReminder(it) }
+                        onCheckedChange = {
+                            viewModel.toggleIftarReminder(it)
+                            SnackbarManager.showMessage("Pengingat Berbuka Puasa ${if (it) "diaktifkan" else "dinonaktifkan"}.")
+                        }
                     )
                 }
             }
