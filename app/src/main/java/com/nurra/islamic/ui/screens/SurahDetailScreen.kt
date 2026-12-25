@@ -2,6 +2,7 @@ package com.nurra.islamic.ui.screens
 
 import android.content.Intent
 import android.widget.Toast
+import com.nurra.islamic.util.SnackbarManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -322,8 +323,8 @@ fun SurahDetailScreen(
                         IconButton(
                             onClick = {
                                 isPureArabicMode = !isPureArabicMode
-                                val statusMsg = if (isPureArabicMode) "Mode Mushaf Cetak (604 Halaman)" else "Mode Per-Ayat"
-                                Toast.makeText(context, statusMsg, Toast.LENGTH_SHORT).show()
+                                val statusMsg = if (isPureArabicMode) "Berhasil berpindah ke mode Mushaf Cetak." else "Berhasil berpindah ke mode Daftar."
+                                SnackbarManager.showMessage(statusMsg)
                             }
                         ) {
                             Icon(
@@ -343,7 +344,13 @@ fun SurahDetailScreen(
                         }
 
                         // Bookmark Button
-                        IconButton(onClick = { currentSurah?.let { viewModel.toggleSurahBookmark(it.id) } }) {
+                        IconButton(onClick = { 
+                            currentSurah?.let { 
+                                viewModel.toggleSurahBookmark(it.id)
+                                val newState = !it.isBookmarked
+                                SnackbarManager.showMessage(if (newState) "Bookmark ayat berhasil disimpan." else "Bookmark ayat berhasil dihapus.")
+                            } 
+                        }) {
                             Icon(
                                 imageVector = if (currentSurah?.isBookmarked == true) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                                 contentDescription = "Bookmark Surah",

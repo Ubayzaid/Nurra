@@ -1,6 +1,6 @@
 package com.nurra.islamic.ui.screens
 
-import android.widget.Toast
+import com.nurra.islamic.util.SnackbarManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -237,7 +237,7 @@ fun ManageDownloadsScreen(
                             onClick = {
                                 offlineManager.deleteSurah(surah.id)
                                 refreshDownloads()
-                                Toast.makeText(context, "Unduhan Surah ${surah.nameLatin} dihapus", Toast.LENGTH_SHORT).show()
+                                SnackbarManager.showMessage("Unduhan berhasil dihapus.")
                             }
                         ) {
                             Icon(
@@ -346,7 +346,7 @@ fun ManageDownloadsScreen(
                         offlineManager.deleteAllSurahs()
                         refreshDownloads()
                         showDeleteAllQuranDialog = false
-                        Toast.makeText(context, "Seluruh unduhan surah berhasil dihapus!", Toast.LENGTH_SHORT).show()
+                        SnackbarManager.showMessage("Unduhan berhasil dihapus.")
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
@@ -370,7 +370,7 @@ fun ManageDownloadsScreen(
                         offlineManager.deleteDoas()
                         refreshDownloads()
                         showDeleteDoasDialog = false
-                        Toast.makeText(context, "Koleksi offline Doa & Dzikir dihapus!", Toast.LENGTH_SHORT).show()
+                        SnackbarManager.showMessage("Data berhasil diperbarui.")
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
@@ -394,7 +394,7 @@ fun ManageDownloadsScreen(
                         offlineManager.deleteHadiths()
                         refreshDownloads()
                         showDeleteHadithsDialog = false
-                        Toast.makeText(context, "Koleksi offline Hadits dihapus!", Toast.LENGTH_SHORT).show()
+                        SnackbarManager.showMessage("Data berhasil diperbarui.")
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {

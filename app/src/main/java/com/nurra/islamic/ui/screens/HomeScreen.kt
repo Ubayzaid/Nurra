@@ -3,7 +3,6 @@ package com.nurra.islamic.ui.screens
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +27,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.nurra.islamic.notification.NotificationScheduler
+import com.nurra.islamic.util.SnackbarManager
 import com.nurra.islamic.ui.components.DateStepperBar
 import com.nurra.islamic.ui.components.HadithCard
 import com.nurra.islamic.ui.components.IslamicCalendarBottomSheet
@@ -77,7 +77,7 @@ fun HomeScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         if (!isGranted) {
-            Toast.makeText(context, "Izin notifikasi ditolak. Pengingat adzan tidak dapat muncul.", Toast.LENGTH_SHORT).show()
+            SnackbarManager.showMessage("Izin notifikasi diperlukan.")
         }
     }
 
@@ -203,13 +203,7 @@ fun HomeScreen(
 
                                     val newTargetState = !prayerItem.notificationEnabled
                                     settingsViewModel.togglePrayerNotif(prayerItem.name, newTargetState)
-
-                                    val toastMsg = if (newTargetState) {
-                                        "Pengingat Adzan ${prayerItem.name} Dikitfkan 🔔"
-                                    } else {
-                                        "Pengingat Adzan ${prayerItem.name} Dinonaktifkan 🔕"
-                                    }
-                                    Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
+                                    SnackbarManager.showMessage("Pengingat adzan ${prayerItem.name} ${if (newTargetState) "diaktifkan" else "dinonaktifkan"}.")
                                 }
                             }
                         )

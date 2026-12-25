@@ -2,7 +2,7 @@ package com.nurra.islamic.ui.screens
 
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
+import com.nurra.islamic.util.SnackbarManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -156,7 +156,7 @@ fun ImsakiyahScreen(
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://bimasislam.kemenag.go.id/imsakiyah"))
             context.startActivity(intent)
         } catch (e: Exception) {
-            Toast.makeText(context, "Gagal membuka browser", Toast.LENGTH_SHORT).show()
+            SnackbarManager.showMessage("Gagal membuka sumber Kemenag.")
         }
     }
 
@@ -164,11 +164,11 @@ fun ImsakiyahScreen(
         uiState.scheduleData?.let { data ->
             val result = ImsakiyahBitmapGenerator.generateAndSaveImsakiyahJpg(context, data)
             result.onSuccess { path ->
-                Toast.makeText(context, "Jadwal Imsakiyah JPG disimpan ke $path 🖼️", Toast.LENGTH_LONG).show()
+                SnackbarManager.showMessage("Jadwal Imsakiyah berhasil disimpan di $path")
             }.onFailure { err ->
-                Toast.makeText(context, "Gagal menyimpan JPG: ${err.message}", Toast.LENGTH_SHORT).show()
+                SnackbarManager.showMessage("Gagal menyimpan JPG.")
             }
-        } ?: Toast.makeText(context, "Data jadwal belum tersedia untuk diunduh", Toast.LENGTH_SHORT).show()
+        } ?: SnackbarManager.showMessage("Data jadwal belum tersedia.")
     }
 
     Scaffold(

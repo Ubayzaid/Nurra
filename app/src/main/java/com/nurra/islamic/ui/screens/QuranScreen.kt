@@ -1,6 +1,12 @@
 package com.nurra.islamic.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.text.style.TextAlign
+import com.nurra.islamic.util.SnackbarManager
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -173,20 +179,66 @@ fun QuranScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Surah List
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 12.dp)
-                ) {
-                    items(
-                        items = surahs,
-                        key = { it.id }
-                    ) { surah ->
-                        SurahListItem(
-                            surah = surah,
-                            onClick = { onNavigateToSurahDetail(surah.id) },
-                            onBookmarkToggle = { viewModel.toggleSurahBookmark(surah.id) }
-                        )
+                // Surah List or Empty State
+                if (selectedTab == QuranFilterTab.BOOKMARKS && surahs.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.20f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.BookmarkBorder,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.size(56.dp)
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = "Belum Ada Bookmark",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(
+                                    text = "Ayat Al-Qur'an yang kamu simpan akan muncul di sini.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 12.dp)
+                    ) {
+                        items(
+                            items = surahs,
+                            key = { it.id }
+                        ) { surah ->
+                            SurahListItem(
+                                surah = surah,
+                                onClick = { onNavigateToSurahDetail(surah.id) },
+                                onBookmarkToggle = {
+                                    viewModel.toggleSurahBookmark(surah.id)
+                                    val newState = !surah.isBookmarked
+                                    SnackbarManager.showMessage(if (newState) "Bookmark ayat berhasil disimpan." else "Bookmark ayat berhasil dihapus.")
+                                }
+                            )
+                        }
                     }
                 }
             }

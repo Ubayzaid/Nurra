@@ -6,7 +6,6 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -556,7 +555,7 @@ private fun AdhanSoundSelectionBottomSheet(
             mediaPlayer?.release()
             mediaPlayer = null
             playingOptionId = null
-            Toast.makeText(context, "Preview adzan dihentikan", Toast.LENGTH_SHORT).show()
+            SnackbarManager.showMessage("Preview adzan dihentikan")
         } else {
             mediaPlayer?.stop()
             mediaPlayer?.release()
@@ -577,12 +576,12 @@ private fun AdhanSoundSelectionBottomSheet(
                         playingOptionId = null
                     }
                     player.start()
-                    Toast.makeText(context, "Memutar preview ${option.name}", Toast.LENGTH_SHORT).show()
+                    SnackbarManager.showMessage("Memutar preview ${option.name}")
                 } else {
-                    Toast.makeText(context, "Gagal memuat audio ${option.name}", Toast.LENGTH_SHORT).show()
+                    SnackbarManager.showMessage("Gagal memuat audio ${option.name}")
                 }
             } catch (e: Exception) {
-                Toast.makeText(context, "Gagal memutar preview adzan: ${e.message}", Toast.LENGTH_SHORT).show()
+                SnackbarManager.showMessage("Gagal memutar preview adzan: ${e.message}")
             }
         }
     }

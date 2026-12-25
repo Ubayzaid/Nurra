@@ -1,7 +1,7 @@
 package com.nurra.islamic.ui.screens
 
 import android.content.Intent
-import android.widget.Toast
+import com.nurra.islamic.util.SnackbarManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -321,7 +321,7 @@ fun HadithDetailScreen(
                                         IconButton(
                                             onClick = {
                                                 clipboardManager.setText(AnnotatedString(hadith.arabicText))
-                                                Toast.makeText(context, "Teks Arab disalin", Toast.LENGTH_SHORT).show()
+                                                SnackbarManager.showMessage("Teks Arab berhasil disalin.")
                                             },
                                             modifier = Modifier.size(32.dp)
                                         ) {
@@ -383,7 +383,7 @@ fun HadithDetailScreen(
                                         IconButton(
                                             onClick = {
                                                 clipboardManager.setText(AnnotatedString(hadith.indonesianTranslation))
-                                                Toast.makeText(context, "Terjemahan disalin", Toast.LENGTH_SHORT).show()
+                                                SnackbarManager.showMessage("Terjemahan berhasil disalin.")
                                             },
                                             modifier = Modifier.size(32.dp)
                                         ) {

@@ -2,7 +2,7 @@ package com.nurra.islamic.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.widget.Toast
+import com.nurra.islamic.util.SnackbarManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -80,9 +80,9 @@ fun LocationSettingsScreen(
         val isGranted = permissions.values.any { it }
         if (isGranted) {
             locationViewModel.detectGpsLocation()
-            Toast.makeText(context, "Mendeteksi lokasi GPS...", Toast.LENGTH_SHORT).show()
+            SnackbarManager.showMessage("Mendeteksi lokasi GPS...")
         } else {
-            Toast.makeText(context, "Izin lokasi ditolak. Silakan izinkan akses lokasi pada HP.", Toast.LENGTH_LONG).show()
+            SnackbarManager.showMessage("Izin lokasi diperlukan.")
         }
     }
 
@@ -99,7 +99,7 @@ fun LocationSettingsScreen(
 
         if (hasFinePermission || hasCoarsePermission) {
             locationViewModel.detectGpsLocation()
-            Toast.makeText(context, "Mendeteksi lokasi GPS...", Toast.LENGTH_SHORT).show()
+            SnackbarManager.showMessage("Mendeteksi lokasi GPS...")
         } else {
             locationPermissionLauncher.launch(
                 arrayOf(
@@ -113,7 +113,7 @@ fun LocationSettingsScreen(
     // Show error message if GPS detection fails
     LaunchedEffect(locationUiState.errorMessage) {
         locationUiState.errorMessage?.let { error ->
-            Toast.makeText(context, error, Toast.LENGTH_LONG).show()
+            SnackbarManager.showMessage(error)
         }
     }
 
@@ -293,7 +293,7 @@ fun LocationSettingsScreen(
                         Button(
                             onClick = {
                                 locationViewModel.selectLocation(activeLocation)
-                                Toast.makeText(context, "Jadwal salat diperbarui dari API", Toast.LENGTH_SHORT).show()
+                                SnackbarManager.showMessage("Jadwal salat berhasil diperbarui.")
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),

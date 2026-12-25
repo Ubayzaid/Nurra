@@ -7,7 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
-import android.widget.Toast
+import com.nurra.islamic.util.SnackbarManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -102,7 +102,7 @@ fun LocationPickerBottomSheet(
         val isCoarseGranted = permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
 
         if (isFineGranted || isCoarseGranted) {
-            Toast.makeText(context, "Izin lokasi diberikan 📍", Toast.LENGTH_SHORT).show()
+            SnackbarManager.showMessage("Izin lokasi diberikan.")
             onDetectGpsLocation()
         } else {
             val showRationale = activity?.let { act ->
@@ -113,7 +113,7 @@ fun LocationPickerBottomSheet(
             if (!showRationale) {
                 showPermanentlyDeniedDialog = true
             } else {
-                Toast.makeText(context, "Izin lokasi ditolak. Menggunakan lokasi manual.", Toast.LENGTH_SHORT).show()
+                SnackbarManager.showMessage("Izin lokasi diperlukan.")
             }
         }
     }
@@ -424,7 +424,7 @@ fun LocationPickerBottomSheet(
                             )
                             context.startActivity(intent)
                         } catch (e: Exception) {
-                            Toast.makeText(context, "Gagal membuka Pengaturan", Toast.LENGTH_SHORT).show()
+                            SnackbarManager.showMessage("Gagal membuka Pengaturan.")
                         }
                     }
                 ) {

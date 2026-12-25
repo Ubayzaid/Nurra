@@ -1,7 +1,7 @@
 package com.nurra.islamic.ui.screens
 
 import android.util.Log
-import android.widget.Toast
+import com.nurra.islamic.util.SnackbarManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -199,9 +199,9 @@ fun StorageSettingsScreen(
             isDownloadingQuran = false
             refreshStorageInfo()
             if (totalSaved > 0) {
-                Toast.makeText(context, "Proses unduhan Al-Qur'an selesai! ($totalSaved/114 Surah tersimpan offline)", Toast.LENGTH_LONG).show()
+                SnackbarManager.showMessage("Proses unduhan Al-Qur'an selesai!")
             } else {
-                Toast.makeText(context, "Gagal mengunduh Al-Qur'an. Periksa jaringan Anda.", Toast.LENGTH_LONG).show()
+                SnackbarManager.showMessage("Gagal mengunduh Al-Qur'an. Periksa jaringan Anda.")
             }
         }
     }
@@ -249,9 +249,9 @@ fun StorageSettingsScreen(
             isDownloadingDoa = false
             refreshStorageInfo()
             if (count > 0) {
-                Toast.makeText(context, "Koleksi $count Doa & Dzikir berhasil diunduh permanen!", Toast.LENGTH_SHORT).show()
+                SnackbarManager.showMessage("Koleksi Doa & Dzikir berhasil diunduh permanen!")
             } else {
-                Toast.makeText(context, "Gagal mengunduh koleksi doa. Periksa jaringan Anda.", Toast.LENGTH_SHORT).show()
+                SnackbarManager.showMessage("Gagal mengunduh koleksi doa. Periksa jaringan Anda.")
             }
         }
     }
@@ -340,9 +340,9 @@ fun StorageSettingsScreen(
             refreshStorageInfo()
 
             if (totalSavedCount > 0) {
-                Toast.makeText(context, "Koleksi $totalSavedCount Hadits Shahih berhasil diunduh permanen!", Toast.LENGTH_LONG).show()
+                SnackbarManager.showMessage("Koleksi Hadits Shahih berhasil diunduh permanen!")
             } else {
-                Toast.makeText(context, "Gagal mengunduh hadis. ${errorMessage ?: "Periksa jaringan Anda."}", Toast.LENGTH_LONG).show()
+                SnackbarManager.showMessage("Gagal mengunduh hadis.")
             }
         }
     }
@@ -684,7 +684,7 @@ fun StorageSettingsScreen(
                         offlineManager.clearTemporaryCacheOnly()
                         refreshStorageInfo()
                         showClearCacheDialog = false
-                        Toast.makeText(context, "Cache sementara berhasil dibersihkan!", Toast.LENGTH_SHORT).show()
+                        SnackbarManager.showMessage("Cache sementara berhasil dibersihkan!")
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
