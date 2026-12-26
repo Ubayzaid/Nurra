@@ -19,11 +19,13 @@ import com.nurra.islamic.model.AVAILABLE_ADHAN_SOUNDS
 class AdhanAlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val prayerName = intent.getStringExtra("EXTRA_PRAYER_NAME") ?: "Salat"
+        val prayerName = intent.getStringExtra("EXTRA_PRAYER_NAME") ?: "Subuh"
         val soundId = intent.getStringExtra("EXTRA_SOUND_ID") ?: "MAKKAH"
         val isPrePrayer = intent.getBooleanExtra("EXTRA_IS_PRE_PRAYER", false)
         val isSnooze = intent.getBooleanExtra("EXTRA_IS_SNOOZE", false)
-        val minutesBefore = intent.getIntExtra("EXTRA_PRE_MINUTES", 10)
+        val minutesBefore = intent.getIntExtra("EXTRA_PRE_MINUTES", 5)
+        val nextPrayerName = intent.getStringExtra("EXTRA_NEXT_PRAYER_NAME")
+        val nextPrayerTime = intent.getStringExtra("EXTRA_NEXT_PRAYER_TIME")
 
         val notifId = prayerName.hashCode() + if (isPrePrayer) 100 else 0
 
@@ -69,59 +71,57 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Action 1: "Sudah Salat"
-        val markCompletedIntent = Intent(context, AdhanActionReceiver::class.java).apply {
-            action = AdhanActionReceiver.ACTION_MARK_PRAYER_COMPLETED
+        // Snooze actions (Tunda 5 menit, Tunda 10 menit, Tunda 15 menit)
+        val snooze5Intent = Intent(context, AdhanActionReceiver::class.java).apply {
+            action = AdhanActionReceiver.ACTION_SNOOZE_5_MINUTES
             putExtra("EXTRA_PRAYER_NAME", prayerName)
             putExtra("EXTRA_NOTIF_ID", notifId)
         }
-        val markCompletedPendingIntent = PendingIntent.getBroadcast(
-            context,
-            notifId + 1000,
-            markCompletedIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val snooze5Pi = PendingIntent.getBroadcast(context, notifId + 3000, snooze5Intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-        // Action 2: "Ingatkan 10 Menit Lagi"
-        val snoozeIntent = Intent(context, AdhanActionReceiver::class.java).apply {
+        val snooze10Intent = Intent(context, AdhanActionReceiver::class.java).apply {
             action = AdhanActionReceiver.ACTION_SNOOZE_10_MINUTES
             putExtra("EXTRA_PRAYER_NAME", prayerName)
             putExtra("EXTRA_NOTIF_ID", notifId)
         }
-        val snoozePendingIntent = PendingIntent.getBroadcast(
-            context,
-            notifId + 2000,
-            snoozeIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val snooze10Pi = PendingIntent.getBroadcast(context, notifId + 4000, snooze10Intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+        val snooze15Intent = Intent(context, AdhanActionReceiver::class.java).apply {
+            action = AdhanActionReceiver.ACTION_SNOOZE_15_MINUTES
+            putExtra("EXTRA_PRAYER_NAME", prayerName)
+            putExtra("EXTRA_NOTIF_ID", notifId)
+        }
+        val snooze15Pi = PendingIntent.getBroadcast(context, notifId + 5000, snooze15Intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
         val cleanPrayerName = prayerName.replace("Salat", "", ignoreCase = true).replace("Shalat", "", ignoreCase = true).trim()
 
-        val title = when {
-            isSnooze -> "⏰ Pengingat Lanjutan Salat $cleanPrayerName"
-            isPrePrayer -> "⌛ $minutesBefore Menit Sebelum Salat $cleanPrayerName"
-            else -> "🕌 Waktu Salat $cleanPrayerName"
-        }
+        val title = cleanPrayerName // STRICTLY only prayer name (e.g. "Dzuhur") with no emojis and no "Waktu Salat"
 
         val body = when {
-            isSnooze -> "Pengingat 10 menit telah berlalu. Yuk, tunaikan salat $cleanPrayerName sekarang."
-            isPrePrayer -> "Persiapkan diri untuk menunaikan salat $cleanPrayerName dalam $minutesBefore menit lagi."
-            else -> "Waktu salat $cleanPrayerName telah tiba. Yuk, tunaikan salat dan jangan lupa berdoa."
+            isSnooze -> "Waktu $cleanPrayerName (Tunda)."
+            isPrePrayer -> "Waktu salat $cleanPrayerName akan tiba dalam $minutesBefore menit. Persiapkan diri untuk menunaikan salat."
+            else -> {
+                val nextInfo = if (!nextPrayerName.isNullOrBlank() && !nextPrayerTime.isNullOrBlank()) {
+                    " Berikutnya: $nextPrayerName pukul $nextPrayerTime"
+                } else ""
+                "Waktu $cleanPrayerName telah tiba.$nextInfo"
+            }
         }
 
-        val notification = NotificationCompat.Builder(context, channelId)
+        val notificationBuilder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification_mosque)
             .setContentTitle(title)
             .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setSound(soundUri)
             .setAutoCancel(true)
             .setContentIntent(pendingMainIntent)
-            .addAction(0, "Sudah Salat", markCompletedPendingIntent)
-            .addAction(0, "Ingatkan 10 Menit Lagi", snoozePendingIntent)
-            .build()
+            .addAction(0, "Tunda 5 menit", snooze5Pi)
+            .addAction(0, "Tunda 10 menit", snooze10Pi)
+            .addAction(0, "Tunda 15 menit", snooze15Pi)
 
-        notificationManager.notify(notifId, notification)
+        notificationManager.notify(notifId, notificationBuilder.build())
     }
 }

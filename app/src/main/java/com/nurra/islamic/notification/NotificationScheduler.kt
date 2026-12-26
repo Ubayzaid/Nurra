@@ -13,7 +13,6 @@ import com.nurra.islamic.util.HijriCalendarUtils
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.Calendar
-import java.util.TimeZone
 
 class NotificationScheduler(private val context: Context) {
 
@@ -57,6 +56,10 @@ class NotificationScheduler(private val context: Context) {
 
         val now = Calendar.getInstance()
 
+        val nextPrayerInfo = schedule.prayerList.firstOrNull { it.isNext }
+        val nextPrayerName = nextPrayerInfo?.name
+        val nextPrayerTime = nextPrayerInfo?.time
+
         schedule.prayerList.forEach { item ->
             val prayerName = item.name
             val isEnabledForPrayer = when (prayerName.lowercase()) {
@@ -96,6 +99,8 @@ class NotificationScheduler(private val context: Context) {
                     putExtra("EXTRA_PRAYER_NAME", prayerName)
                     putExtra("EXTRA_SOUND_ID", settings.notificationSoundType)
                     putExtra("EXTRA_IS_PRE_PRAYER", false)
+                    nextPrayerName?.let { putExtra("EXTRA_NEXT_PRAYER_NAME", it) }
+                    nextPrayerTime?.let { putExtra("EXTRA_NEXT_PRAYER_TIME", it) }
                 }
 
                 val pendingIntent = PendingIntent.getBroadcast(
@@ -162,6 +167,7 @@ class NotificationScheduler(private val context: Context) {
             val checkDate = today.plusDays(i.toLong())
             val eventTitle = HijriCalendarUtils.getIslamicEventForDate(checkDate)
             if (eventTitle != null) {
+                val cleanTitle = eventTitle.replace(Regex("[^A-Za-z0-9\\s()'-]"), "").trim()
                 val cal = Calendar.getInstance().apply {
                     set(Calendar.YEAR, checkDate.year)
                     set(Calendar.MONTH, checkDate.monthValue - 1)
@@ -172,14 +178,14 @@ class NotificationScheduler(private val context: Context) {
                 }
                 if (cal.timeInMillis > System.currentTimeMillis()) {
                     val intent = Intent(context, SpecialReminderReceiver::class.java).apply {
-                        putExtra("EXTRA_TITLE", "✨ $eventTitle")
+                        putExtra("EXTRA_TITLE", cleanTitle)
                         putExtra("EXTRA_MESSAGE", HijriCalendarUtils.getIslamicEventDescription(eventTitle))
                         putExtra("EXTRA_NOTIF_ID", 50000 + i)
                     }
                     val pi = PendingIntent.getBroadcast(context, 50000 + i, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                     try {
                         alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
-                    } catch (e: Exception) { }
+                    } catch (_: Exception) { }
                 }
             }
         }
@@ -206,14 +212,14 @@ class NotificationScheduler(private val context: Context) {
                 }
                 if (cal.timeInMillis > System.currentTimeMillis()) {
                     val intent = Intent(context, SpecialReminderReceiver::class.java).apply {
-                        putExtra("EXTRA_TITLE", "🌙 Pengingat Puasa Sunnah $fastDayName")
+                        putExtra("EXTRA_TITLE", "Puasa Sunnah")
                         putExtra("EXTRA_MESSAGE", "Besok adalah hari puasa sunnah $fastDayName. Jangan lupa sahur dan berniat puasa sunnah.")
                         putExtra("EXTRA_NOTIF_ID", 60000 + i)
                     }
                     val pi = PendingIntent.getBroadcast(context, 60000 + i, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                     try {
                         alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
-                    } catch (e: Exception) { }
+                    } catch (_: Exception) { }
                 }
             }
         }
@@ -235,14 +241,14 @@ class NotificationScheduler(private val context: Context) {
                 }
                 if (cal.timeInMillis > System.currentTimeMillis()) {
                     val intent = Intent(context, SpecialReminderReceiver::class.java).apply {
-                        putExtra("EXTRA_TITLE", "Jumat Berkah 🌙")
+                        putExtra("EXTRA_TITLE", "Jumat Berkah")
                         putExtra("EXTRA_MESSAGE", "Jangan lupa membaca Surah Al-Kahfi dan memperbanyak shalawat kepada Nabi Muhammad SAW. Semoga Jumatmu penuh berkah.")
                         putExtra("EXTRA_NOTIF_ID", 70000 + i)
                     }
                     val pi = PendingIntent.getBroadcast(context, 70000 + i, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                     try {
                         alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
-                    } catch (e: Exception) { }
+                    } catch (_: Exception) { }
                 }
             }
         }
@@ -268,14 +274,14 @@ class NotificationScheduler(private val context: Context) {
                     cal.add(Calendar.DAY_OF_YEAR, 1)
                 }
                 val intent = Intent(context, SpecialReminderReceiver::class.java).apply {
-                    putExtra("EXTRA_TITLE", "Waktu Sahur 🌙")
+                    putExtra("EXTRA_TITLE", "Sahur")
                     putExtra("EXTRA_MESSAGE", "Jangan lupa sahur untuk mempersiapkan puasa hari ini (${settings.sahurMinutesBefore} menit lagi menuju Imsak/Subuh). Semoga puasamu dimudahkan.")
                     putExtra("EXTRA_NOTIF_ID", 80001)
                 }
                 val pi = PendingIntent.getBroadcast(context, 80001, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 try {
                     alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
-                } catch (e: Exception) { }
+                } catch (_: Exception) { }
             }
         }
 
@@ -293,14 +299,14 @@ class NotificationScheduler(private val context: Context) {
                     cal.add(Calendar.DAY_OF_YEAR, 1)
                 }
                 val intent = Intent(context, SpecialReminderReceiver::class.java).apply {
-                    putExtra("EXTRA_TITLE", "Waktu Berbuka 🌅")
+                    putExtra("EXTRA_TITLE", "Berbuka Puasa")
                     putExtra("EXTRA_MESSAGE", "Alhamdulillah, waktu berbuka puasa telah tiba. Selamat berbuka puasa.")
                     putExtra("EXTRA_NOTIF_ID", 80002)
                 }
                 val pi = PendingIntent.getBroadcast(context, 80002, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 try {
                     alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
-                } catch (e: Exception) { }
+                } catch (_: Exception) { }
             }
         }
     }
