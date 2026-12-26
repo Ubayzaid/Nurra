@@ -188,6 +188,7 @@ fun HomeScreen(
                     SkyHeroSection(
                         prayerSchedule = currentSchedule,
                         liveCountdown = liveCountdown,
+                        isAnimationDisabled = settings.isAnimationDisabled,
                         onLocationClick = { locationViewModel.setSheetVisible(true) },
                         onCalendarClick = { showIslamicCalendarBottomSheet = true },
                         onQiblaClick = onNavigateToQibla,

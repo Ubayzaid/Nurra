@@ -132,6 +132,7 @@ private fun DrawScope.drawFluffyCloud(
 fun SkyHeroSection(
     prayerSchedule: DailyPrayerSchedule?,
     liveCountdown: LiveCountdownState = LiveCountdownState(),
+    isAnimationDisabled: Boolean = false,
     onLocationClick: () -> Unit,
     onCalendarClick: () -> Unit = {},
     onQiblaClick: () -> Unit,
@@ -180,62 +181,72 @@ fun SkyHeroSection(
     }
 
     // Infinite transitions for organic sky elements
-    val infiniteTransition = rememberInfiniteTransition(label = "SkyHeroInfiniteTransition")
+    val infiniteTransition = if (!isAnimationDisabled) rememberInfiniteTransition(label = "SkyHeroInfiniteTransition") else null
 
     // Time progress (0..2PI) for smooth organic star twinkling
-    val animTime by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 6.28318f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "SkyAnimTime"
-    )
+    val animTime = if (!isAnimationDisabled && infiniteTransition != null) {
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 6.28318f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 6000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "SkyAnimTime"
+        ).value
+    } else 0f
 
     // Breathing Crescent Moon & Sun Glow Alpha
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.22f,
-        targetValue = 0.50f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "GlowAlpha"
-    )
+    val glowAlpha = if (!isAnimationDisabled && infiniteTransition != null) {
+        infiniteTransition.animateFloat(
+            initialValue = 0.22f,
+            targetValue = 0.50f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "GlowAlpha"
+        ).value
+    } else 0.35f
 
     // Gentle Floating Offset for Moon/Sun (2dp)
-    val celestialFloatDp by infiniteTransition.animateFloat(
-        initialValue = -2.0f,
-        targetValue = 2.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "CelestialFloatDp"
-    )
+    val celestialFloatDp = if (!isAnimationDisabled && infiniteTransition != null) {
+        infiniteTransition.animateFloat(
+            initialValue = -2.0f,
+            targetValue = 2.0f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "CelestialFloatDp"
+        ).value
+    } else 0f
 
     // Cloud Horizontal Drifting Animation
-    val cloudDriftRatio by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 28000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "CloudDriftRatio"
-    )
+    val cloudDriftRatio = if (!isAnimationDisabled && infiniteTransition != null) {
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 28000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "CloudDriftRatio"
+        ).value
+    } else 0f
 
     // Occasional Shooting Star Progress
-    val shootingStarProgress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 8500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ShootingStarProgress"
-    )
+    val shootingStarProgress = if (!isAnimationDisabled && infiniteTransition != null) {
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 8500, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "ShootingStarProgress"
+        ).value
+    } else 0f
 
     // Dynamic Rich Gradients for the 4 Time Phases
     val targetTopColor = when (skyPhase) {
@@ -259,9 +270,25 @@ fun SkyHeroSection(
         SkyPhase.MAGHRIB_ISYA -> Color(0xFF1E1B4B)  // Twilight Purple Horizon
     }
 
-    val topColor by animateColorAsState(targetValue = targetTopColor, animationSpec = tween(1400), label = "TopSkyColor")
-    val middleColor by animateColorAsState(targetValue = targetMiddleColor, animationSpec = tween(1400), label = "MidSkyColor")
-    val bottomColor by animateColorAsState(targetValue = targetBottomColor, animationSpec = tween(1400), label = "BotSkyColor")
+    val topColor = if (!isAnimationDisabled) {
+        animateColorAsState(targetValue = targetTopColor, animationSpec = tween(1400), label = "TopSkyColor").value
+    } else targetTopColor
+
+    val middleColor = if (!isAnimationDisabled) {
+        animateColorAsState(targetValue = targetMiddleColor, animationSpec = tween(1400), label = "MidSkyColor").value
+    } else targetMiddleColor
+
+    val bottomColor = if (!isAnimationDisabled) {
+        animateColorAsState(targetValue = targetBottomColor, animationSpec = tween(1400), label = "BotSkyColor").value
+    } else targetBottomColor
+
+    val animatedProgress = if (!isAnimationDisabled) {
+        animateFloatAsState(
+            targetValue = liveCountdown.progress,
+            animationSpec = tween(600, easing = FastOutSlowInEasing),
+            label = "AnimatedTimelineProgress"
+        ).value
+    } else liveCountdown.progress
 
     // Smooth gradient transition dissolving to transparent at the bottom edge
     val skyGradient = Brush.verticalGradient(
@@ -282,13 +309,6 @@ fun SkyHeroSection(
         SkyPhase.MAGHRIB_ISYA -> 1.0f
         else -> 0.0f
     }
-
-    // Smooth interpolated progress bar animation
-    val animatedProgress by animateFloatAsState(
-        targetValue = liveCountdown.progress,
-        animationSpec = tween(600, easing = FastOutSlowInEasing),
-        label = "AnimatedTimelineProgress"
-    )
 
     // Full Width Sky Hero Container
     Box(

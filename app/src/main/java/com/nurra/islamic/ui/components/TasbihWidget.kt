@@ -84,16 +84,19 @@ fun TasbihWidget(
     onReset: () -> Unit,
     onTargetChange: (Int) -> Unit,
     onToggleVibration: () -> Unit,
+    isAnimationDisabled: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val buttonScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.93f else 1.0f,
-        animationSpec = tween(durationMillis = 90),
-        label = "TasbihScale"
-    )
+    val buttonScale = if (!isAnimationDisabled) {
+        animateFloatAsState(
+            targetValue = if (isPressed) 0.93f else 1.0f,
+            animationSpec = tween(durationMillis = 90),
+            label = "TasbihScale"
+        ).value
+    } else 1.0f
 
     Card(
         modifier = modifier

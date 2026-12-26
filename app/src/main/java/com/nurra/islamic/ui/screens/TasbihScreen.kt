@@ -44,7 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nurra.islamic.ui.components.TasbihWidget
+import com.nurra.islamic.viewmodel.SettingsViewModel
 import com.nurra.islamic.viewmodel.TasbihViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -52,11 +54,13 @@ import kotlinx.coroutines.launch
 @Composable
 fun TasbihScreen(
     viewModel: TasbihViewModel,
+    settingsViewModel: SettingsViewModel = viewModel(),
     onBackClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val coroutineScope = rememberCoroutineScope()
     val state by viewModel.uiState.collectAsState()
+    val settings by settingsViewModel.settings.collectAsState()
     val presets = viewModel.getPresets()
     var isRefreshing by remember { mutableStateOf(false) }
 
@@ -210,7 +214,8 @@ fun TasbihScreen(
                     onTapCount = { viewModel.incrementCounter() },
                     onReset = { viewModel.resetCounter() },
                     onTargetChange = { target -> viewModel.setTargetCount(target) },
-                    onToggleVibration = { viewModel.toggleVibration() }
+                    onToggleVibration = { viewModel.toggleVibration() },
+                    isAnimationDisabled = settings.isAnimationDisabled
                 )
             }
         }
