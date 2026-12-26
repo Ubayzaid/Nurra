@@ -1,5 +1,6 @@
 package com.nurra.islamic.ui.screens
 
+import androidx.activity.compose.BackHandler
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -28,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.nurra.islamic.notification.NotificationScheduler
 import com.nurra.islamic.util.SnackbarManager
+import kotlinx.coroutines.launch
 import com.nurra.islamic.ui.components.DateStepperBar
 import com.nurra.islamic.ui.components.HadithCard
 import com.nurra.islamic.ui.components.IslamicCalendarBottomSheet
@@ -72,6 +74,32 @@ fun HomeScreen(
     val hadithError by viewModel.hadithErrorState.collectAsState()
 
     var showIslamicCalendarBottomSheet by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    var backPressCount by remember { mutableStateOf(0) }
+    BackHandler {
+        when (backPressCount) {
+            0 -> {
+                backPressCount = 1
+                SnackbarManager.showMessage("Tekan kembali 2 kali lagi untuk keluar")
+                coroutineScope.launch {
+                    kotlinx.coroutines.delay(3000L)
+                    backPressCount = 0
+                }
+            }
+            1 -> {
+                backPressCount = 2
+                SnackbarManager.showMessage("Tekan kembali 1 kali lagi untuk keluar")
+                coroutineScope.launch {
+                    kotlinx.coroutines.delay(3000L)
+                    backPressCount = 0
+                }
+            }
+            else -> {
+                (context as? android.app.Activity)?.finish()
+            }
+        }
+    }
 
     val notificationScheduler = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()

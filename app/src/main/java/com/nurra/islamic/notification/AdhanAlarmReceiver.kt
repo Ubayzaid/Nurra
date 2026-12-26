@@ -15,6 +15,8 @@ import androidx.core.app.NotificationCompat
 import com.nurra.islamic.MainActivity
 import com.nurra.islamic.R
 import com.nurra.islamic.model.AVAILABLE_ADHAN_SOUNDS
+import java.util.Calendar
+import java.util.Locale
 
 class AdhanAlarmReceiver : BroadcastReceiver() {
 
@@ -71,14 +73,7 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        // Snooze actions (Tunda 5 menit, Tunda 10 menit, Tunda 15 menit)
-        val snooze5Intent = Intent(context, AdhanActionReceiver::class.java).apply {
-            action = AdhanActionReceiver.ACTION_SNOOZE_5_MINUTES
-            putExtra("EXTRA_PRAYER_NAME", prayerName)
-            putExtra("EXTRA_NOTIF_ID", notifId)
-        }
-        val snooze5Pi = PendingIntent.getBroadcast(context, notifId + 3000, snooze5Intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-
+        // Action 1: Tunda 10 Menit
         val snooze10Intent = Intent(context, AdhanActionReceiver::class.java).apply {
             action = AdhanActionReceiver.ACTION_SNOOZE_10_MINUTES
             putExtra("EXTRA_PRAYER_NAME", prayerName)
@@ -86,23 +81,45 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
         }
         val snooze10Pi = PendingIntent.getBroadcast(context, notifId + 4000, snooze10Intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
-        val snooze15Intent = Intent(context, AdhanActionReceiver::class.java).apply {
-            action = AdhanActionReceiver.ACTION_SNOOZE_15_MINUTES
+        // Action 2: Sudah Shalat
+        val markCompletedIntent = Intent(context, AdhanActionReceiver::class.java).apply {
+            action = AdhanActionReceiver.ACTION_MARK_PRAYER_COMPLETED
             putExtra("EXTRA_PRAYER_NAME", prayerName)
             putExtra("EXTRA_NOTIF_ID", notifId)
         }
-        val snooze15Pi = PendingIntent.getBroadcast(context, notifId + 5000, snooze15Intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val markCompletedPi = PendingIntent.getBroadcast(context, notifId + 1000, markCompletedIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
         val cleanPrayerName = prayerName.replace("Salat", "", ignoreCase = true).replace("Shalat", "", ignoreCase = true).trim()
 
-        val title = cleanPrayerName // STRICTLY only prayer name (e.g. "Dzuhur") with no emojis and no "Waktu Salat"
+        val title = cleanPrayerName // STRICTLY only prayer name (e.g. "Subuh") with no emojis and no extra words
 
         val body = when {
             isSnooze -> "Waktu $cleanPrayerName (Tunda)."
             isPrePrayer -> "Waktu salat $cleanPrayerName akan tiba dalam $minutesBefore menit. Persiapkan diri untuk menunaikan salat."
             else -> {
                 val nextInfo = if (!nextPrayerName.isNullOrBlank() && !nextPrayerTime.isNullOrBlank()) {
-                    " Berikutnya: $nextPrayerName pukul $nextPrayerTime"
+                    val cleanTime = nextPrayerTime.replace(" WIB", "").replace(" WITA", "").replace(" WIT", "").trim()
+                    val timeParts = cleanTime.split(":")
+                    val countdownStr = if (timeParts.size == 2) {
+                        val nextH = timeParts[0].toIntOrNull() ?: 0
+                        val nextM = timeParts[1].toIntOrNull() ?: 0
+                        val calNext = Calendar.getInstance().apply {
+                            set(Calendar.HOUR_OF_DAY, nextH)
+                            set(Calendar.MINUTE, nextM)
+                            set(Calendar.SECOND, 0)
+                            set(Calendar.MILLISECOND, 0)
+                        }
+                        if (calNext.timeInMillis <= System.currentTimeMillis()) {
+                            calNext.add(Calendar.DAY_OF_YEAR, 1)
+                        }
+                        val diffMs = calNext.timeInMillis - System.currentTimeMillis()
+                        val totalSecs = (diffMs / 1000).coerceAtLeast(0)
+                        val hh = totalSecs / 3600
+                        val mm = (totalSecs % 3600) / 60
+                        val ss = totalSecs % 60
+                        String.format(Locale.getDefault(), "%02d:%02d:%02d", hh, mm, ss)
+                    } else "00:00:00"
+                    " Berikutnya: $nextPrayerName pukul $cleanTime · $countdownStr lagi"
                 } else ""
                 "Waktu $cleanPrayerName telah tiba.$nextInfo"
             }
@@ -118,9 +135,8 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             .setSound(soundUri)
             .setAutoCancel(true)
             .setContentIntent(pendingMainIntent)
-            .addAction(0, "Tunda 5 menit", snooze5Pi)
-            .addAction(0, "Tunda 10 menit", snooze10Pi)
-            .addAction(0, "Tunda 15 menit", snooze15Pi)
+            .addAction(0, "Tunda 10 Menit", snooze10Pi)
+            .addAction(0, "Sudah Shalat", markCompletedPi)
 
         notificationManager.notify(notifId, notificationBuilder.build())
     }
