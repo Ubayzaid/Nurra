@@ -9,11 +9,13 @@ import com.nurra.islamic.repository.LocalDoaRepository
 import com.nurra.islamic.repository.LocalSettingsRepository
 import com.nurra.islamic.repository.SettingsRepository
 import com.nurra.islamic.repository.StatisticsRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class TasbihUiState(
     val counter: Int = 0,
@@ -63,7 +65,9 @@ class TasbihViewModel(
         val nextCount = _counterState.value + 1
         val target = _targetCountState.value
 
-        statisticsRepository.recordTasbihIncrement(1, _selectedPresetState.value.nameLatin)
+        viewModelScope.launch(Dispatchers.IO) {
+            statisticsRepository.recordTasbihIncrement(1, _selectedPresetState.value.nameLatin)
+        }
 
         if (nextCount >= target && target > 0) {
             _counterState.value = 0

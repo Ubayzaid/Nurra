@@ -4,6 +4,10 @@ import android.content.Context
 import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
@@ -31,31 +35,36 @@ enum class ActivityType {
 class StatisticsRepository(private val context: Context) {
     private val gson = Gson()
     private val file = File(context.filesDir, "statistics_records.json")
+    private val mutex = Mutex()
 
-    fun loadAllRecords(): Map<String, ActivityLogRecord> {
-        return try {
-            if (!file.exists() || file.length() <= 0) return emptyMap()
-            val json = file.readText(Charsets.UTF_8)
-            val type = object : TypeToken<Map<String, ActivityLogRecord>>() {}.type
-            gson.fromJson<Map<String, ActivityLogRecord>>(json, type) ?: emptyMap()
-        } catch (e: Exception) {
-            Log.e("StatisticsRepo", "Error loading records: ${e.message}")
-            emptyMap()
-        }
-    }
-
-    private fun saveAllRecords(records: Map<String, ActivityLogRecord>) {
-        try {
-            val json = gson.toJson(records)
-            FileOutputStream(file).use { out ->
-                out.write(json.toByteArray(Charsets.UTF_8))
+    suspend fun loadAllRecords(): Map<String, ActivityLogRecord> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            try {
+                if (!file.exists() || file.length() <= 0) return@withContext emptyMap()
+                val json = file.readText(Charsets.UTF_8)
+                val type = object : TypeToken<Map<String, ActivityLogRecord>>() {}.type
+                gson.fromJson<Map<String, ActivityLogRecord>>(json, type) ?: emptyMap()
+            } catch (e: Exception) {
+                Log.e("StatisticsRepo", "Error loading records: ${e.message}")
+                emptyMap()
             }
-        } catch (e: Exception) {
-            Log.e("StatisticsRepo", "Error saving records: ${e.message}")
         }
     }
 
-    fun recordPrayerCompleted(prayerName: String) {
+    private suspend fun saveAllRecords(records: Map<String, ActivityLogRecord>) = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            try {
+                val json = gson.toJson(records)
+                FileOutputStream(file).use { out ->
+                    out.write(json.toByteArray(Charsets.UTF_8))
+                }
+            } catch (e: Exception) {
+                Log.e("StatisticsRepo", "Error saving records: ${e.message}")
+            }
+        }
+    }
+
+    suspend fun recordPrayerCompleted(prayerName: String) = withContext(Dispatchers.IO) {
         val today = LocalDate.now().format(DateTimeFormatter.ISO_DATE)
         val records = loadAllRecords().toMutableMap()
         val record = records[today] ?: ActivityLogRecord(date = today)
@@ -75,7 +84,7 @@ class StatisticsRepository(private val context: Context) {
         }
     }
 
-    fun recordQuranRead(surahId: Int, ayahNumber: Int, surahName: String) {
+    suspend fun recordQuranRead(surahId: Int, ayahNumber: Int, surahName: String) = withContext(Dispatchers.IO) {
         val today = LocalDate.now().format(DateTimeFormatter.ISO_DATE)
         val records = loadAllRecords().toMutableMap()
         val record = records[today] ?: ActivityLogRecord(date = today)
@@ -96,7 +105,7 @@ class StatisticsRepository(private val context: Context) {
         }
     }
 
-    fun recordTasbihIncrement(countToAdd: Int = 1, presetName: String = "Dzikir") {
+    suspend fun recordTasbihIncrement(countToAdd: Int = 1, presetName: String = "Dzikir") = withContext(Dispatchers.IO) {
         val today = LocalDate.now().format(DateTimeFormatter.ISO_DATE)
         val records = loadAllRecords().toMutableMap()
         val record = records[today] ?: ActivityLogRecord(date = today)
