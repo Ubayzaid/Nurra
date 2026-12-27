@@ -5,21 +5,33 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nurra.islamic.repository.HistoryEntry
 import com.nurra.islamic.repository.StatisticsRepository
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 enum class StatisticsPeriod {
     TODAY, LAST_7_DAYS, LAST_30_DAYS
 }
 
+enum class ChartCategory {
+    PRAYER, QURAN, TASBIH
+}
+
+data class DailyDataPoint(
+    val dateStr: String, // "yyyy-MM-dd"
+    val fullDateLabel: String, // e.g. "Senin, 21 Desember"
+    val displayLabel: String, // e.g. "Sen", "21 Des"
+    val value: Int
+)
+
 data class StatisticsUiState(
     val period: StatisticsPeriod = StatisticsPeriod.LAST_7_DAYS,
+    val chartCategory: ChartCategory = ChartCategory.PRAYER,
+    val selectedBarIndex: Int? = null,
     val totalPrayersCompleted: Int = 0,
     val totalPrayersPossible: Int = 5,
     val totalQuranVersesRead: Int = 0,
@@ -28,7 +40,7 @@ data class StatisticsUiState(
     val activeDaysCount: Int = 0,
     val prayerBreakdown: Map<String, Int> = emptyMap(), // "subuh" -> count
     val historyEntries: List<HistoryEntry> = emptyList(),
-    val dailyChartData: List<Pair<String, Int>> = emptyList(), // Date label -> Activity score or count
+    val chartDataPoints: List<DailyDataPoint> = emptyList(),
     val isRefreshing: Boolean = false
 )
 
@@ -43,8 +55,17 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun setPeriod(period: StatisticsPeriod) {
-        _uiState.value = _uiState.value.copy(period = period)
+        _uiState.value = _uiState.value.copy(period = period, selectedBarIndex = null)
         loadStatistics()
+    }
+
+    fun setChartCategory(category: ChartCategory) {
+        _uiState.value = _uiState.value.copy(chartCategory = category, selectedBarIndex = null)
+        loadStatistics()
+    }
+
+    fun setSelectedBarIndex(index: Int?) {
+        _uiState.value = _uiState.value.copy(selectedBarIndex = index)
     }
 
     fun refreshStatistics() {
@@ -59,6 +80,7 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
         viewModelScope.launch {
             val records = repository.loadAllRecords()
             val period = _uiState.value.period
+            val category = _uiState.value.chartCategory
             val today = LocalDate.now()
 
             val daysCount = when (period) {
@@ -77,13 +99,30 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
             var activeDays = 0
             val prayerBreakdownMap = mutableMapOf("subuh" to 0, "dzuhur" to 0, "asar" to 0, "maghrib" to 0, "isya" to 0)
             val allHistory = mutableListOf<HistoryEntry>()
-            val chartMap = mutableMapOf<String, Int>()
 
-            targetDates.reversed().forEach { dateStr ->
+            val chartPoints = targetDates.reversed().map { dateStr ->
                 val record = records[dateStr]
+                val localDate = LocalDate.parse(dateStr, DateTimeFormatter.ISO_DATE)
+
+                val pCount = record?.prayerCompletedList?.size ?: 0
+                val vCount = record?.quranReadVerses?.size ?: 0
+                val tCount = record?.tasbihCount ?: 0
+
+                val value = when (category) {
+                    ChartCategory.PRAYER -> pCount
+                    ChartCategory.QURAN -> vCount
+                    ChartCategory.TASBIH -> tCount
+                }
+
+                val fullLabel = localDate.format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("id", "ID")))
+                val displayLabel = when (period) {
+                    StatisticsPeriod.TODAY -> localDate.format(DateTimeFormatter.ofPattern("d MMM", Locale("id", "ID")))
+                    StatisticsPeriod.LAST_7_DAYS -> localDate.format(DateTimeFormatter.ofPattern("E", Locale("id", "ID")))
+                    StatisticsPeriod.LAST_30_DAYS -> localDate.format(DateTimeFormatter.ofPattern("d/M", Locale("id", "ID")))
+                }
+
                 var dayActivityCount = 0
                 if (record != null) {
-                    val pCount = record.prayerCompletedList.size
                     totalPrayers += pCount
                     dayActivityCount += pCount
 
@@ -92,11 +131,9 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
                         prayerBreakdownMap[norm] = (prayerBreakdownMap[norm] ?: 0) + 1
                     }
 
-                    val vCount = record.quranReadVerses.size
                     totalVerses += vCount
                     dayActivityCount += vCount
 
-                    val tCount = record.tasbihCount
                     totalTasbih += tCount
                     dayActivityCount += tCount
 
@@ -105,10 +142,14 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
                     }
 
                     allHistory.addAll(record.historyEntries)
-                    chartMap[dateStr] = dayActivityCount
-                } else {
-                    chartMap[dateStr] = 0
                 }
+
+                DailyDataPoint(
+                    dateStr = dateStr,
+                    fullDateLabel = fullLabel,
+                    displayLabel = displayLabel,
+                    value = value
+                )
             }
 
             val todayStr = today.format(DateTimeFormatter.ISO_DATE)
@@ -126,7 +167,7 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
                 activeDaysCount = activeDays,
                 prayerBreakdown = prayerBreakdownMap,
                 historyEntries = allHistory.sortedByDescending { it.timestamp },
-                dailyChartData = chartMap.toList()
+                chartDataPoints = chartPoints
             )
         }
     }

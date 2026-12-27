@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,11 +19,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +51,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -68,6 +73,8 @@ import androidx.core.content.FileProvider
 import com.nurra.islamic.BuildConfig
 import com.nurra.islamic.repository.HistoryEntry
 import com.nurra.islamic.util.SnackbarManager
+import com.nurra.islamic.viewmodel.ChartCategory
+import com.nurra.islamic.viewmodel.DailyDataPoint
 import com.nurra.islamic.viewmodel.StatisticsPeriod
 import com.nurra.islamic.viewmodel.StatisticsViewModel
 import java.io.File
@@ -86,6 +93,7 @@ fun StatisticsScreen(
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsState()
     var selectedHistoryEntry by remember { mutableStateOf<HistoryEntry?>(null) }
+    var showAllHistoryDialog by remember { mutableStateOf(false) }
 
     fun shareStatisticsAsJpg() {
         try {
@@ -138,6 +146,65 @@ fun StatisticsScreen(
             canvas.drawText("${state.totalQuranVersesRead} Ayat", 570f, 360f, paint)
             canvas.drawText("${state.totalTasbihCount}", 90f, 590f, paint)
             canvas.drawText("${state.activeDaysCount} Hari", 570f, 590f, paint)
+
+            // Chart card background on canvas
+            paint.color = Color.parseColor("#1E293B")
+            canvas.drawRoundRect(60f, 700f, 1020f, 1180f, 32f, 32f, paint)
+
+            // Chart title
+            paint.color = Color.WHITE
+            paint.textSize = 32f
+            paint.isFakeBoldText = true
+            val catTitle = when (state.chartCategory) {
+                ChartCategory.PRAYER -> "Grafik Salat Selesai"
+                ChartCategory.QURAN -> "Grafik Al-Quran Dibaca"
+                ChartCategory.TASBIH -> "Grafik Tasbih Dzikir"
+            }
+            canvas.drawText(catTitle, 90f, 760f, paint)
+
+            // Draw chart bars
+            val points = state.chartDataPoints
+            if (points.isNotEmpty()) {
+                val maxVal = when (state.chartCategory) {
+                    ChartCategory.PRAYER -> 5
+                    else -> (points.maxOfOrNull { it.value } ?: 1).coerceAtLeast(1)
+                }
+                val chartLeft = 100f
+                val chartRight = 980f
+                val chartTop = 820f
+                val chartBottom = 1100f
+                val chartWidth = chartRight - chartLeft
+                val chartHeight = chartBottom - chartTop
+
+                val barCount = points.size
+                val totalSpace = chartWidth / barCount.coerceAtLeast(1)
+                val barWidth = (totalSpace * 0.65f).coerceIn(10f, 40f)
+
+                points.forEachIndexed { index, point ->
+                    val x = chartLeft + index * totalSpace + (totalSpace - barWidth) / 2f
+                    val fraction = (point.value.toFloat() / maxVal.toFloat()).coerceIn(0.05f, 1f)
+                    val barH = chartHeight * fraction
+                    val top = chartBottom - barH
+
+                    // Draw bar
+                    paint.color = Color.parseColor("#10B981")
+                    canvas.drawRoundRect(x, top, x + barWidth, chartBottom, 12f, 12f, paint)
+
+                    // Draw value above bar if > 0
+                    if (point.value > 0) {
+                        paint.color = Color.WHITE
+                        paint.textSize = 20f
+                        paint.isFakeBoldText = true
+                        canvas.drawText("${point.value}", x + (barWidth / 2f) - 12f, top - 10f, paint)
+                    }
+
+                    // Draw display label below bar
+                    paint.color = Color.parseColor("#94A3B8")
+                    paint.textSize = 20f
+                    paint.isFakeBoldText = false
+                    canvas.drawText(point.displayLabel, x, chartBottom + 35f, paint)
+                }
+            }
 
             // Footer info
             paint.color = Color.GRAY
@@ -291,7 +358,7 @@ fun StatisticsScreen(
                 }
             }
 
-            // Activity Chart
+            // Redesigned Activity Chart Card
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -302,7 +369,8 @@ fun StatisticsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp)
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -311,56 +379,160 @@ fun StatisticsScreen(
                             Icon(imageVector = Icons.Default.Timeline, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Text(text = "Grafik Perkembangan Ibadah", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         }
-                        Spacer(modifier = Modifier.height(16.dp))
 
-                        if (state.dailyChartData.isEmpty() || state.dailyChartData.all { it.second == 0 }) {
+                        // Category Filter Chips (Salat, Al-Quran, Tasbih)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ChartCategory.entries.forEach { category ->
+                                val isSelected = state.chartCategory == category
+                                val label = when (category) {
+                                    ChartCategory.PRAYER -> "Salat"
+                                    ChartCategory.QURAN -> "Al-Quran"
+                                    ChartCategory.TASBIH -> "Tasbih"
+                                }
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = { viewModel.setChartCategory(category) },
+                                    label = { Text(label, fontSize = 12.sp, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+
+                        // Selected bar detail banner
+                        val selectedPoint = state.selectedBarIndex?.let { idx -> state.chartDataPoints.getOrNull(idx) }
+                        val unitName = when (state.chartCategory) {
+                            ChartCategory.PRAYER -> "salat selesai"
+                            ChartCategory.QURAN -> "ayat dibaca"
+                            ChartCategory.TASBIH -> "hitungan dzikir"
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                if (selectedPoint != null) {
+                                    Text(
+                                        text = "${selectedPoint.fullDateLabel} — ${selectedPoint.value} $unitName",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        textAlign = TextAlign.Center
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Ketuk salah satu batang grafik untuk melihat detail harian",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+
+                        if (state.chartDataPoints.isEmpty() || state.chartDataPoints.all { it.value == 0 }) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(140.dp),
+                                    .height(160.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = "Belum ada data aktivitas untuk periode ini",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        imageVector = Icons.Default.Timeline,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    Text(
+                                        text = "Belum ada aktivitas tercatat untuk periode ini.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
                             }
                         } else {
-                            val maxVal = (state.dailyChartData.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
-                            val primaryColor = MaterialTheme.colorScheme.primary
-                            val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
+                            val maxVal = when (state.chartCategory) {
+                                ChartCategory.PRAYER -> 5
+                                else -> (state.chartDataPoints.maxOfOrNull { it.value } ?: 1).coerceAtLeast(1)
+                            }
 
-                            Canvas(
+                            val primaryColor = MaterialTheme.colorScheme.primary
+                            val primaryContainer = MaterialTheme.colorScheme.primaryContainer
+                            val outlineColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(160.dp)
+                                    .height(180.dp)
                             ) {
-                                val canvasWidth = size.width
-                                val canvasHeight = size.height
-                                val barCount = state.dailyChartData.size
-                                val barWidth = (canvasWidth / (barCount * 1.5f)).coerceIn(8f, 40f)
-                                val spacing = (canvasWidth - (barWidth * barCount)) / (barCount + 1).coerceAtLeast(1)
-
-                                state.dailyChartData.forEachIndexed { index, (_, value) ->
-                                    val barHeight = (value.toFloat() / maxVal.toFloat()) * (canvasHeight - 30f)
-                                    val left = spacing + index * (barWidth + spacing)
-                                    val top = canvasHeight - barHeight - 20f
-
-                                    // Draw background track
-                                    drawRect(
-                                        color = surfaceVariant.copy(alpha = 0.5f),
-                                        topLeft = androidx.compose.ui.geometry.Offset(left, 20f),
-                                        size = androidx.compose.ui.geometry.Size(barWidth, canvasHeight - 20f)
-                                    )
-
-                                    // Draw active bar
-                                    if (barHeight > 0f) {
-                                        drawRect(
-                                            color = primaryColor,
-                                            topLeft = androidx.compose.ui.geometry.Offset(left, top),
-                                            size = androidx.compose.ui.geometry.Size(barWidth, barHeight)
+                                // Guide lines on canvas
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val height = size.height
+                                    val width = size.width
+                                    val steps = 4
+                                    for (i in 0..steps) {
+                                        val y = height * (i.toFloat() / steps)
+                                        drawLine(
+                                            color = outlineColor,
+                                            start = androidx.compose.ui.geometry.Offset(0f, y),
+                                            end = androidx.compose.ui.geometry.Offset(width, y),
+                                            strokeWidth = 1.dp.toPx()
                                         )
+                                    }
+                                }
+
+                                val isScrollable = state.chartDataPoints.size > 10
+                                if (isScrollable) {
+                                    LazyRow(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        contentPadding = PaddingValues(horizontal = 8.dp)
+                                    ) {
+                                        items(state.chartDataPoints.size) { index ->
+                                            val point = state.chartDataPoints[index]
+                                            val isSelected = state.selectedBarIndex == index
+                                            BarItemView(
+                                                point = point,
+                                                maxVal = maxVal,
+                                                isSelected = isSelected,
+                                                primaryColor = primaryColor,
+                                                primaryContainer = primaryContainer,
+                                                onClick = { viewModel.setSelectedBarIndex(index) }
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxSize(),
+                                        horizontalArrangement = Arrangement.SpaceAround,
+                                        verticalAlignment = Alignment.Bottom
+                                    ) {
+                                        state.chartDataPoints.forEachIndexed { index, point ->
+                                            val isSelected = state.selectedBarIndex == index
+                                            BarItemView(
+                                                point = point,
+                                                maxVal = maxVal,
+                                                isSelected = isSelected,
+                                                primaryColor = primaryColor,
+                                                primaryContainer = primaryContainer,
+                                                onClick = { viewModel.setSelectedBarIndex(index) }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -404,15 +576,32 @@ fun StatisticsScreen(
 
             // History Section Header
             item {
-                Text(
-                    text = "RIWAYAT AKTIVITAS",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    letterSpacing = 1.1.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(start = 4.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 4.dp, end = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "RIWAYAT AKTIVITAS",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                        letterSpacing = 1.1.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (state.historyEntries.size > 3) {
+                        TextButton(onClick = { showAllHistoryDialog = true }) {
+                            Text(
+                                text = "Lihat Semua (${state.historyEntries.size})",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
             }
 
             if (state.historyEntries.isEmpty()) {
@@ -438,14 +627,58 @@ fun StatisticsScreen(
                     }
                 }
             } else {
-                items(
-                    items = state.historyEntries,
-                    key = { it.timestamp }
-                ) { entry ->
+                val recentEntries = state.historyEntries.take(3)
+                itemsIndexed(
+                    items = recentEntries,
+                    key = { index, entry -> "${entry.timestamp}_top_$index" }
+                ) { _, entry ->
                     HistoryItemCard(entry = entry, onClick = { selectedHistoryEntry = entry })
                 }
             }
         }
+    }
+
+    // "Lihat Semua" Full History Dialog
+    if (showAllHistoryDialog) {
+        AlertDialog(
+            onDismissRequest = { showAllHistoryDialog = false },
+            shape = RoundedCornerShape(28.dp),
+            title = {
+                Column {
+                    Text(text = "Riwayat Aktivitas", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(text = "Seluruh aktivitas yang tercatat pada periode ini.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            text = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 450.dp)
+                ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(vertical = 4.dp)
+                    ) {
+                        itemsIndexed(
+                            items = state.historyEntries,
+                            key = { index, entry -> "${entry.timestamp}_all_$index" }
+                        ) { _, entry ->
+                            HistoryItemCard(entry = entry, onClick = { selectedHistoryEntry = entry })
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showAllHistoryDialog = false },
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("Tutup", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
     }
 
     // Detail Dialog when clicking a history item
@@ -490,6 +723,61 @@ fun StatisticsScreen(
                     Text("Tutup", fontWeight = FontWeight.Bold)
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun BarItemView(
+    point: DailyDataPoint,
+    maxVal: Int,
+    isSelected: Boolean,
+    primaryColor: androidx.compose.ui.graphics.Color,
+    primaryContainer: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit
+) {
+    val fraction = (point.value.toFloat() / maxVal.toFloat()).coerceIn(0.05f, 1f)
+
+    Column(
+        modifier = Modifier
+            .width(36.dp)
+            .height(180.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Bottom
+    ) {
+        if (point.value > 0) {
+            Text(
+                text = "${point.value}",
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+        }
+
+        Box(
+            modifier = Modifier
+                .width(if (isSelected) 22.dp else 16.dp)
+                .height((120 * fraction).dp)
+                .background(
+                    color = if (isSelected) primaryColor else primaryContainer,
+                    shape = RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)
+                )
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = point.displayLabel,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 9.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = if (isSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
         )
     }
 }
