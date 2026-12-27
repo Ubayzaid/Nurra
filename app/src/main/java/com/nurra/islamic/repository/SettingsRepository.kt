@@ -73,7 +73,8 @@ data class AppSettings(
     val isSahurReminderEnabled: Boolean = true,
     val sahurMinutesBefore: Int = 30,
     val isIftarReminderEnabled: Boolean = true,
-    val isNextAdhanOngoingNotifEnabled: Boolean = true
+    val isNextAdhanOngoingNotifEnabled: Boolean = true,
+    val isDeveloperOptionsActive: Boolean = false
 )
 
 interface SettingsRepository {
@@ -111,6 +112,7 @@ interface SettingsRepository {
     fun updateSahurMinutesBefore(minutes: Int)
     fun toggleIftarReminder(enabled: Boolean)
     fun toggleNextAdhanOngoingNotif(enabled: Boolean)
+    fun toggleDeveloperOptions(active: Boolean)
 }
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "nurra_settings")
@@ -170,6 +172,7 @@ class LocalSettingsRepository(
     private val KEY_SAHUR_MINUTES_BEFORE = intPreferencesKey("sahur_minutes_before")
     private val KEY_IFTAR_NOTIF = booleanPreferencesKey("iftar_notif")
     private val KEY_NEXT_ADHAN_ONGOING_NOTIF = booleanPreferencesKey("next_adhan_ongoing_notif")
+    private val KEY_DEVELOPER_OPTIONS_ACTIVE = booleanPreferencesKey("developer_options_active")
 
     private val inMemorySettings = MutableStateFlow(AppSettings())
 
@@ -233,7 +236,8 @@ class LocalSettingsRepository(
                 isSahurReminderEnabled = prefs[KEY_SAHUR_NOTIF] ?: true,
                 sahurMinutesBefore = prefs[KEY_SAHUR_MINUTES_BEFORE] ?: 30,
                 isIftarReminderEnabled = prefs[KEY_IFTAR_NOTIF] ?: true,
-                isNextAdhanOngoingNotifEnabled = prefs[KEY_NEXT_ADHAN_ONGOING_NOTIF] ?: true
+                isNextAdhanOngoingNotifEnabled = prefs[KEY_NEXT_ADHAN_ONGOING_NOTIF] ?: true,
+                isDeveloperOptionsActive = prefs[KEY_DEVELOPER_OPTIONS_ACTIVE] ?: false
             )
         }
     }
@@ -570,5 +574,11 @@ class LocalSettingsRepository(
         if (context != null) {
             CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_NEXT_ADHAN_ONGOING_NOTIF] = enabled } }
         } else { inMemorySettings.value = inMemorySettings.value.copy(isNextAdhanOngoingNotifEnabled = enabled) }
+    }
+
+    override fun toggleDeveloperOptions(active: Boolean) {
+        if (context != null) {
+            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_DEVELOPER_OPTIONS_ACTIVE] = active } }
+        } else { inMemorySettings.value = inMemorySettings.value.copy(isDeveloperOptionsActive = active) }
     }
 }

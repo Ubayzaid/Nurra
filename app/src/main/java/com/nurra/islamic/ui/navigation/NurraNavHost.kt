@@ -272,12 +272,14 @@ fun NurraNavHost(
         composable(Screen.Settings.route) {
             SettingsScreen(
                 viewModel = settingsViewModel,
+                settingsViewModel = settingsViewModel,
                 onNavigateToAppearance = { navController.navigate(Screen.AppearanceSettings.route) },
                 onNavigateToLocationPicker = { navController.navigate(Screen.LocationSettings.route) },
                 onNavigateToNotification = { navController.navigate(Screen.NotificationSettings.route) },
                 onNavigateToStorage = { navController.navigate(Screen.StorageSettings.route) },
                 onNavigateToUpdate = { navController.navigate(Screen.AppUpdate.route) },
                 onNavigateToAbout = { navController.navigate(Screen.AboutSettings.route) },
+                onNavigateToDeveloperOptions = { navController.navigate(Screen.DeveloperOptions.route) },
                 onBackClick = {
                     if (!navController.popBackStack()) {
                         navController.navigate(Screen.Home.route) {
@@ -285,6 +287,13 @@ fun NurraNavHost(
                         }
                     }
                 }
+            )
+        }
+
+        composable(Screen.DeveloperOptions.route) {
+            com.nurra.islamic.ui.screens.DeveloperOptionsScreen(
+                settingsViewModel = settingsViewModel,
+                onBackClick = { navController.popBackStack() }
             )
         }
 

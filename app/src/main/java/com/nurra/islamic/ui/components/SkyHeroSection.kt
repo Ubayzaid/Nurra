@@ -505,29 +505,11 @@ fun SkyHeroSection(
                     }
                 }
 
-                // Action Icon Buttons on the Right (Calendar, Qibla & Settings)
+                // Action Icon Buttons on the Right (Qibla & Settings)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Islamic Calendar Icon Button
-                    Surface(
-                        onClick = onCalendarClick,
-                        shape = CircleShape,
-                        color = topPillBgColor,
-                        contentColor = topPillContentColor,
-                        modifier = Modifier.size(36.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Default.Today,
-                                contentDescription = "Kalender Islam",
-                                tint = topPillContentColor,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-
                     // Qibla Direction Icon Button
                     Surface(
                         onClick = onQiblaClick,

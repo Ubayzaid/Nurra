@@ -76,6 +76,7 @@ sealed class Screen(
         fun createRoute(hadithId: String) = "hadith_detail/$hadithId"
     }
     object AsmaulHusna : Screen("asmaul_husna", "Asmaul Husna", Icons.Filled.AutoStories, Icons.Outlined.AutoStories)
+    object DeveloperOptions : Screen("settings_developer", "Opsi Developer", Icons.Filled.Code, Icons.Outlined.Code)
 }
 
 val bottomNavItems = listOf(

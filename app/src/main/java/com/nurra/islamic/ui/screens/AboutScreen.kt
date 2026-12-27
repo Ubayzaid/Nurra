@@ -2,6 +2,7 @@ package com.nurra.islamic.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,12 +55,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nurra.islamic.BuildConfig
 import com.nurra.islamic.R
+import com.nurra.islamic.util.SnackbarManager
+import com.nurra.islamic.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AboutScreen(
+    settingsViewModel: SettingsViewModel = viewModel(),
     onNavigateToGitHub: () -> Unit,
     onNavigateToDeveloper: () -> Unit,
     onNavigateToDataSource: () -> Unit,
@@ -64,6 +73,9 @@ fun AboutScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val settings by settingsViewModel.settings.collectAsState()
+    var logoTapCount by remember { mutableStateOf(0) }
+    var lastTapTime by remember { mutableStateOf(0L) }
 
     val logoBitmap = remember(context) {
         try {
@@ -159,7 +171,24 @@ fun AboutScreen(
                             shape = RoundedCornerShape(20.dp),
                             color = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(68.dp)
+                            modifier = Modifier
+                                .size(68.dp)
+                                .clickable {
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastTapTime > 2000L) {
+                                        logoTapCount = 1
+                                    } else {
+                                        logoTapCount++
+                                    }
+                                    lastTapTime = now
+                                    if (logoTapCount >= 5) {
+                                        logoTapCount = 0
+                                        if (!settings.isDeveloperOptionsActive) {
+                                            settingsViewModel.toggleDeveloperOptions(true)
+                                            SnackbarManager.showMessage("Opsi Developer telah diaktifkan")
+                                        }
+                                    }
+                                }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 if (logoBitmap != null) {

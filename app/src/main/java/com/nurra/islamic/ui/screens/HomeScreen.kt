@@ -32,7 +32,6 @@ import com.nurra.islamic.util.SnackbarManager
 import kotlinx.coroutines.launch
 import com.nurra.islamic.ui.components.DateStepperBar
 import com.nurra.islamic.ui.components.HadithCard
-import com.nurra.islamic.ui.components.IslamicCalendarBottomSheet
 import com.nurra.islamic.ui.components.PrayerScheduleTable
 import com.nurra.islamic.ui.components.RamadanCountdownCard
 import com.nurra.islamic.ui.components.SkyHeroSection
@@ -73,7 +72,6 @@ fun HomeScreen(
     val isHadithLoading by viewModel.isHadithLoadingState.collectAsState()
     val hadithError by viewModel.hadithErrorState.collectAsState()
 
-    var showIslamicCalendarBottomSheet by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
     var backPressCount by remember { mutableStateOf(0) }
@@ -190,7 +188,6 @@ fun HomeScreen(
                         liveCountdown = liveCountdown,
                         isAnimationDisabled = settings.isAnimationDisabled,
                         onLocationClick = { locationViewModel.setSheetVisible(true) },
-                        onCalendarClick = { showIslamicCalendarBottomSheet = true },
                         onQiblaClick = onNavigateToQibla,
                         onSettingsClick = onNavigateToSettings
                     )
@@ -273,13 +270,6 @@ fun HomeScreen(
             onSelectLocation = { location -> locationViewModel.selectLocation(location) },
             onDetectGpsLocation = { locationViewModel.detectGpsLocation() },
             onDismissRequest = { locationViewModel.setSheetVisible(false) }
-        )
-    }
-
-    // Modal Bottom Sheet for Islamic Calendar
-    if (showIslamicCalendarBottomSheet) {
-        IslamicCalendarBottomSheet(
-            onDismissRequest = { showIslamicCalendarBottomSheet = false }
         )
     }
 }

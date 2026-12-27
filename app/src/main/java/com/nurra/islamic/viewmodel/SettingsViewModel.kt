@@ -140,4 +140,8 @@ class SettingsViewModel(
     fun toggleNextAdhanOngoingNotif(enabled: Boolean) {
         repository.toggleNextAdhanOngoingNotif(enabled)
     }
+
+    fun toggleDeveloperOptions(active: Boolean) {
+        repository.toggleDeveloperOptions(active)
+    }
 }

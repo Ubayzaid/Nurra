@@ -42,6 +42,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nurra.islamic.viewmodel.SettingsViewModel
 
 private data class PixelSettingsItem(
@@ -54,31 +58,41 @@ private data class PixelSettingsItem(
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    settingsViewModel: SettingsViewModel = viewModel(),
     onNavigateToAppearance: () -> Unit,
     onNavigateToLocationPicker: () -> Unit,
     onNavigateToNotification: () -> Unit,
     onNavigateToStorage: () -> Unit,
     onNavigateToUpdate: () -> Unit,
     onNavigateToAbout: () -> Unit,
+    onNavigateToDeveloperOptions: () -> Unit,
     onBackClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val settings by settingsViewModel.settings.collectAsState()
+
     val categories = remember(
+        settings.isDeveloperOptionsActive,
         onNavigateToAppearance,
         onNavigateToLocationPicker,
         onNavigateToNotification,
         onNavigateToStorage,
         onNavigateToUpdate,
-        onNavigateToAbout
+        onNavigateToAbout,
+        onNavigateToDeveloperOptions
     ) {
-        listOf(
+        val list = mutableListOf(
             PixelSettingsItem("Tampilan", Icons.Default.Palette, onNavigateToAppearance),
             PixelSettingsItem("Lokasi & Jadwal Salat", Icons.Default.LocationOn, onNavigateToLocationPicker),
-            PixelSettingsItem("Notifikasi & Pengingat", Icons.Default.Notifications, onNavigateToNotification),
-            PixelSettingsItem("Data & Penyimpanan", Icons.Default.Storage, onNavigateToStorage),
-            PixelSettingsItem("Pembaruan Aplikasi", Icons.Default.SystemUpdate, onNavigateToUpdate),
-            PixelSettingsItem("Tentang Nurra", Icons.Default.Info, onNavigateToAbout)
+            PixelSettingsItem("Notifikasi & Pengingat", Icons.Default.Notifications, onNavigateToNotification)
         )
+        if (settings.isDeveloperOptionsActive) {
+            list.add(PixelSettingsItem("Opsi Developer", Icons.Default.Code, onNavigateToDeveloperOptions))
+        }
+        list.add(PixelSettingsItem("Data & Penyimpanan", Icons.Default.Storage, onNavigateToStorage))
+        list.add(PixelSettingsItem("Pembaruan Aplikasi", Icons.Default.SystemUpdate, onNavigateToUpdate))
+        list.add(PixelSettingsItem("Tentang Nurra", Icons.Default.Info, onNavigateToAbout))
+        list
     }
 
     Scaffold(
