@@ -21,7 +21,12 @@ import java.util.Locale
 class AdhanAlarmReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val prayerName = intent.getStringExtra("EXTRA_PRAYER_NAME") ?: "Subuh"
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+            Log.d("AdhanAlarmReceiver", "Device rebooted. BOOT_COMPLETED received. Skipping fake notification.")
+            return
+        }
+
+        val prayerName = intent.getStringExtra("EXTRA_PRAYER_NAME") ?: return
         val soundId = intent.getStringExtra("EXTRA_SOUND_ID") ?: "MAKKAH"
         val isPrePrayer = intent.getBooleanExtra("EXTRA_IS_PRE_PRAYER", false)
         val isSnooze = intent.getBooleanExtra("EXTRA_IS_SNOOZE", false)
@@ -91,7 +96,7 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
 
         val cleanPrayerName = prayerName.replace("Salat", "", ignoreCase = true).replace("Shalat", "", ignoreCase = true).trim()
 
-        val title = cleanPrayerName // STRICTLY only prayer name (e.g. "Subuh") with no emojis and no extra words
+        val title = cleanPrayerName // Strictly only prayer name (e.g. "Subuh") with no emojis and no extra words
 
         val body = when {
             isSnooze -> "Waktu $cleanPrayerName (Tunda)."
