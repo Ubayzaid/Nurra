@@ -50,6 +50,7 @@ import com.nurra.islamic.viewmodel.PrayerViewModel
 import com.nurra.islamic.viewmodel.QiblaViewModel
 import com.nurra.islamic.viewmodel.QuranViewModel
 import com.nurra.islamic.viewmodel.SettingsViewModel
+import com.nurra.islamic.viewmodel.StatisticsViewModel
 import com.nurra.islamic.viewmodel.TasbihViewModel
 
 @Composable
@@ -167,6 +168,7 @@ fun NurraNavHost(
                 onNavigateToTasbih = { navController.navigate(Screen.Tasbih.route) },
                 onNavigateToQibla = { navController.navigate(Screen.Qibla.route) },
                 onNavigateToImsakiyah = { navController.navigate(Screen.Imsakiyah.route) },
+                onNavigateToStatistics = { navController.navigate(Screen.Statistics.route) },
                 onNavigateToSettings = { navController.navigate(Screen.Settings.route) },
                 onNavigateToHadithDetail = { hadithId ->
                     navController.navigate(Screen.HadithDetail.createRoute(hadithId))
@@ -293,6 +295,14 @@ fun NurraNavHost(
         composable(Screen.DeveloperOptions.route) {
             com.nurra.islamic.ui.screens.DeveloperOptionsScreen(
                 settingsViewModel = settingsViewModel,
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.Statistics.route) {
+            val statisticsViewModel: StatisticsViewModel = viewModel()
+            com.nurra.islamic.ui.screens.StatisticsScreen(
+                viewModel = statisticsViewModel,
                 onBackClick = { navController.popBackStack() }
             )
         }

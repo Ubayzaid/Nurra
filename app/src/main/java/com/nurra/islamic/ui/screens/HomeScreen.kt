@@ -53,6 +53,7 @@ fun HomeScreen(
     onNavigateToTasbih: () -> Unit,
     onNavigateToQibla: () -> Unit,
     onNavigateToImsakiyah: () -> Unit,
+    onNavigateToStatistics: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {},
     onNavigateToHadithDetail: (String) -> Unit = {},
     modifier: Modifier = Modifier
@@ -188,6 +189,7 @@ fun HomeScreen(
                         liveCountdown = liveCountdown,
                         isAnimationDisabled = settings.isAnimationDisabled,
                         onLocationClick = { locationViewModel.setSheetVisible(true) },
+                        onStatisticsClick = onNavigateToStatistics,
                         onQiblaClick = onNavigateToQibla,
                         onSettingsClick = onNavigateToSettings
                     )

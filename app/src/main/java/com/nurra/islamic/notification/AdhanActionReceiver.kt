@@ -47,6 +47,7 @@ class AdhanActionReceiver : BroadcastReceiver() {
                     context.dataStore.edit { prefs ->
                         prefs[key] = true
                     }
+                    com.nurra.islamic.repository.StatisticsRepository(context).recordPrayerCompleted(prayerName)
                 }
             }
 

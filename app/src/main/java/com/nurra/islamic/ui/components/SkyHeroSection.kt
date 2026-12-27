@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Mosque
@@ -135,6 +136,7 @@ fun SkyHeroSection(
     isAnimationDisabled: Boolean = false,
     onLocationClick: () -> Unit,
     onCalendarClick: () -> Unit = {},
+    onStatisticsClick: () -> Unit = {},
     onQiblaClick: () -> Unit,
     onSettingsClick: () -> Unit,
     overrideSkyPhase: SkyPhase? = null,
@@ -505,11 +507,29 @@ fun SkyHeroSection(
                     }
                 }
 
-                // Action Icon Buttons on the Right (Qibla & Settings)
+                // Action Icon Buttons on the Right (Statistics, Qibla & Settings)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    // Statistics Icon Button
+                    Surface(
+                        onClick = onStatisticsClick,
+                        shape = CircleShape,
+                        color = topPillBgColor,
+                        contentColor = topPillContentColor,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.BarChart,
+                                contentDescription = "Statistik",
+                                tint = topPillContentColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
                     // Qibla Direction Icon Button
                     Surface(
                         onClick = onQiblaClick,

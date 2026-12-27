@@ -1,0 +1,115 @@
+package com.nurra.islamic.repository
+
+import android.content.Context
+import android.util.Log
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import java.io.File
+import java.io.FileOutputStream
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+data class ActivityLogRecord(
+    val date: String = "", // "yyyy-MM-dd"
+    val prayerCompletedList: List<String> = emptyList(), // e.g. ["subuh", "dzuhur"]
+    val quranReadVerses: Set<String> = emptySet(), // e.g. ["2:255", "18:10"]
+    val tasbihCount: Int = 0,
+    val historyEntries: List<HistoryEntry> = emptyList()
+)
+
+data class HistoryEntry(
+    val timestamp: Long = 0L,
+    val title: String = "",
+    val description: String = "",
+    val type: ActivityType = ActivityType.PRAYER
+)
+
+enum class ActivityType {
+    PRAYER, QURAN, TASBIH
+}
+
+class StatisticsRepository(private val context: Context) {
+    private val gson = Gson()
+    private val file = File(context.filesDir, "statistics_records.json")
+
+    fun loadAllRecords(): Map<String, ActivityLogRecord> {
+        return try {
+            if (!file.exists() || file.length() <= 0) return emptyMap()
+            val json = file.readText(Charsets.UTF_8)
+            val type = object : TypeToken<Map<String, ActivityLogRecord>>() {}.type
+            gson.fromJson<Map<String, ActivityLogRecord>>(json, type) ?: emptyMap()
+        } catch (e: Exception) {
+            Log.e("StatisticsRepo", "Error loading records: ${e.message}")
+            emptyMap()
+        }
+    }
+
+    private fun saveAllRecords(records: Map<String, ActivityLogRecord>) {
+        try {
+            val json = gson.toJson(records)
+            FileOutputStream(file).use { out ->
+                out.write(json.toByteArray(Charsets.UTF_8))
+            }
+        } catch (e: Exception) {
+            Log.e("StatisticsRepo", "Error saving records: ${e.message}")
+        }
+    }
+
+    fun recordPrayerCompleted(prayerName: String) {
+        val today = LocalDate.now().format(DateTimeFormatter.ISO_DATE)
+        val records = loadAllRecords().toMutableMap()
+        val record = records[today] ?: ActivityLogRecord(date = today)
+
+        val normalizedPrayer = prayerName.lowercase().replace("shalat", "").replace("salat", "").trim()
+        if (!record.prayerCompletedList.contains(normalizedPrayer)) {
+            val updatedPrayers = record.prayerCompletedList + normalizedPrayer
+            val entry = HistoryEntry(
+                timestamp = System.currentTimeMillis(),
+                title = "Salat $prayerName",
+                description = "Salat $prayerName ditandai selesai",
+                type = ActivityType.PRAYER
+            )
+            val updatedHistory = listOf(entry) + record.historyEntries
+            records[today] = record.copy(prayerCompletedList = updatedPrayers, historyEntries = updatedHistory)
+            saveAllRecords(records)
+        }
+    }
+
+    fun recordQuranRead(surahId: Int, ayahNumber: Int, surahName: String) {
+        val today = LocalDate.now().format(DateTimeFormatter.ISO_DATE)
+        val records = loadAllRecords().toMutableMap()
+        val record = records[today] ?: ActivityLogRecord(date = today)
+
+        val verseKey = "$surahId:$ayahNumber"
+        val mutableVerses = record.quranReadVerses.toMutableSet()
+        if (!mutableVerses.contains(verseKey)) {
+            mutableVerses.add(verseKey)
+            val entry = HistoryEntry(
+                timestamp = System.currentTimeMillis(),
+                title = "Membaca Al-Quran",
+                description = "Membaca Surah $surahName ayat $ayahNumber",
+                type = ActivityType.QURAN
+            )
+            val updatedHistory = listOf(entry) + record.historyEntries
+            records[today] = record.copy(quranReadVerses = mutableVerses, historyEntries = updatedHistory)
+            saveAllRecords(records)
+        }
+    }
+
+    fun recordTasbihIncrement(countToAdd: Int = 1, presetName: String = "Dzikir") {
+        val today = LocalDate.now().format(DateTimeFormatter.ISO_DATE)
+        val records = loadAllRecords().toMutableMap()
+        val record = records[today] ?: ActivityLogRecord(date = today)
+
+        val newCount = record.tasbihCount + countToAdd
+        val entry = HistoryEntry(
+            timestamp = System.currentTimeMillis(),
+            title = "Tasbih Digital",
+            description = "Menambah $countToAdd hitungan ($presetName)",
+            type = ActivityType.TASBIH
+        )
+        val updatedHistory = listOf(entry) + record.historyEntries
+        records[today] = record.copy(tasbihCount = newCount, historyEntries = updatedHistory)
+        saveAllRecords(records)
+    }
+}
