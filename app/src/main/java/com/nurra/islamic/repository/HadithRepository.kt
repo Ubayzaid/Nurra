@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import java.net.ConnectException
 import java.net.UnknownHostException
@@ -22,8 +25,8 @@ import java.net.UnknownHostException
 interface HadithRepository {
     suspend fun getRandomHadithFromApi(): Result<Hadith>
     suspend fun getHadithDetailFromApi(id: String): Result<Hadith>
-    fun getDailyHadith(): Hadith?
-    fun getRandomHadith(): Hadith?
+    suspend fun getDailyHadith(): Hadith?
+    suspend fun getRandomHadith(): Hadith?
     fun getAllHadiths(): Flow<List<Hadith>>
 }
 
@@ -51,7 +54,7 @@ fun cleanHadithText(text: String?): String {
         .replace("\r\n", "\n")
         .replace("\r", "\n")
 
-    // 2. Remove guillemets and quotation markup symbols («, », ‹, ›, <<, >>)
+    // 2. Remove guillemets and quotation markup symbols
     cleaned = cleaned
         .replace("«", "")
         .replace("»", "")
@@ -60,13 +63,7 @@ fun cleanHadithText(text: String?): String {
         .replace("<<", "")
         .replace(">>", "")
 
-    // 3. Remove zero-width and invisible control characters that break Arabic font rendering & harakat anchoring
-    // \u200C: Zero-Width Non-Joiner (ZWNJ) - breaks cursive Arabic joining & causes harakat detachment
-    // \u200D: Zero-Width Joiner (ZWJ)
-    // \u200E: Left-to-Right Mark (LRM)
-    // \u200F: Right-to-Left Mark (RLM)
-    // \uFEFF: Byte Order Mark / Zero-Width No-Break Space
-    // \u00AD: Soft Hyphen
+    // 3. Remove zero-width and invisible control characters
     cleaned = cleaned
         .replace("\u200C", "")
         .replace("\u200D", "")
@@ -101,55 +98,45 @@ fun HadithDto.toHadith(): Hadith? {
     val rawId = id?.toString() ?: idHadis?.toString() ?: return null
     if (rawId.isBlank()) return null
 
-    val rawArabic = cleanHadithText(text?.ar ?: text?.teksArab ?: arabic ?: arab ?: ar ?: teksArab)
-    val rawIndo = cleanHadithText(text?.id ?: text?.idn ?: text?.teksIndonesia ?: terjemah ?: indo ?: idn ?: teksIndonesia)
-
-    if (rawArabic.isBlank() && rawIndo.isBlank()) return null
-
-    val rawTitle = cleanHadithText(title ?: judul ?: nama ?: "Hadis #$rawId")
-    val rawSource = cleanHadithText(takhrij ?: sumber ?: perawi ?: "Ensiklopedia Hadis")
-    val rawBook = cleanHadithText(kitab ?: book ?: "Ensiklopedia Hadis")
-    val rawNumber = (no ?: nomor ?: number ?: rawId)?.toString()?.toIntOrNull() ?: rawId.toIntOrNull() ?: 1
-    val rawGrade = cleanHadithText(grade ?: derajat ?: status).ifBlank { null }
-    val rawBab = cleanHadithText(hikmah ?: bab).ifBlank { null }
-    val rawPrev = prev?.toString()
-    val rawNext = next?.toString()
+    val t = title ?: judul ?: nama ?: "Hadis #$rawId"
+    val ar = arabic ?: arab ?: text?.teksArab ?: text?.ar ?: ""
+    val idn = terjemah ?: indo ?: idn ?: text?.teksIndonesia ?: text?.idn ?: ""
+    val src = sumber ?: perawi ?: "Ensiklopedia Hadis"
+    val bName = kitab ?: book ?: "Ensiklopedia Hadis"
+    val numStr = no?.toString() ?: nomor?.toString() ?: number?.toString() ?: "0"
+    val num = numStr.toIntOrNull() ?: 0
+    val g = derajat ?: status ?: grade ?: takhrij
+    val c = bab
 
     return Hadith(
         id = rawId,
-        title = if (rawTitle.isBlank()) "Hadis #$rawId" else rawTitle,
-        arabicText = rawArabic,
-        indonesianTranslation = rawIndo,
-        source = if (rawSource.isBlank()) "Ensiklopedia Hadis" else rawSource,
-        bookName = if (rawBook.isBlank()) "Ensiklopedia Hadis" else rawBook,
-        hadithNumber = rawNumber,
-        grade = rawGrade,
-        chapter = rawBab,
-        prevId = rawPrev,
-        nextId = rawNext
-    ).sanitized()
+        title = t,
+        arabicText = ar,
+        indonesianTranslation = idn,
+        source = src,
+        bookName = bName,
+        hadithNumber = num,
+        grade = g,
+        chapter = c
+    )
 }
 
 fun parseHadithDtoFromJson(jsonElement: JsonElement?): HadithDto? {
     if (jsonElement == null || jsonElement.isJsonNull) return null
     val gson = Gson()
-
     try {
         if (jsonElement.isJsonObject) {
             val obj = jsonElement.asJsonObject
-
-            if (obj.has("data") && !obj.get("data").isJsonNull) {
+            if (obj.has("data")) {
                 val dataElem = obj.get("data")
                 if (dataElem.isJsonObject) {
                     val dataObj = dataElem.asJsonObject
-
-                    if (dataObj.has("hadis") && dataObj.get("hadis").isJsonArray) {
-                        val arr = dataObj.getAsJsonArray("hadis")
-                        if (arr.size() > 0 && arr.get(0).isJsonObject) {
-                            return gson.fromJson(arr.get(0), HadithDto::class.java)
-                        }
+                    if (dataObj.has("hadis") && dataObj.get("hadis").isJsonObject) {
+                        return gson.fromJson(dataObj.get("hadis"), HadithDto::class.java)
                     }
-
+                    if (dataObj.has("contents") && dataObj.get("contents").isJsonObject) {
+                        return gson.fromJson(dataObj.get("contents"), HadithDto::class.java)
+                    }
                     return gson.fromJson(dataObj, HadithDto::class.java)
                 } else if (dataElem.isJsonArray) {
                     val arr = dataElem.asJsonArray
@@ -181,149 +168,113 @@ class RemoteHadithRepository(
     private val offlineManager = context?.let { OfflineStorageManager(it) }
 
     private val cachedHadithsMap = mutableMapOf<String, Hadith>()
+    private val mutex = Mutex()
+    private val allHadithsFlow = MutableStateFlow<List<Hadith>>(emptyList())
 
     init {
         CoroutineScope(Dispatchers.IO).launch {
-            try {
-                cacheManager?.getHadith()?.let {
-                    val sanitized = it.sanitized()
-                    cachedHadithsMap[sanitized.id] = sanitized
+            mutex.withLock {
+                try {
+                    cacheManager?.getHadith()?.let {
+                        val sanitized = it.sanitized()
+                        cachedHadithsMap[sanitized.id] = sanitized
+                    }
+                    offlineManager?.getHadiths()?.forEach {
+                        val sanitized = it.sanitized()
+                        cachedHadithsMap[sanitized.id] = sanitized
+                    }
+                    allHadithsFlow.value = cachedHadithsMap.values.toList()
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error loading offline/cache hadiths in init: ${e.message}")
                 }
-                offlineManager?.getHadiths()?.forEach {
-                    val sanitized = it.sanitized()
-                    cachedHadithsMap[sanitized.id] = sanitized
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Error loading offline/cache hadiths in init: ${e.message}")
             }
         }
     }
 
-    override suspend fun getRandomHadithFromApi(): Result<Hadith> {
+    override suspend fun getRandomHadithFromApi(): Result<Hadith> = withContext(Dispatchers.IO) {
         var lastErrorMessage = "Gagal memuat hadis dari API."
 
-        // 1. Try MyQuran v3 Raw Random Endpoint
         try {
-            Log.d(TAG, "[API Call] GET https://api.myquran.com/v3/hadis/enc/random")
             val response = ApiClient.myQuranV3ApiService.getRandomHadithRaw()
-            Log.d(TAG, "[API Res] HTTP ${response.code()} for hadis/enc/random")
-
             if (response.isSuccessful && response.body() != null) {
                 val dto = parseHadithDtoFromJson(response.body())
                 val hadith = dto?.toHadith()?.sanitized()
                 if (hadith != null) {
-                    cachedHadithsMap[hadith.id] = hadith
+                    mutex.withLock {
+                        cachedHadithsMap[hadith.id] = hadith
+                        allHadithsFlow.value = cachedHadithsMap.values.toList()
+                    }
                     cacheManager?.saveHadith(hadith)
-                    Log.d(TAG, "[API Success] Random Hadith loaded from v3 random endpoint: ID=${hadith.id}, title=${hadith.title}")
-                    return Result.success(hadith)
-                } else {
-                    lastErrorMessage = "Respons API tidak dapat dipetakan."
-                    Log.e(TAG, "[API Parse Error] Failed to map JsonElement into HadithDto")
+                    return@withContext Result.success(hadith)
                 }
-            } else {
-                lastErrorMessage = mapHttpError(response.code())
-                Log.e(TAG, "[API Error] HTTP ${response.code()}: ${response.message()}")
             }
         } catch (e: Exception) {
             lastErrorMessage = mapException(e)
-            Log.e(TAG, "[API Exception] getRandomHadithRaw exception: ${e.message}", e)
         }
 
-        // 2. Try MyQuran v3 Explore Raw Endpoint
-        try {
-            val randomPage = (1..30).random()
-            Log.d(TAG, "[API Call] GET https://api.myquran.com/v3/hadis/enc/explore?page=$randomPage&limit=1")
-            val response = ApiClient.myQuranV3ApiService.getHadithsExploreRaw(page = randomPage, limit = 1)
-            Log.d(TAG, "[API Res] HTTP ${response.code()} for hadis/enc/explore")
-
-            if (response.isSuccessful && response.body() != null) {
-                val dto = parseHadithDtoFromJson(response.body())
-                val hadith = dto?.toHadith()?.sanitized()
-                if (hadith != null) {
-                    cachedHadithsMap[hadith.id] = hadith
-                    cacheManager?.saveHadith(hadith)
-                    Log.d(TAG, "[API Success] Random Hadith loaded from v3 explore endpoint: ID=${hadith.id}")
-                    return Result.success(hadith)
-                }
+        mutex.withLock {
+            val offlineHadiths = offlineManager?.getHadiths()
+            if (!offlineHadiths.isNullOrEmpty()) {
+                val cachedOffline = offlineHadiths.random().sanitized()
+                return@withContext Result.success(cachedOffline)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "[API Exception] explore raw exception: ${e.message}", e)
+
+            if (cachedHadithsMap.isNotEmpty()) {
+                val memoryCached = cachedHadithsMap.values.random().sanitized()
+                return@withContext Result.success(memoryCached)
+            }
         }
 
-        // 3. Disk / Cache Fallback for Daily Hadith
-        val cachedDisk = cacheManager?.getHadith()?.sanitized()
-        if (cachedDisk != null && cachedDisk.arabicText.isNotBlank()) {
-            Log.d(TAG, "Returning cached API Hadith from disk for Daily Hadith")
-            return Result.success(cachedDisk)
-        }
-
-        val offlineHadiths = offlineManager?.getHadiths()
-        if (!offlineHadiths.isNullOrEmpty()) {
-            val cachedOffline = offlineHadiths.random().sanitized()
-            return Result.success(cachedOffline)
-        }
-
-        if (cachedHadithsMap.isNotEmpty()) {
-            val memoryCached = cachedHadithsMap.values.random().sanitized()
-            return Result.success(memoryCached)
-        }
-
-        return Result.failure(Exception(lastErrorMessage))
+        Result.failure(Exception(lastErrorMessage))
     }
 
-    override suspend fun getHadithDetailFromApi(id: String): Result<Hadith> {
-        val cachedMemory = cachedHadithsMap[id]?.sanitized()
-        if (cachedMemory != null && cachedMemory.arabicText.isNotBlank() && cachedMemory.indonesianTranslation.isNotBlank()) {
-            Log.d(TAG, "Returning in-memory cached Hadith detail for ID=$id")
-            return Result.success(cachedMemory)
+    override suspend fun getHadithDetailFromApi(id: String): Result<Hadith> = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val cachedMemory = cachedHadithsMap[id]?.sanitized()
+            if (cachedMemory != null && cachedMemory.arabicText.isNotBlank() && cachedMemory.indonesianTranslation.isNotBlank()) {
+                return@withContext Result.success(cachedMemory)
+            }
         }
 
         var lastErrorMessage = "Gagal memuat detail hadis dari API."
 
-        // 1. Try MyQuran v3 Raw Show Endpoint
         try {
-            Log.d(TAG, "[API Call] GET https://api.myquran.com/v3/hadis/enc/show/$id")
             val response = ApiClient.myQuranV3ApiService.getHadithDetailRaw(id)
-            Log.d(TAG, "[API Res] HTTP ${response.code()} for hadis/enc/show/$id")
-
             if (response.isSuccessful && response.body() != null) {
                 val dto = parseHadithDtoFromJson(response.body())
                 val hadith = dto?.toHadith()?.sanitized()
                 if (hadith != null) {
-                    cachedHadithsMap[hadith.id] = hadith
-                    Log.d(TAG, "[API Success] Hadith detail loaded from v3 show endpoint: ID=${hadith.id}")
-                    return Result.success(hadith)
-                } else {
-                    lastErrorMessage = "Respons detail API tidak dapat dipetakan."
+                    mutex.withLock {
+                        cachedHadithsMap[hadith.id] = hadith
+                        allHadithsFlow.value = cachedHadithsMap.values.toList()
+                    }
+                    return@withContext Result.success(hadith)
                 }
-            } else {
-                lastErrorMessage = mapHttpError(response.code())
-                Log.e(TAG, "[API Error] HTTP ${response.code()}: ${response.message()}")
             }
         } catch (e: Exception) {
             lastErrorMessage = mapException(e)
-            Log.e(TAG, "[API Exception] getHadithDetailRaw exception: ${e.message}", e)
         }
 
-        // Check Disk Cache
-        val offlineHadiths = offlineManager?.getHadiths()
-        val cachedOffline = offlineHadiths?.find { it.id == id }?.sanitized()
-        if (cachedOffline != null) {
-            return Result.success(cachedOffline)
+        mutex.withLock {
+            val offlineHadiths = offlineManager?.getHadiths()
+            val cachedOffline = offlineHadiths?.find { it.id == id }?.sanitized()
+            if (cachedOffline != null) {
+                return@withContext Result.success(cachedOffline)
+            }
+
+            val cachedDaily = cacheManager?.getHadith()?.sanitized()
+            if (cachedDaily?.id == id) {
+                return@withContext Result.success(cachedDaily)
+            }
         }
 
-        val cachedDaily = cacheManager?.getHadith()?.sanitized()
-        if (cachedDaily?.id == id) {
-            return Result.success(cachedDaily)
-        }
-
-        return Result.failure(Exception(lastErrorMessage))
+        Result.failure(Exception(lastErrorMessage))
     }
 
     private fun mapHttpError(code: Int): String {
         return when (code) {
             404 -> "Hadis tidak ditemukan di server MyQuran (HTTP 404)."
-            429 -> "Terlalu banyak permintaan ke server (HTTP 429). Silakan tunggu beberapa saat."
+            429 -> "Terlalu banyak permintaan ke server (HTTP 429)."
             in 500..599 -> "Server MyQuran sedang mengalami gangguan (HTTP $code)."
             else -> "Gagal memuat data dari server (HTTP $code)."
         }
@@ -331,25 +282,26 @@ class RemoteHadithRepository(
 
     private fun mapException(e: Exception): String {
         return when (e) {
-            is UnknownHostException, is ConnectException -> "Tidak ada koneksi internet. Periksa jaringan Anda."
+            is UnknownHostException, is ConnectException -> "Tidak ada koneksi internet. Periksa jaringan jaringan Anda."
             is HttpException -> mapHttpError(e.code())
             else -> "Terjadi kesalahan koneksi: ${e.localizedMessage ?: e.message}"
         }
     }
 
-    override fun getDailyHadith(): Hadith? {
-        return (cacheManager?.getHadith() ?: cachedHadithsMap.values.firstOrNull())?.sanitized()
+    override suspend fun getDailyHadith(): Hadith? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            (cacheManager?.getHadith() ?: cachedHadithsMap.values.firstOrNull())?.sanitized()
+        }
     }
 
-    override fun getRandomHadith(): Hadith? {
-        val list = offlineManager?.getHadiths() ?: cachedHadithsMap.values.toList()
-        return list.randomOrNull()?.sanitized()
+    override suspend fun getRandomHadith(): Hadith? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            val list = offlineManager?.getHadiths() ?: cachedHadithsMap.values.toList()
+            list.randomOrNull()?.sanitized()
+        }
     }
 
     override fun getAllHadiths(): Flow<List<Hadith>> {
-        val list = (offlineManager?.getHadiths() ?: cachedHadithsMap.values.toList()).map { it.sanitized() }
-        return MutableStateFlow(list).asStateFlow()
+        return allHadithsFlow.asStateFlow()
     }
 }
-
-class LocalHadithRepository : HadithRepository by RemoteHadithRepository()

@@ -20,6 +20,8 @@ import com.nurra.islamic.repository.QuranRepository
 import com.nurra.islamic.repository.SettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -117,7 +119,7 @@ class HomeViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), IbadahSummary())
 
-    private val _currentHadith = MutableStateFlow<Hadith?>(hadithRepository.getDailyHadith())
+    private val _currentHadith = MutableStateFlow<Hadith?>(null)
     val currentHadithState: StateFlow<Hadith?> = _currentHadith.asStateFlow()
 
     private val _isHadithLoading = MutableStateFlow(false)
@@ -134,6 +136,16 @@ class HomeViewModel(
     init {
         startLiveCountdownTicker()
         refreshRandomHadith()
+        viewModelScope.launch(Dispatchers.IO) {
+            val daily = hadithRepository.getDailyHadith()
+            if (daily != null) {
+                withContext(Dispatchers.Main) {
+                    if (_currentHadith.value == null) {
+                        _currentHadith.value = daily
+                    }
+                }
+            }
+        }
     }
 
     fun changeDateOffset(delta: Int) {
