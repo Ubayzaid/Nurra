@@ -74,6 +74,16 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private data class StorageMetricsData(
+    val cacheSize: Long,
+    val offlineQuranSize: Long,
+    val offlineDoaSize: Long,
+    val offlineHadithSize: Long,
+    val quranDownloadedCount: Int,
+    val doaDownloadedCount: Int,
+    val hadithDownloadedCount: Int
+)
+
 private fun formatBytes(bytes: Long): String {
     if (bytes <= 0) return "0 KB"
     val kb = bytes / 1024.0
@@ -119,21 +129,24 @@ fun StorageSettingsScreen(
 
     fun refreshStorageInfo() {
         coroutineScope.launch {
-            val cSize = withContext(Dispatchers.IO) { offlineManager.getTemporaryCacheSize() }
-            val qSize = withContext(Dispatchers.IO) { offlineManager.getQuranStorageSize() }
-            val dSize = withContext(Dispatchers.IO) { offlineManager.getDoaStorageSize() }
-            val hSize = withContext(Dispatchers.IO) { offlineManager.getHadithStorageSize() }
-            val qCount = withContext(Dispatchers.IO) { offlineManager.getDownloadedSurahIds().size }
-            val dCount = withContext(Dispatchers.IO) { offlineManager.getDoas()?.size ?: 0 }
-            val hCount = withContext(Dispatchers.IO) { offlineManager.getHadiths()?.size ?: 0 }
+            val metrics = withContext(Dispatchers.IO) {
+                val c = offlineManager.getTemporaryCacheSize()
+                val q = offlineManager.getQuranStorageSize()
+                val d = offlineManager.getDoaStorageSize()
+                val h = offlineManager.getHadithStorageSize()
+                val qc = offlineManager.getDownloadedSurahIds().size
+                val dc = offlineManager.getDoas()?.size ?: 0
+                val hc = offlineManager.getHadiths()?.size ?: 0
+                StorageMetricsData(c, q, d, h, qc, dc, hc)
+            }
 
-            cacheSize = cSize
-            offlineQuranSize = qSize
-            offlineDoaSize = dSize
-            offlineHadithSize = hSize
-            quranDownloadedCount = qCount
-            doaDownloadedCount = dCount
-            hadithDownloadedCount = hCount
+            cacheSize = metrics.cacheSize
+            offlineQuranSize = metrics.offlineQuranSize
+            offlineDoaSize = metrics.offlineDoaSize
+            offlineHadithSize = metrics.offlineHadithSize
+            quranDownloadedCount = metrics.quranDownloadedCount
+            doaDownloadedCount = metrics.doaDownloadedCount
+            hadithDownloadedCount = metrics.hadithDownloadedCount
         }
     }
 

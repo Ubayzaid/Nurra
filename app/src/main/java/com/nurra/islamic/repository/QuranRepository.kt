@@ -13,12 +13,17 @@ import com.nurra.islamic.model.Surah
 import com.nurra.islamic.util.CacheManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 interface QuranRepository {
     fun getSurahs(): Flow<List<Surah>>
@@ -166,8 +171,9 @@ class LocalQuranRepository(
     )
 
     private val liveSurahList = MutableStateFlow<List<Surah>>(fallbackSurahs)
-
-    private val liveAyahsMap = mutableMapOf<Int, MutableStateFlow<List<Ayah>>>()
+    private val liveAyahsMap = ConcurrentHashMap<Int, MutableStateFlow<List<Ayah>>>()
+    private val surahAyahsCache = ConcurrentHashMap<Int, List<Ayah>>()
+    private val fetchingSurahIds = java.util.Collections.synchronizedSet(mutableSetOf<Int>())
 
     init {
         loadCachedSurahsAsync()
@@ -294,15 +300,17 @@ class LocalQuranRepository(
     }
 
     override fun getAyahsBySurahId(surahId: Int): Flow<List<Ayah>> {
-        if (!liveAyahsMap.containsKey(surahId)) {
-            val flow = MutableStateFlow<List<Ayah>>(emptyList())
-            liveAyahsMap[surahId] = flow
+        val flow = liveAyahsMap.computeIfAbsent(surahId) { MutableStateFlow(emptyList()) }
 
+        if (flow.value.isEmpty()) {
             CoroutineScope(Dispatchers.IO).launch {
                 val offlineAyahs = offlineManager?.getSurahAyahs(surahId)
                 val cachedAyahs = cacheManager?.getSurahAyahs(surahId)
                 val initialList = if (!offlineAyahs.isNullOrEmpty()) offlineAyahs else (cachedAyahs ?: emptyList())
-                flow.value = initialList
+                if (initialList.isNotEmpty()) {
+                    surahAyahsCache[surahId] = initialList
+                    flow.value = initialList
+                }
 
                 if (offlineAyahs.isNullOrEmpty()) {
                     fetchSurahDetailFromApi(surahId)
@@ -310,7 +318,6 @@ class LocalQuranRepository(
             }
         }
 
-        val flow = liveAyahsMap[surahId]!!
         return combine(flow, bookmarkedAyahIds) { list, bookmarks ->
             list.map { ayah ->
                 ayah.copy(isBookmarked = bookmarks.contains(ayah.id))
@@ -333,145 +340,155 @@ class LocalQuranRepository(
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun getBookmarkedAyahs(): Flow<List<Ayah>> {
-        return combine(liveSurahList, bookmarkedAyahIds) { _, ayahIds ->
-            val result = mutableListOf<Ayah>()
-            ayahIds.forEach { ayahId ->
-                val surahId = ayahId / 1000
-                val verseNum = ayahId % 1000
-                val offlineAyahs = offlineManager?.getSurahAyahs(surahId)
-                val cachedAyahs = cacheManager?.getSurahAyahs(surahId)
-                val ayah = offlineAyahs?.find { it.verseNumber == verseNum } ?: cachedAyahs?.find { it.verseNumber == verseNum }
-                if (ayah != null) {
-                    result.add(ayah.copy(isBookmarked = true))
-                } else {
-                    val surahName = getSurahById(surahId)?.nameLatin ?: "Surah $surahId"
-                    result.add(
-                        Ayah(
-                            id = ayahId,
-                            surahId = surahId,
-                            verseNumber = verseNum,
-                            arabicText = "",
-                            latinText = "$surahName: Ayat $verseNum",
-                            indonesianTranslation = "Teks ayat tersimpan (Hubungkan internet untuk memuat)",
-                            isBookmarked = true
-                        )
-                    )
+        return bookmarkedAyahIds.flatMapLatest { ayahIds ->
+            if (ayahIds.isEmpty()) return@flatMapLatest flowOf(emptyList<Ayah>())
+
+            val surahGroups = ayahIds.groupBy { it / 1000 }
+            val flows = surahGroups.map { (surahId, idsInSurah) ->
+                getAyahsBySurahId(surahId).map { surahAyahs ->
+                    idsInSurah.map { ayahId ->
+                        val verseNum = ayahId % 1000
+                        val ayah = surahAyahs.find { it.verseNumber == verseNum }
+                        if (ayah != null) {
+                            ayah.copy(isBookmarked = true)
+                        } else {
+                            val surahName = getSurahById(surahId)?.nameLatin ?: "Surah $surahId"
+                            Ayah(
+                                id = ayahId,
+                                surahId = surahId,
+                                verseNumber = verseNum,
+                                arabicText = "",
+                                latinText = "$surahName: Ayat $verseNum",
+                                indonesianTranslation = "Teks ayat tersimpan (Hubungkan internet untuk memuat)",
+                                isBookmarked = true
+                            )
+                        }
+                    }
                 }
             }
-            result
-        }
+            combine(flows) { array ->
+                array.flatMap { it }
+            }
+        }.flowOn(Dispatchers.IO)
     }
 
     private fun updateLiveAyahs(surahId: Int, ayahs: List<Ayah>) {
-        if (!liveAyahsMap.containsKey(surahId)) {
-            liveAyahsMap[surahId] = MutableStateFlow(ayahs)
-        } else {
-            liveAyahsMap[surahId]?.value = ayahs
+        if (ayahs.isNotEmpty()) {
+            surahAyahsCache[surahId] = ayahs
         }
+        val flow = liveAyahsMap.computeIfAbsent(surahId) { MutableStateFlow(emptyList()) }
+        flow.value = ayahs
     }
 
     private fun fetchSurahDetailFromApi(surahId: Int) {
+        if (!fetchingSurahIds.add(surahId)) return
+
         CoroutineScope(Dispatchers.IO).launch {
-            val startTime = System.currentTimeMillis()
-            Log.d(TAG, "[API Call] Fetching Surah $surahId detail from EQuran.id (https://equran.id/api/v2/surat/$surahId)...")
-
-            // 1. Primary: EQuran.id API v2
             try {
-                val response = ApiClient.eQuranApiService.getSurahDetail(surahId)
-                val duration = System.currentTimeMillis() - startTime
-                Log.d(TAG, "[API Res] EQuran.id Surah $surahId HTTP ${response.code()}, duration: ${duration}ms")
+                val startTime = System.currentTimeMillis()
+                Log.d(TAG, "[API Call] Fetching Surah $surahId detail from EQuran.id (https://equran.id/api/v2/surat/$surahId)...")
 
-                if (response.isSuccessful && response.body()?.code == 200) {
-                    val detail = response.body()?.data
-                    val ayatList = detail?.ayat ?: emptyList()
+                // 1. Primary: EQuran.id API v2
+                try {
+                    val response = ApiClient.eQuranApiService.getSurahDetail(surahId)
+                    val duration = System.currentTimeMillis() - startTime
+                    Log.d(TAG, "[API Res] EQuran.id Surah $surahId HTTP ${response.code()}, duration: ${duration}ms")
 
-                    if (ayatList.isNotEmpty()) {
-                        Log.d(TAG, "Successfully fetched ${ayatList.size} verses for Surah $surahId from EQuran.id!")
-
-                        val mappedAyahs = ayatList.map { dto ->
-                            Ayah(
-                                id = surahId * 1000 + dto.nomorAyat,
-                                surahId = surahId,
-                                verseNumber = dto.nomorAyat,
-                                arabicText = sanitizeQuranicArabicText(dto.teksArab),
-                                latinText = dto.teksLatin,
-                                indonesianTranslation = dto.teksIndonesia
-                            )
-                        }
-
-                        cacheManager?.saveSurahAyahs(surahId, mappedAyahs)
-                        updateLiveAyahs(surahId, mappedAyahs)
-                        return@launch
-                    }
-                } else {
-                    Log.e(TAG, "[API Error] EQuran.id detail HTTP ${response.code()}: ${response.message()}")
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "[API Error] Primary EQuran.id failed for Surah $surahId: ${e.javaClass.simpleName} - ${e.localizedMessage ?: e.message}", e)
-            }
-
-            // 2. Secondary: myQuran API v3 with pagination limit=100 (<= 100 limit restriction)
-            try {
-                val v3StartTime = System.currentTimeMillis()
-                val allAyahs = mutableListOf<Ayah>()
-                var currentPage = 1
-                var hasMore = true
-
-                while (hasMore && currentPage <= 5) {
-                    Log.d(TAG, "[API Call] Fetching myQuran v3 Surah $surahId, page $currentPage, limit 100...")
-                    val responseV3 = ApiClient.myQuranV3ApiService.getSurahDetailV3(number = surahId, limit = 100, page = currentPage)
-                    val durationV3 = System.currentTimeMillis() - v3StartTime
-                    Log.d(TAG, "[API Res] myQuran v3 Surah $surahId page $currentPage HTTP ${responseV3.code()}, duration: ${durationV3}ms")
-
-                    if (responseV3.isSuccessful && responseV3.body()?.status == true) {
-                        val surahDto = responseV3.body()?.data
-                        val ayatList = surahDto?.ayatList ?: emptyList()
+                    if (response.isSuccessful && response.body()?.code == 200) {
+                        val detail = response.body()?.data
+                        val ayatList = detail?.ayat ?: emptyList()
 
                         if (ayatList.isNotEmpty()) {
-                            val mapped = ayatList.map { dto ->
-                                val verseNum = dto.nomorAyat ?: dto.nomor ?: dto.id ?: 1
-                                val ar = dto.teksArab ?: dto.ar ?: dto.arabic ?: ""
-                                val tr = dto.teksLatin ?: dto.tr ?: dto.latin ?: ""
-                                val idn = dto.teksIndonesia ?: dto.idn ?: dto.terjemah ?: ""
+                            Log.d(TAG, "Successfully fetched ${ayatList.size} verses for Surah $surahId from EQuran.id!")
 
+                            val mappedAyahs = ayatList.map { dto ->
                                 Ayah(
-                                    id = surahId * 1000 + verseNum,
+                                    id = surahId * 1000 + dto.nomorAyat,
                                     surahId = surahId,
-                                    verseNumber = verseNum,
-                                    arabicText = sanitizeQuranicArabicText(ar),
-                                    latinText = tr,
-                                    indonesianTranslation = idn
+                                    verseNumber = dto.nomorAyat,
+                                    arabicText = sanitizeQuranicArabicText(dto.teksArab),
+                                    latinText = dto.teksLatin,
+                                    indonesianTranslation = dto.teksIndonesia
                                 )
                             }
-                            allAyahs.addAll(mapped)
 
-                            if (ayatList.size < 100) {
-                                hasMore = false
+                            cacheManager?.saveSurahAyahs(surahId, mappedAyahs)
+                            updateLiveAyahs(surahId, mappedAyahs)
+                            return@launch
+                        }
+                    } else {
+                        Log.e(TAG, "[API Error] EQuran.id detail HTTP ${response.code()}: ${response.message()}")
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "[API Error] Primary EQuran.id failed for Surah $surahId: ${e.javaClass.simpleName} - ${e.localizedMessage ?: e.message}", e)
+                }
+
+                // 2. Secondary: myQuran API v3 with pagination limit=100 (<= 100 limit restriction)
+                try {
+                    val v3StartTime = System.currentTimeMillis()
+                    val allAyahs = mutableListOf<Ayah>()
+                    var currentPage = 1
+                    var hasMore = true
+
+                    while (hasMore && currentPage <= 5) {
+                        Log.d(TAG, "[API Call] Fetching myQuran v3 Surah $surahId, page $currentPage, limit 100...")
+                        val responseV3 = ApiClient.myQuranV3ApiService.getSurahDetailV3(number = surahId, limit = 100, page = currentPage)
+                        val durationV3 = System.currentTimeMillis() - v3StartTime
+                        Log.d(TAG, "[API Res] myQuran v3 Surah $surahId page $currentPage HTTP ${responseV3.code()}, duration: ${durationV3}ms")
+
+                        if (responseV3.isSuccessful && responseV3.body()?.status == true) {
+                            val surahDto = responseV3.body()?.data
+                            val ayatList = surahDto?.ayatList ?: emptyList()
+
+                            if (ayatList.isNotEmpty()) {
+                                val mapped = ayatList.map { dto ->
+                                    val verseNum = dto.nomorAyat ?: dto.nomor ?: dto.id ?: 1
+                                    val ar = dto.teksArab ?: dto.ar ?: dto.arabic ?: ""
+                                    val tr = dto.teksLatin ?: dto.tr ?: dto.latin ?: ""
+                                    val idn = dto.teksIndonesia ?: dto.idn ?: dto.terjemah ?: ""
+
+                                    Ayah(
+                                        id = surahId * 1000 + verseNum,
+                                        surahId = surahId,
+                                        verseNumber = verseNum,
+                                        arabicText = sanitizeQuranicArabicText(ar),
+                                        latinText = tr,
+                                        indonesianTranslation = idn
+                                    )
+                                }
+                                allAyahs.addAll(mapped)
+
+                                if (ayatList.size < 100) {
+                                    hasMore = false
+                                } else {
+                                    currentPage++
+                                }
                             } else {
-                                currentPage++
+                                hasMore = false
                             }
                         } else {
                             hasMore = false
                         }
-                    } else {
-                        hasMore = false
                     }
+
+                    if (allAyahs.isNotEmpty()) {
+                        Log.d(TAG, "Successfully fetched ${allAyahs.size} verses for Surah $surahId from myQuran v3!")
+                        cacheManager?.saveSurahAyahs(surahId, allAyahs)
+                        updateLiveAyahs(surahId, allAyahs)
+                        return@launch
+                    }
+                } catch (e: Exception) {
+                    Log.e(TAG, "[API Error] myQuran v3 API failed for Surah $surahId: ${e.javaClass.simpleName} - ${e.localizedMessage ?: e.message}", e)
                 }
 
-                if (allAyahs.isNotEmpty()) {
-                    Log.d(TAG, "Successfully fetched ${allAyahs.size} verses for Surah $surahId from myQuran v3!")
-                    cacheManager?.saveSurahAyahs(surahId, allAyahs)
-                    updateLiveAyahs(surahId, allAyahs)
-                    return@launch
+                // Ensure liveAyahsMap is non-null so UI knows loading finished
+                if (liveAyahsMap[surahId]?.value.isNullOrEmpty()) {
+                    updateLiveAyahs(surahId, emptyList())
                 }
-            } catch (e: Exception) {
-                Log.e(TAG, "[API Error] myQuran v3 API failed for Surah $surahId: ${e.javaClass.simpleName} - ${e.localizedMessage ?: e.message}", e)
-            }
-
-            // Ensure liveAyahsMap is non-null so UI knows loading finished
-            if (liveAyahsMap[surahId]?.value.isNullOrEmpty()) {
-                updateLiveAyahs(surahId, emptyList())
+            } finally {
+                fetchingSurahIds.remove(surahId)
             }
         }
     }

@@ -39,6 +39,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +72,9 @@ import com.nurra.islamic.util.HijriCalendarUtils
 import com.nurra.islamic.util.OfflineStorageManager
 import com.nurra.islamic.util.SnackbarManager
 import com.nurra.islamic.viewmodel.SettingsViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.util.TimeZone
 
@@ -82,8 +87,10 @@ fun DeveloperOptionsScreen(
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
+    val coroutineScope = rememberCoroutineScope()
     var showDeactivateDialog by remember { mutableStateOf(false) }
     var showMaintenanceDialog by remember { mutableStateOf(false) }
+    var isClearingCache by remember { mutableStateOf(false) }
     var apiCheckCount by remember { mutableStateOf(0) }
 
     // System checks
@@ -339,26 +346,47 @@ fun DeveloperOptionsScreen(
 
     if (showMaintenanceDialog) {
         AlertDialog(
-            onDismissRequest = { showMaintenanceDialog = false },
+            onDismissRequest = { if (!isClearingCache) showMaintenanceDialog = false },
             title = { Text("Jalankan Pemeliharaan?", fontWeight = FontWeight.Bold) },
             text = { Text("Proses ini akan membersihkan cache sementara dan menyegarkan sistem internal Nurra.") },
             confirmButton = {
                 Button(
                     onClick = {
-                        showMaintenanceDialog = false
-                        try {
-                            OfflineStorageManager(context).clearTemporaryCacheOnly()
-                            SnackbarManager.showMessage("Pemeliharaan berhasil dijalankan.")
-                        } catch (_: Exception) {
-                            SnackbarManager.showMessage("Gagal menjalankan pemeliharaan.")
+                        if (isClearingCache) return@Button
+                        coroutineScope.launch {
+                            isClearingCache = true
+                            val success = withContext(Dispatchers.IO) {
+                                try {
+                                    OfflineStorageManager(context).clearTemporaryCacheOnly()
+                                } catch (_: Exception) {
+                                    false
+                                }
+                            }
+                            if (success) {
+                                SnackbarManager.showMessage("Pemeliharaan & pembersihan cache berhasil dijalankan.")
+                            } else {
+                                SnackbarManager.showMessage("Gagal menjalankan pemeliharaan.")
+                            }
+                            isClearingCache = false
+                            showMaintenanceDialog = false
                         }
-                    }
+                    },
+                    enabled = !isClearingCache
                 ) {
+                    if (isClearingCache) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
                     Text("Jalankan")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showMaintenanceDialog = false }) { Text("Batal") }
+                TextButton(
+                    onClick = { if (!isClearingCache) showMaintenanceDialog = false },
+                    enabled = !isClearingCache
+                ) {
+                    Text("Batal")
+                }
             }
         )
     }

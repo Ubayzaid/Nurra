@@ -132,19 +132,16 @@ class HomeViewModel(
     val hadithDetailState: StateFlow<HadithDetailUiState> = _hadithDetailState.asStateFlow()
 
     private var tickerJob: Job? = null
+    private var refreshHadithJob: Job? = null
 
     init {
         startLiveCountdownTicker()
-        refreshRandomHadith()
-        viewModelScope.launch(Dispatchers.IO) {
-            val daily = hadithRepository.getDailyHadith()
-            if (daily != null) {
-                withContext(Dispatchers.Main) {
-                    if (_currentHadith.value == null) {
-                        _currentHadith.value = daily
-                    }
-                }
+        viewModelScope.launch {
+            val daily = withContext(Dispatchers.IO) { hadithRepository.getDailyHadith() }
+            if (daily != null && _currentHadith.value == null) {
+                _currentHadith.value = daily
             }
+            refreshRandomHadith()
         }
     }
 
@@ -167,22 +164,29 @@ class HomeViewModel(
     }
 
     fun refreshRandomHadith() {
-        viewModelScope.launch {
+        if (refreshHadithJob?.isActive == true) return
+        refreshHadithJob = viewModelScope.launch {
             _isHadithLoading.value = true
             _hadithErrorState.value = null
-            val result = hadithRepository.getRandomHadithFromApi()
-            result.onSuccess { hadith ->
-                _currentHadith.value = hadith
-            }.onFailure { error ->
-                val cached = hadithRepository.getDailyHadith()
-                if (cached != null && cached.arabicText.isNotBlank()) {
-                    _currentHadith.value = cached
-                } else {
-                    _currentHadith.value = null
-                    _hadithErrorState.value = error.message ?: "Koneksi internet diperlukan untuk memuat hadis."
+            try {
+                val result = hadithRepository.getRandomHadithFromApi()
+                result.onSuccess { hadith ->
+                    _currentHadith.value = hadith
+                }.onFailure { error ->
+                    val cached = hadithRepository.getDailyHadith()
+                    if (cached != null && cached.arabicText.isNotBlank()) {
+                        _currentHadith.value = cached
+                    } else if (_currentHadith.value == null) {
+                        _hadithErrorState.value = error.message ?: "Koneksi internet diperlukan untuk memuat hadis."
+                    }
                 }
+            } catch (e: Exception) {
+                if (_currentHadith.value == null) {
+                    _hadithErrorState.value = e.localizedMessage ?: "Terjadi kesalahan saat memuat hadis."
+                }
+            } finally {
+                _isHadithLoading.value = false
             }
-            _isHadithLoading.value = false
         }
     }
 

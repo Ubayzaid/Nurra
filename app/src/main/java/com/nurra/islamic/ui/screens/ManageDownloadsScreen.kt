@@ -271,11 +271,15 @@ fun ManageDownloadsScreen(
                         IconButton(
                             onClick = {
                                 coroutineScope.launch {
-                                    withContext(Dispatchers.IO) {
+                                    val success = withContext(Dispatchers.IO) {
                                         offlineManager.deleteSurah(surah.id)
                                     }
                                     refreshDownloads()
-                                    SnackbarManager.showMessage("Surah ${surah.nameLatin} dihapus dari offline.")
+                                    if (success) {
+                                        SnackbarManager.showMessage("Surah ${surah.nameLatin} dihapus dari offline.")
+                                    } else {
+                                        SnackbarManager.showMessage("Gagal menghapus Surah ${surah.nameLatin}.")
+                                    }
                                 }
                             }
                         ) {
@@ -402,12 +406,16 @@ fun ManageDownloadsScreen(
                 Button(
                     onClick = {
                         coroutineScope.launch {
-                            withContext(Dispatchers.IO) {
+                            val success = withContext(Dispatchers.IO) {
                                 offlineManager.deleteAllSurahs()
                             }
                             refreshDownloads()
                             showDeleteAllQuranDialog = false
-                            SnackbarManager.showMessage("Semua surah offline berhasil dihapus.")
+                            if (success) {
+                                SnackbarManager.showMessage("Semua surah offline berhasil dihapus.")
+                            } else {
+                                SnackbarManager.showMessage("Gagal menghapus semua surah offline.")
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -430,12 +438,16 @@ fun ManageDownloadsScreen(
                 Button(
                     onClick = {
                         coroutineScope.launch {
-                            withContext(Dispatchers.IO) {
+                            val success = withContext(Dispatchers.IO) {
                                 offlineManager.deleteDoas()
                             }
                             refreshDownloads()
                             showDeleteDoasDialog = false
-                            SnackbarManager.showMessage("Koleksi doa berhasil dihapus.")
+                            if (success) {
+                                SnackbarManager.showMessage("Koleksi doa berhasil dihapus.")
+                            } else {
+                                SnackbarManager.showMessage("Gagal menghapus koleksi doa.")
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
@@ -458,12 +470,16 @@ fun ManageDownloadsScreen(
                 Button(
                     onClick = {
                         coroutineScope.launch {
-                            withContext(Dispatchers.IO) {
+                            val success = withContext(Dispatchers.IO) {
                                 offlineManager.deleteHadiths()
                             }
                             refreshDownloads()
                             showDeleteHadithsDialog = false
-                            SnackbarManager.showMessage("Koleksi hadis berhasil dihapus.")
+                            if (success) {
+                                SnackbarManager.showMessage("Koleksi hadis berhasil dihapus.")
+                            } else {
+                                SnackbarManager.showMessage("Gagal menghapus koleksi hadis.")
+                            }
                         }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)

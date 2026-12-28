@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 
 interface DoaRepository {
     fun getDoas(): Flow<List<DoaItem>>
@@ -35,6 +36,7 @@ class LocalDoaRepository(
     private val KEY_FAVORITE_DOAS = stringPreferencesKey("favorite_doa_ids")
 
     private val favoriteDoaIds = MutableStateFlow<Set<String>>(emptySet())
+    private val fetchMutex = Mutex()
 
     private val quranDoaVerseMap = mapOf(
         "Doa Mohon Kebaikan Dunia dan Akhirat" to "QS. Al-Baqarah: 201",
@@ -67,9 +69,13 @@ class LocalDoaRepository(
 
     private fun loadOfflineOrCacheDoas() {
         CoroutineScope(Dispatchers.IO).launch {
-            val cached = offlineManager?.getDoas() ?: cacheManager?.getDoas()
-            if (!cached.isNullOrEmpty() && liveDoaList.value.isEmpty()) {
-                liveDoaList.value = cached
+            try {
+                val cached = offlineManager?.getDoas() ?: cacheManager?.getDoas()
+                if (!cached.isNullOrEmpty() && liveDoaList.value.isEmpty()) {
+                    liveDoaList.value = cached
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error loading offline/cache doas: ${e.message}")
             }
         }
     }
@@ -106,6 +112,7 @@ class LocalDoaRepository(
 
     private fun fetchDoasFromApi() {
         CoroutineScope(Dispatchers.IO).launch {
+            if (!fetchMutex.tryLock()) return@launch
             try {
                 val response = ApiClient.apiService.getAllDoas()
 
@@ -157,15 +164,18 @@ class LocalDoaRepository(
                     }
                 } else {
                     val fallback = offlineManager?.getDoas() ?: cacheManager?.getDoas()
-                    if (!fallback.isNullOrEmpty()) {
+                    if (!fallback.isNullOrEmpty() && liveDoaList.value.isEmpty()) {
                         liveDoaList.value = fallback
                     }
                 }
             } catch (e: Exception) {
+                Log.e(TAG, "Error fetching doas: ${e.message}", e)
                 val fallback = offlineManager?.getDoas() ?: cacheManager?.getDoas()
-                if (!fallback.isNullOrEmpty()) {
+                if (!fallback.isNullOrEmpty() && liveDoaList.value.isEmpty()) {
                     liveDoaList.value = fallback
                 }
+            } finally {
+                fetchMutex.unlock()
             }
         }
     }
@@ -179,7 +189,10 @@ class LocalDoaRepository(
     }
 
     override fun getDoaById(id: String): DoaItem? {
-        val item = liveDoaList.value.find { it.id == id } ?: return null
+        val item = liveDoaList.value.find { it.id == id }
+            ?: offlineManager?.getDoas()?.find { it.id == id }
+            ?: cacheManager?.getDoas()?.find { it.id == id }
+            ?: return null
         return item.copy(isFavorite = favoriteDoaIds.value.contains(id))
     }
 
