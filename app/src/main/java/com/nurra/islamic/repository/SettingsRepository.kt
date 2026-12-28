@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import com.nurra.islamic.notification.NotificationScheduler
 
 enum class AppThemeMode {
     SYSTEM, LIGHT, DARK, DYNAMIC_LIGHT, DYNAMIC_DARK, AMOLED
@@ -512,7 +513,10 @@ class LocalSettingsRepository(
 
     override fun toggleIslamicHolidayReminder(enabled: Boolean) {
         if (context != null) {
-            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_ISLAMIC_HOLIDAY_NOTIF] = enabled } }
+            CoroutineScope(Dispatchers.IO).launch {
+                context.dataStore.edit { it[KEY_ISLAMIC_HOLIDAY_NOTIF] = enabled }
+                if (!enabled) NotificationScheduler(context).cancelIslamicHolidayAlarms()
+            }
         } else { inMemorySettings.value = inMemorySettings.value.copy(isIslamicHolidayReminderEnabled = enabled) }
     }
 
@@ -524,13 +528,19 @@ class LocalSettingsRepository(
 
     override fun toggleMondayFastReminder(enabled: Boolean) {
         if (context != null) {
-            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_MONDAY_FAST_NOTIF] = enabled } }
+            CoroutineScope(Dispatchers.IO).launch {
+                context.dataStore.edit { it[KEY_MONDAY_FAST_NOTIF] = enabled }
+                if (!enabled) NotificationScheduler(context).cancelSunnahFastingAlarms()
+            }
         } else { inMemorySettings.value = inMemorySettings.value.copy(isMondayFastReminderEnabled = enabled) }
     }
 
     override fun toggleThursdayFastReminder(enabled: Boolean) {
         if (context != null) {
-            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_THURSDAY_FAST_NOTIF] = enabled } }
+            CoroutineScope(Dispatchers.IO).launch {
+                context.dataStore.edit { it[KEY_THURSDAY_FAST_NOTIF] = enabled }
+                if (!enabled) NotificationScheduler(context).cancelSunnahFastingAlarms()
+            }
         } else { inMemorySettings.value = inMemorySettings.value.copy(isThursdayFastReminderEnabled = enabled) }
     }
 
@@ -542,7 +552,10 @@ class LocalSettingsRepository(
 
     override fun toggleFridayBlessingReminder(enabled: Boolean) {
         if (context != null) {
-            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_FRIDAY_BLESSING_NOTIF] = enabled } }
+            CoroutineScope(Dispatchers.IO).launch {
+                context.dataStore.edit { it[KEY_FRIDAY_BLESSING_NOTIF] = enabled }
+                if (!enabled) NotificationScheduler(context).cancelFridayBlessingAlarms()
+            }
         } else { inMemorySettings.value = inMemorySettings.value.copy(isFridayBlessingReminderEnabled = enabled) }
     }
 
@@ -554,7 +567,10 @@ class LocalSettingsRepository(
 
     override fun toggleSahurReminder(enabled: Boolean) {
         if (context != null) {
-            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_SAHUR_NOTIF] = enabled } }
+            CoroutineScope(Dispatchers.IO).launch {
+                context.dataStore.edit { it[KEY_SAHUR_NOTIF] = enabled }
+                if (!enabled) NotificationScheduler(context).cancelSahurAlarm()
+            }
         } else { inMemorySettings.value = inMemorySettings.value.copy(isSahurReminderEnabled = enabled) }
     }
 
@@ -566,7 +582,10 @@ class LocalSettingsRepository(
 
     override fun toggleIftarReminder(enabled: Boolean) {
         if (context != null) {
-            CoroutineScope(Dispatchers.IO).launch { context.dataStore.edit { it[KEY_IFTAR_NOTIF] = enabled } }
+            CoroutineScope(Dispatchers.IO).launch {
+                context.dataStore.edit { it[KEY_IFTAR_NOTIF] = enabled }
+                if (!enabled) NotificationScheduler(context).cancelIftarAlarm()
+            }
         } else { inMemorySettings.value = inMemorySettings.value.copy(isIftarReminderEnabled = enabled) }
     }
 

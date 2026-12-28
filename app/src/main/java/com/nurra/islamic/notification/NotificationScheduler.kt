@@ -337,6 +337,43 @@ class NotificationScheduler(private val context: Context) {
         alarmManager.cancel(prePendingIntent)
     }
 
+    fun cancelSpecialReminderAlarm(requestCode: Int) {
+        val intent = Intent(context, SpecialReminderReceiver::class.java)
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        alarmManager.cancel(pendingIntent)
+    }
+
+    fun cancelIslamicHolidayAlarms() {
+        for (i in 0..60) {
+            cancelSpecialReminderAlarm(50000 + i)
+        }
+    }
+
+    fun cancelSunnahFastingAlarms() {
+        for (i in 0..14) {
+            cancelSpecialReminderAlarm(60000 + i)
+        }
+    }
+
+    fun cancelFridayBlessingAlarms() {
+        for (i in 0..14) {
+            cancelSpecialReminderAlarm(70000 + i)
+        }
+    }
+
+    fun cancelSahurAlarm() {
+        cancelSpecialReminderAlarm(80001)
+    }
+
+    fun cancelIftarAlarm() {
+        cancelSpecialReminderAlarm(80002)
+    }
+
     fun cancelAllAlarms() {
         listOf("Subuh", "Dzuhur", "Ashar", "Maghrib", "Isya").forEach { name ->
             cancelAlarm(name.hashCode())
