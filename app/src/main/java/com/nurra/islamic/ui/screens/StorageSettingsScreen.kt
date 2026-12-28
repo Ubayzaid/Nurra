@@ -115,6 +115,7 @@ fun StorageSettingsScreen(
     var hadithDownloadStatus by remember { mutableStateOf("") }
 
     var showClearCacheDialog by remember { mutableStateOf(false) }
+    var isClearingCache by remember { mutableStateOf(false) }
 
     fun refreshStorageInfo() {
         coroutineScope.launch {
@@ -684,24 +685,40 @@ fun StorageSettingsScreen(
 
     if (showClearCacheDialog) {
         AlertDialog(
-            onDismissRequest = { showClearCacheDialog = false },
+            onDismissRequest = { if (!isClearingCache) showClearCacheDialog = false },
             title = { Text("Bersihkan Cache Sementara?", fontWeight = FontWeight.Bold) },
             text = { Text("Proses ini akan menghapus ${formatBytes(cacheSize)} file temporer. Seluruh data unduhan Al-Qur'an, Doa, Hadits, dan setelan Anda tetap aman.") },
             confirmButton = {
                 Button(
                     onClick = {
-                        offlineManager.clearTemporaryCacheOnly()
-                        refreshStorageInfo()
-                        showClearCacheDialog = false
-                        SnackbarManager.showMessage("Cache sementara berhasil dibersihkan!")
+                        if (isClearingCache) return@Button
+                        coroutineScope.launch {
+                            isClearingCache = true
+                            val success = withContext(Dispatchers.IO) {
+                                offlineManager.clearTemporaryCacheOnly()
+                            }
+                            if (success) {
+                                refreshStorageInfo()
+                                SnackbarManager.showMessage("Cache sementara berhasil dibersihkan!")
+                            } else {
+                                SnackbarManager.showMessage("Gagal membersihkan cache.")
+                            }
+                            isClearingCache = false
+                            showClearCacheDialog = false
+                        }
                     },
+                    enabled = !isClearingCache,
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
+                    if (isClearingCache) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = MaterialTheme.colorScheme.onError, strokeWidth = 2.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
                     Text("Hapus Cache")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearCacheDialog = false }) {
+                TextButton(onClick = { if (!isClearingCache) showClearCacheDialog = false }, enabled = !isClearingCache) {
                     Text("Batal")
                 }
             }
