@@ -273,6 +273,7 @@ class LocalQuranRepository(
                     Log.e(TAG, "[API Error] EQuran.id list failed HTTP ${response.code()}: ${response.message()}")
                 }
             } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 Log.e(TAG, "[API Error] Exception fetching surahs from EQuran.id: ${e.javaClass.simpleName} - ${e.localizedMessage ?: e.message}", e)
             }
         }

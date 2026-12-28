@@ -221,8 +221,10 @@ fun StorageSettingsScreen(
 
             isDownloadingQuran = false
             refreshStorageInfo()
-            if (totalSaved > 0) {
-                SnackbarManager.showMessage("Proses unduhan Al-Qur'an selesai!")
+            if (totalSaved == 114) {
+                SnackbarManager.showMessage("Seluruh 114 Surah Al-Qur'an berhasil diunduh dan divalidasi!")
+            } else if (totalSaved > 0) {
+                SnackbarManager.showMessage("Unduhan selesai: $totalSaved dari 114 Surah tersimpan. Jalankan kembali untuk melengkapi.")
             } else {
                 SnackbarManager.showMessage("Gagal mengunduh Al-Qur'an. Periksa jaringan Anda.")
             }
@@ -249,13 +251,22 @@ fun StorageSettingsScreen(
 
                             if (title.isBlank() || arabic.isBlank()) return@mapIndexedNotNull null
 
+                            val rawSource = (dto.source ?: dto.sumber ?: "").lowercase()
+                            val category = when {
+                                title.contains("Pagi", ignoreCase = true) -> DoaCategory.DZIKIR_PAGI
+                                title.contains("Petang", ignoreCase = true) || title.contains("Sore", ignoreCase = true) -> DoaCategory.DZIKIR_PETANG
+                                title.contains("Salat", ignoreCase = true) || title.contains("Shalat", ignoreCase = true) || title.contains("Wudhu", ignoreCase = true) -> DoaCategory.SALAT
+                                rawSource.contains("quran") || rawSource.contains("ayat") -> DoaCategory.QURAN
+                                else -> DoaCategory.HARIAN
+                            }
+
                             DoaItem(
                                 id = "api-doa-$index-$cleanId",
                                 title = title,
                                 arabicText = arabic,
                                 latinText = latin,
                                 indonesianTranslation = translation,
-                                category = DoaCategory.HARIAN,
+                                category = category,
                                 source = dto.source ?: dto.sumber ?: "Al-Qur'an & Sunnah"
                             )
                         }
@@ -301,54 +312,74 @@ fun StorageSettingsScreen(
                 val maxPagesLimit = 100
 
                 while (hasMore && currentPage <= maxPagesLimit) {
-                    try {
-                        val statusText = "Mengunduh Hadis... Halaman $currentPage (${downloadedMap.size} Tersimpan)"
-                        withContext(Dispatchers.Main) {
-                            hadithDownloadStatus = statusText
-                        }
+                    var pageSuccess = false
+                    var retryCount = 0
+                    val maxRetriesPerPage = 3
 
-                        Log.d("NurraStorage", "[API Pagination] GET /hadis/enc/explore?page=$currentPage&limit=10")
-                        val response = ApiClient.myQuranV3ApiService.getHadiths(page = currentPage, limit = 10)
-
-                        if (response.isSuccessful) {
-                            val exploreDto = response.body()?.data
-                            val dtos = exploreDto?.hadis ?: emptyList()
-                            val paging = exploreDto?.paging
-
-                            val pageTotalPages = paging?.totalPage
-                            if (pageTotalPages != null && pageTotalPages > 0) {
-                                totalPages = pageTotalPages
+                    while (!pageSuccess && retryCount < maxRetriesPerPage) {
+                        try {
+                            val statusText = "Mengunduh Hadis... Halaman $currentPage (${downloadedMap.size} Tersimpan)"
+                            withContext(Dispatchers.Main) {
+                                hadithDownloadStatus = statusText
                             }
 
-                            var newItemsAdded = 0
-                            dtos.forEach { dto ->
-                                val hadith = dto.toHadith()
-                                if (hadith != null && hadith.id.isNotBlank() && (hadith.arabicText.isNotBlank() || hadith.indonesianTranslation.isNotBlank())) {
-                                    if (!downloadedMap.containsKey(hadith.id)) {
-                                        downloadedMap[hadith.id] = hadith
-                                        newItemsAdded++
+                            Log.d("NurraStorage", "[API Pagination] GET /hadis/enc/explore?page=$currentPage&limit=10")
+                            val response = ApiClient.myQuranV3ApiService.getHadiths(page = currentPage, limit = 10)
+
+                            if (response.isSuccessful) {
+                                val exploreDto = response.body()?.data
+                                val dtos = exploreDto?.hadis ?: emptyList()
+                                val paging = exploreDto?.paging
+
+                                val pageTotalPages = paging?.totalPage
+                                if (pageTotalPages != null && pageTotalPages > 0) {
+                                    totalPages = pageTotalPages
+                                }
+
+                                var newItemsAdded = 0
+                                dtos.forEach { dto ->
+                                    val hadith = dto.toHadith()
+                                    if (hadith != null && hadith.id.isNotBlank() && (hadith.arabicText.isNotBlank() || hadith.indonesianTranslation.isNotBlank())) {
+                                        if (!downloadedMap.containsKey(hadith.id)) {
+                                            downloadedMap[hadith.id] = hadith
+                                            newItemsAdded++
+                                        }
                                     }
                                 }
-                            }
 
-                            if (dtos.isEmpty() || (currentPage >= totalPages && totalPages > 1) || (currentPage > 1 && newItemsAdded == 0)) {
-                                hasMore = false
+                                pageSuccess = true
+                                if (dtos.isEmpty() || (currentPage >= totalPages && totalPages > 1) || (currentPage > 1 && newItemsAdded == 0)) {
+                                    hasMore = false
+                                } else {
+                                    currentPage++
+                                    delay(200)
+                                }
                             } else {
-                                currentPage++
-                                delay(200)
+                                retryCount++
+                                val code = response.code()
+                                if (code == 429) {
+                                    val retryAfterHeader = response.headers()["Retry-After"]
+                                    val waitMs = retryAfterHeader?.toLongOrNull()?.times(1000) ?: (1000L * retryCount)
+                                    delay(waitMs)
+                                } else {
+                                    delay(500L * retryCount)
+                                }
+                                if (retryCount >= maxRetriesPerPage) {
+                                    errorMessage = "HTTP $code: ${response.message()}"
+                                    hasMore = false
+                                }
                             }
-                        } else {
-                            if (response.code() == 429) {
-                                delay(1000)
-                            } else {
-                                errorMessage = "HTTP ${response.code()}: ${response.message()}"
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            retryCount++
+                            Log.e("NurraStorage", "Error downloading hadiths page $currentPage (attempt $retryCount): ${e.message}")
+                            if (retryCount >= maxRetriesPerPage) {
+                                errorMessage = e.localizedMessage ?: e.message
                                 hasMore = false
+                            } else {
+                                delay(500L * retryCount)
                             }
                         }
-                    } catch (e: Exception) {
-                        Log.e("NurraStorage", "Error downloading hadiths page $currentPage: ${e.message}", e)
-                        errorMessage = e.localizedMessage ?: e.message
-                        hasMore = false
                     }
                 }
 

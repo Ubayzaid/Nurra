@@ -604,7 +604,10 @@ fun AppUpdateScreen(
                     val response = ApiClient.gitHubApiService.getAllReleases(20)
                     withContext(Dispatchers.Main) {
                         if (response.isSuccessful && response.body() != null) {
-                            val validReleases = response.body()!!.filter { it.draft != true }
+                            val includeBeta = settings.includeBetaReleases
+                            val validReleases = response.body()!!.filter {
+                                it.draft != true && (includeBeta || it.prerelease != true)
+                            }
                             releasesList = validReleases
                             val topRelease = validReleases.firstOrNull()
                             latestRelease = topRelease
@@ -617,7 +620,7 @@ fun AppUpdateScreen(
                                 val cmp = UpdateVersionUtils.compare(currentVersion, remoteTag)
                                 val apkAsset = topRelease.assets?.firstOrNull {
                                     it.browserDownloadUrl?.endsWith(".apk", ignoreCase = true) == true
-                                } ?: topRelease.assets?.firstOrNull()
+                                }
 
                                 val downloadUrl = apkAsset?.browserDownloadUrl ?: topRelease.htmlUrl ?: "https://github.com/ubayzaid/Nurra/releases"
 
@@ -627,7 +630,7 @@ fun AppUpdateScreen(
                                     updateStatusMessage = if (apkAsset?.browserDownloadUrl != null) {
                                         "Versi baru $remoteTag telah dirilis di GitHub! Klik tombol di bawah untuk mengunduh dan memasang APK langsung."
                                     } else {
-                                        "Versi baru $remoteTag dirilis di GitHub, namun belum ada file APK terlampir."
+                                        "Versi baru $remoteTag dirilis di GitHub, namun belum ada file APK terlampir. Buka halaman GitHub untuk mengunduh."
                                     }
                                     downloadApkUrl = downloadUrl
                                 } else if (cmp == 0) {
@@ -652,10 +655,16 @@ fun AppUpdateScreen(
                             isError = true
                             updateStatusType = 4
                             updateStatusHeader = "Gagal memeriksa pembaruan"
-                            errorMessage = "Gagal memuat rilis dari GitHub (HTTP ${response.code()})"
+                            val code = response.code()
+                            errorMessage = if (code == 403 || code == 429) {
+                                "Batas pemanggilan API GitHub tercapai (HTTP $code). Silakan coba beberapa saat lagi."
+                            } else {
+                                "Gagal memuat rilis dari GitHub (HTTP $code)"
+                            }
                         }
                     }
                 } catch (e: Exception) {
+                    if (e is CancellationException) throw e
                     withContext(Dispatchers.Main) {
                         isError = true
                         updateStatusType = 4

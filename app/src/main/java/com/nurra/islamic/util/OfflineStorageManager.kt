@@ -72,7 +72,16 @@ class OfflineStorageManager(private val context: Context) {
 
     fun isSurahDownloaded(surahId: Int, expectedVerseCount: Int): Boolean {
         val ayahs = getSurahAyahs(surahId) ?: return false
-        return ayahs.isNotEmpty() && (expectedVerseCount <= 0 || ayahs.size >= expectedVerseCount)
+        if (ayahs.isEmpty()) return false
+        if (expectedVerseCount > 0 && ayahs.size != expectedVerseCount) return false
+
+        val verseNumbers = ayahs.map { it.verseNumber }.toSet()
+        if (verseNumbers.size != ayahs.size) return false
+
+        val maxVerse = verseNumbers.maxOrNull() ?: 0
+        if (maxVerse != ayahs.size) return false
+
+        return ayahs.all { it.arabicText.isNotBlank() }
     }
 
     fun getDownloadedSurahIds(): List<Int> {

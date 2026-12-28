@@ -298,34 +298,18 @@ class HomeViewModel(
     }
 
     private fun calculateFallbackCountdown(currentMs: Long) {
-        val targetCal = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 12)
-            set(Calendar.MINUTE, 8)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        if (targetCal.timeInMillis < currentMs) {
-            targetCal.add(Calendar.DAY_OF_YEAR, 1)
-        }
-
-        val diffMs = (targetCal.timeInMillis - currentMs).coerceAtLeast(0)
-        val totalSecs = diffMs / 1000
-        val hours = (totalSecs / 3600).toInt()
-        val minutes = ((totalSecs % 3600) / 60).toInt()
-        val seconds = (totalSecs % 60).toInt()
-
         _liveCountdown.value = LiveCountdownState(
-            hours = hours,
-            minutes = minutes,
-            seconds = seconds,
-            hoursFormatted = "%02d".format(hours),
-            minutesFormatted = "%02d".format(minutes),
-            secondsFormatted = "%02d".format(seconds),
-            nextPrayerName = "Dzuhur",
-            nextPrayerTime = "12:08 WIB",
-            prevPrayerName = "Terbit",
-            prevPrayerTime = "05:48 WIB",
-            progress = 0.75f
+            hours = 0,
+            minutes = 0,
+            seconds = 0,
+            hoursFormatted = "00",
+            minutesFormatted = "00",
+            secondsFormatted = "00",
+            nextPrayerName = "Tidak Tersedia",
+            nextPrayerTime = "--:--",
+            prevPrayerName = "--",
+            prevPrayerTime = "--:--",
+            progress = 0f
         )
     }
 

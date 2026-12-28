@@ -20,7 +20,10 @@ object ImsakiyahBitmapGenerator {
 
     private fun formatHijriFullDate(rawTanggal: String, data: ImsakiyahDetailData?): String {
         val clean = rawTanggal.trim()
-        if (clean.isBlank()) return "1 Ramadan 1447 H"
+        if (clean.isBlank()) {
+            val hijriNow = HijriCalendarUtils.toHijriDateString(java.time.LocalDate.now())
+            return "Ramadan $hijriNow"
+        }
 
         if (clean.contains("Ramadan", ignoreCase = true) ||
             clean.contains("Ramadhan", ignoreCase = true) ||
@@ -41,17 +44,19 @@ object ImsakiyahBitmapGenerator {
             }
         }
         if (hijriYear.isBlank()) {
-            hijriYear = "1447"
+            val hijriNow = HijriCalendarUtils.toHijriDateString(java.time.LocalDate.now())
+            val yearMatch = Regex("(14\\d{2})").find(hijriNow)?.value
+            hijriYear = yearMatch ?: "1446"
         }
 
         return "$dayNum Ramadan $hijriYear H"
     }
 
-    fun generateAndSaveImsakiyahJpg(
+    suspend fun generateAndSaveImsakiyahJpg(
         context: Context,
         data: ImsakiyahDetailData
-    ): Result<String> {
-        return try {
+    ): Result<String> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
             val width = 1080
             val headerHeight = 280
             val rowHeight = 44
@@ -190,7 +195,7 @@ object ImsakiyahBitmapGenerator {
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
                 val imageUri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
-                    ?: return Result.failure(Exception("Gagal membuat URI MediaStore"))
+                    ?: return@withContext Result.failure(Exception("Gagal membuat URI MediaStore"))
 
                 resolver.openOutputStream(imageUri)?.use { out ->
                     bitmap.compress(Bitmap.CompressFormat.JPEG, 95, out)

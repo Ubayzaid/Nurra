@@ -75,4 +75,55 @@ object ApiClient {
             .build()
             .create(GitHubReleaseApiService::class.java)
     }
+
+    suspend fun <T> safeApiCall(
+        maxRetries: Int = 3,
+        initialDelayMs: Long = 500,
+        factor: Double = 2.0,
+        block: suspend () -> retrofit2.Response<T>
+    ): Result<T> {
+        var currentDelay = initialDelayMs
+        var lastException: Throwable? = null
+
+        for (attempt in 1..maxRetries) {
+            try {
+                val response = block()
+                if (response.isSuccessful) {
+                    val body = response.body()
+                    if (body != null) {
+                        return Result.success(body)
+                    } else {
+                        return Result.failure(IllegalStateException("Respons API kosong (null body)."))
+                    }
+                }
+
+                val code = response.code()
+                if (code == 429) {
+                    val retryAfterHeader = response.headers()["Retry-After"]
+                    val waitTimeMs = retryAfterHeader?.toLongOrNull()?.times(1000) ?: currentDelay
+                    if (attempt < maxRetries) {
+                        kotlinx.coroutines.delay(waitTimeMs)
+                        currentDelay = (currentDelay * factor).toLong()
+                        continue
+                    }
+                } else if (code in 500..599) {
+                    if (attempt < maxRetries) {
+                        kotlinx.coroutines.delay(currentDelay)
+                        currentDelay = (currentDelay * factor).toLong()
+                        continue
+                    }
+                } else {
+                    return Result.failure(IllegalStateException("HTTP $code: ${response.message()}"))
+                }
+            } catch (e: Throwable) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                lastException = e
+                if (attempt < maxRetries) {
+                    kotlinx.coroutines.delay(currentDelay)
+                    currentDelay = (currentDelay * factor).toLong()
+                }
+            }
+        }
+        return Result.failure(lastException ?: IllegalStateException("Gagal menghubungkan ke server setelah $maxRetries percobaan."))
+    }
 }

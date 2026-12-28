@@ -123,7 +123,7 @@ class LocalDoaRepository(
                             val rawId = dto.id?.toString()?.trim()
                             val cleanId = if (!rawId.isNullOrBlank()) rawId else "$index"
                             val title = dto.judul ?: dto.nama ?: "Doa Islami $cleanId"
-                            val arabic = dto.doa ?: dto.ar ?: dto.arabic ?: "رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً"
+                            val arabic = (dto.doa ?: dto.ar ?: dto.arabic ?: "").trim()
                             val latin = dto.latin ?: dto.tr ?: ""
                             val translation = dto.artinya ?: dto.idn ?: dto.terjemah ?: ""
 

@@ -314,7 +314,7 @@ class LocalLocationRepository(
                     .trim()
 
                 // Special handling for Tangerang / Pasarkemis region -> Map to KAB. TANGERANG (id 1104)
-                if (cleanCity.contains("PASARKEMIS") || cleanCity.contains("TANGERANG") || cleanAdmin.contains("TANGERANG") || cleanAdmin.contains("BANTEN")) {
+                if (cleanCity.contains("PASARKEMIS") || (cleanCity.contains("TANGERANG") && !cleanCity.contains("SELATAN"))) {
                     val tangerangKab = cities.find { it.lokasi.contains("KAB. TANGERANG") }
                     if (tangerangKab != null) {
                         Log.d(TAG, "MyQuran Special Mapping: Pasarkemis/Tangerang -> KAB. TANGERANG (id=${tangerangKab.id})")

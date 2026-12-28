@@ -342,6 +342,7 @@ class RemoteHadithRepository(
     }
 
     private fun mapException(e: Exception): String {
+        if (e is kotlinx.coroutines.CancellationException) throw e
         return when (e) {
             is UnknownHostException, is ConnectException -> "Tidak ada koneksi internet. Periksa jaringan Anda."
             is HttpException -> mapHttpError(e.code())

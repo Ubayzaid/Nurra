@@ -2,6 +2,7 @@ package com.nurra.islamic.ui.screens
 
 import android.content.Intent
 import android.graphics.Bitmap
+import kotlinx.coroutines.launch
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -95,141 +96,149 @@ fun StatisticsScreen(
     var selectedHistoryEntry by remember { mutableStateOf<HistoryEntry?>(null) }
     var showAllHistoryDialog by remember { mutableStateOf(false) }
 
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+
     fun shareStatisticsAsJpg() {
-        try {
-            val width = 1080
-            val height = 1350
-            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
+        coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                val width = 1080
+                val height = 1350
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bitmap)
 
-            // Background
-            canvas.drawColor(Color.parseColor("#0F172A"))
+                // Background
+                canvas.drawColor(Color.parseColor("#0F172A"))
 
-            val paint = Paint().apply {
-                color = Color.WHITE
-                isAntiAlias = true
-            }
-
-            // Title
-            paint.textSize = 56f
-            paint.isFakeBoldText = true
-            canvas.drawText("Nurra - Statistik Ibadah", 60f, 120f, paint)
-
-            paint.textSize = 32f
-            paint.isFakeBoldText = false
-            paint.color = Color.parseColor("#10B981")
-            val periodTitle = when (state.period) {
-                StatisticsPeriod.TODAY -> "Periode: Hari Ini"
-                StatisticsPeriod.LAST_7_DAYS -> "Periode: 7 Hari Terakhir"
-                StatisticsPeriod.LAST_30_DAYS -> "Periode: 30 Hari Terakhir"
-            }
-            canvas.drawText(periodTitle, 60f, 180f, paint)
-
-            // Summary cards drawn on canvas
-            paint.color = Color.parseColor("#1E293B")
-            canvas.drawRoundRect(60f, 230f, 500f, 420f, 32f, 32f, paint)
-            canvas.drawRoundRect(540f, 230f, 1020f, 420f, 32f, 32f, paint)
-            canvas.drawRoundRect(60f, 460f, 500f, 650f, 32f, 32f, paint)
-            canvas.drawRoundRect(540f, 460f, 1020f, 650f, 32f, 32f, paint)
-
-            paint.color = Color.WHITE
-            paint.textSize = 28f
-            canvas.drawText("Salat Selesai", 90f, 280f, paint)
-            canvas.drawText("Al-Quran Dibaca", 570f, 280f, paint)
-            canvas.drawText("Tasbih Dzikir", 90f, 510f, paint)
-            canvas.drawText("Hari Aktif", 570f, 510f, paint)
-
-            paint.textSize = 48f
-            paint.isFakeBoldText = true
-            paint.color = Color.parseColor("#10B981")
-            canvas.drawText("${state.totalPrayersCompleted}/${state.totalPrayersPossible}", 90f, 360f, paint)
-            canvas.drawText("${state.totalQuranVersesRead} Ayat", 570f, 360f, paint)
-            canvas.drawText("${state.totalTasbihCount}", 90f, 590f, paint)
-            canvas.drawText("${state.activeDaysCount} Hari", 570f, 590f, paint)
-
-            // Chart card background on canvas
-            paint.color = Color.parseColor("#1E293B")
-            canvas.drawRoundRect(60f, 700f, 1020f, 1180f, 32f, 32f, paint)
-
-            // Chart title
-            paint.color = Color.WHITE
-            paint.textSize = 32f
-            paint.isFakeBoldText = true
-            val catTitle = when (state.chartCategory) {
-                ChartCategory.PRAYER -> "Grafik Salat Selesai"
-                ChartCategory.QURAN -> "Grafik Al-Quran Dibaca"
-                ChartCategory.TASBIH -> "Grafik Tasbih Dzikir"
-            }
-            canvas.drawText(catTitle, 90f, 760f, paint)
-
-            // Draw chart bars
-            val points = state.chartDataPoints
-            if (points.isNotEmpty()) {
-                val maxVal = when (state.chartCategory) {
-                    ChartCategory.PRAYER -> 5
-                    else -> (points.maxOfOrNull { it.value } ?: 1).coerceAtLeast(1)
+                val paint = Paint().apply {
+                    color = Color.WHITE
+                    isAntiAlias = true
                 }
-                val chartLeft = 100f
-                val chartRight = 980f
-                val chartTop = 820f
-                val chartBottom = 1100f
-                val chartWidth = chartRight - chartLeft
-                val chartHeight = chartBottom - chartTop
 
-                val barCount = points.size
-                val totalSpace = chartWidth / barCount.coerceAtLeast(1)
-                val barWidth = (totalSpace * 0.65f).coerceIn(10f, 40f)
+                // Title
+                paint.textSize = 56f
+                paint.isFakeBoldText = true
+                canvas.drawText("Nurra - Statistik Ibadah", 60f, 120f, paint)
 
-                points.forEachIndexed { index, point ->
-                    val x = chartLeft + index * totalSpace + (totalSpace - barWidth) / 2f
-                    val fraction = (point.value.toFloat() / maxVal.toFloat()).coerceIn(0.05f, 1f)
-                    val barH = chartHeight * fraction
-                    val top = chartBottom - barH
+                paint.textSize = 32f
+                paint.isFakeBoldText = false
+                paint.color = Color.parseColor("#10B981")
+                val periodTitle = when (state.period) {
+                    StatisticsPeriod.TODAY -> "Periode: Hari Ini"
+                    StatisticsPeriod.LAST_7_DAYS -> "Periode: 7 Hari Terakhir"
+                    StatisticsPeriod.LAST_30_DAYS -> "Periode: 30 Hari Terakhir"
+                }
+                canvas.drawText(periodTitle, 60f, 180f, paint)
 
-                    // Draw bar
-                    paint.color = Color.parseColor("#10B981")
-                    canvas.drawRoundRect(x, top, x + barWidth, chartBottom, 12f, 12f, paint)
+                // Summary cards drawn on canvas
+                paint.color = Color.parseColor("#1E293B")
+                canvas.drawRoundRect(60f, 230f, 500f, 420f, 32f, 32f, paint)
+                canvas.drawRoundRect(540f, 230f, 1020f, 420f, 32f, 32f, paint)
+                canvas.drawRoundRect(60f, 460f, 500f, 650f, 32f, 32f, paint)
+                canvas.drawRoundRect(540f, 460f, 1020f, 650f, 32f, 32f, paint)
 
-                    // Draw value above bar if > 0
-                    if (point.value > 0) {
-                        paint.color = Color.WHITE
-                        paint.textSize = 20f
-                        paint.isFakeBoldText = true
-                        canvas.drawText("${point.value}", x + (barWidth / 2f) - 12f, top - 10f, paint)
+                paint.color = Color.WHITE
+                paint.textSize = 28f
+                canvas.drawText("Salat Selesai", 90f, 280f, paint)
+                canvas.drawText("Al-Quran Dibaca", 570f, 280f, paint)
+                canvas.drawText("Tasbih Dzikir", 90f, 510f, paint)
+                canvas.drawText("Hari Aktif", 570f, 510f, paint)
+
+                paint.textSize = 48f
+                paint.isFakeBoldText = true
+                paint.color = Color.parseColor("#10B981")
+                canvas.drawText("${state.totalPrayersCompleted}/${state.totalPrayersPossible}", 90f, 360f, paint)
+                canvas.drawText("${state.totalQuranVersesRead} Ayat", 570f, 360f, paint)
+                canvas.drawText("${state.totalTasbihCount}", 90f, 590f, paint)
+                canvas.drawText("${state.activeDaysCount} Hari", 570f, 590f, paint)
+
+                // Chart card background on canvas
+                paint.color = Color.parseColor("#1E293B")
+                canvas.drawRoundRect(60f, 700f, 1020f, 1180f, 32f, 32f, paint)
+
+                // Chart title
+                paint.color = Color.WHITE
+                paint.textSize = 32f
+                paint.isFakeBoldText = true
+                val catTitle = when (state.chartCategory) {
+                    ChartCategory.PRAYER -> "Grafik Salat Selesai"
+                    ChartCategory.QURAN -> "Grafik Al-Quran Dibaca"
+                    ChartCategory.TASBIH -> "Grafik Tasbih Dzikir"
+                }
+                canvas.drawText(catTitle, 90f, 760f, paint)
+
+                // Draw chart bars
+                val points = state.chartDataPoints
+                if (points.isNotEmpty()) {
+                    val maxVal = when (state.chartCategory) {
+                        ChartCategory.PRAYER -> 5
+                        else -> (points.maxOfOrNull { it.value } ?: 1).coerceAtLeast(1)
                     }
+                    val chartLeft = 100f
+                    val chartRight = 980f
+                    val chartTop = 820f
+                    val chartBottom = 1100f
+                    val chartWidth = chartRight - chartLeft
+                    val chartHeight = chartBottom - chartTop
 
-                    // Draw display label below bar
-                    paint.color = Color.parseColor("#94A3B8")
-                    paint.textSize = 20f
-                    paint.isFakeBoldText = false
-                    canvas.drawText(point.displayLabel, x, chartBottom + 35f, paint)
+                    val barCount = points.size
+                    val totalSpace = chartWidth / barCount.coerceAtLeast(1)
+                    val barWidth = (totalSpace * 0.65f).coerceIn(10f, 40f)
+
+                    points.forEachIndexed { index, point ->
+                        val x = chartLeft + index * totalSpace + (totalSpace - barWidth) / 2f
+                        val fraction = (point.value.toFloat() / maxVal.toFloat()).coerceIn(0.05f, 1f)
+                        val barH = chartHeight * fraction
+                        val top = chartBottom - barH
+
+                        // Draw bar
+                        paint.color = Color.parseColor("#10B981")
+                        canvas.drawRoundRect(x, top, x + barWidth, chartBottom, 12f, 12f, paint)
+
+                        // Draw value above bar if > 0
+                        if (point.value > 0) {
+                            paint.color = Color.WHITE
+                            paint.textSize = 20f
+                            paint.isFakeBoldText = true
+                            canvas.drawText("${point.value}", x + (barWidth / 2f) - 12f, top - 10f, paint)
+                        }
+
+                        // Draw display label below bar
+                        paint.color = Color.parseColor("#94A3B8")
+                        paint.textSize = 20f
+                        paint.isFakeBoldText = false
+                        canvas.drawText(point.displayLabel, x, chartBottom + 35f, paint)
+                    }
+                }
+
+                // Footer info
+                paint.color = Color.GRAY
+                paint.textSize = 24f
+                paint.isFakeBoldText = false
+                val dateStr = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID")).format(Date())
+                canvas.drawText("Dibuat pada: $dateStr • Nurra v${BuildConfig.VERSION_NAME}", 60f, 1260f, paint)
+
+                val cacheDir = File(context.cacheDir, "stats_share")
+                if (!cacheDir.exists()) cacheDir.mkdirs()
+                val imageFile = File(cacheDir, "statistik_nurra_${System.currentTimeMillis()}.jpg")
+                FileOutputStream(imageFile).use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
+                }
+
+                val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", imageFile)
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "image/jpeg"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    context.startActivity(Intent.createChooser(shareIntent, "Bagikan Statistik Ibadah"))
+                    SnackbarManager.showMessage("Membuka menu bagikan statistik...")
+                }
+            } catch (e: Exception) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    SnackbarManager.showMessage("Gagal membagikan statistik: ${e.message}")
                 }
             }
-
-            // Footer info
-            paint.color = Color.GRAY
-            paint.textSize = 24f
-            paint.isFakeBoldText = false
-            val dateStr = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale("id", "ID")).format(Date())
-            canvas.drawText("Dibuat pada: $dateStr • Nurra v${BuildConfig.VERSION_NAME}", 60f, 1260f, paint)
-
-            val cacheDir = File(context.cacheDir, "stats_share")
-            if (!cacheDir.exists()) cacheDir.mkdirs()
-            val imageFile = File(cacheDir, "statistik_nurra_${System.currentTimeMillis()}.jpg")
-            FileOutputStream(imageFile).use { out ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out)
-            }
-
-            val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", imageFile)
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = "image/jpeg"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            context.startActivity(Intent.createChooser(shareIntent, "Bagikan Statistik Ibadah"))
-            SnackbarManager.showMessage("Membuka menu bagikan statistik...")
-        } catch (e: Exception) {
-            SnackbarManager.showMessage("Gagal membagikan statistik: ${e.message}")
         }
     }
 

@@ -2,6 +2,7 @@ package com.nurra.islamic.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import kotlinx.coroutines.launch
 import com.nurra.islamic.util.SnackbarManager
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -133,7 +134,9 @@ private fun formatHijriFullDate(rawTanggal: String, data: ImsakiyahDetailData?):
         }
     }
     if (hijriYear.isBlank()) {
-        hijriYear = "1447"
+        val hijriNow = com.nurra.islamic.util.HijriCalendarUtils.toHijriDateString(java.time.LocalDate.now())
+        val yearMatch = Regex("(14\\d{2})").find(hijriNow)?.value
+        hijriYear = yearMatch ?: "1446"
     }
 
     return "$dayNum Ramadan $hijriYear H"
@@ -147,6 +150,7 @@ fun ImsakiyahScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
 
     var showLocationDialog by remember { mutableStateOf(false) }
@@ -162,11 +166,13 @@ fun ImsakiyahScreen(
 
     fun downloadJpgImage() {
         uiState.scheduleData?.let { data ->
-            val result = ImsakiyahBitmapGenerator.generateAndSaveImsakiyahJpg(context, data)
-            result.onSuccess { path ->
-                SnackbarManager.showMessage("Jadwal Imsakiyah berhasil disimpan di $path")
-            }.onFailure { err ->
-                SnackbarManager.showMessage("Gagal menyimpan JPG.")
+            coroutineScope.launch {
+                val result = ImsakiyahBitmapGenerator.generateAndSaveImsakiyahJpg(context, data)
+                result.onSuccess { path ->
+                    SnackbarManager.showMessage("Jadwal Imsakiyah berhasil disimpan di $path")
+                }.onFailure { err ->
+                    SnackbarManager.showMessage("Gagal menyimpan JPG: ${err.message}")
+                }
             }
         } ?: SnackbarManager.showMessage("Data jadwal belum tersedia.")
     }

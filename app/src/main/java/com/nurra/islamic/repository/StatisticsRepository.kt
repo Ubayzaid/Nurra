@@ -54,9 +54,14 @@ class StatisticsRepository(private val context: Context) {
     private suspend fun saveAllRecords(records: Map<String, ActivityLogRecord>) = withContext(Dispatchers.IO) {
         mutex.withLock {
             try {
+                val tempFile = File(context.filesDir, "statistics_records.tmp")
                 val json = gson.toJson(records)
-                FileOutputStream(file).use { out ->
+                FileOutputStream(tempFile).use { out ->
                     out.write(json.toByteArray(Charsets.UTF_8))
+                }
+                if (tempFile.exists() && tempFile.length() > 0) {
+                    if (file.exists()) file.delete()
+                    tempFile.renameTo(file)
                 }
             } catch (e: Exception) {
                 Log.e("StatisticsRepo", "Error saving records: ${e.message}")
@@ -69,13 +74,20 @@ class StatisticsRepository(private val context: Context) {
         val records = loadAllRecords().toMutableMap()
         val record = records[today] ?: ActivityLogRecord(date = today)
 
-        val normalizedPrayer = prayerName.lowercase().replace("shalat", "").replace("salat", "").trim()
+        val clean = prayerName.lowercase().replace("shalat", "").replace("salat", "").trim()
+        val normalizedPrayer = when (clean) {
+            "asar", "ashar" -> "ashar"
+            "zuhur", "dzuhur" -> "dzuhur"
+            "magrib", "maghrib" -> "maghrib"
+            else -> clean
+        }
+
         if (!record.prayerCompletedList.contains(normalizedPrayer)) {
             val updatedPrayers = record.prayerCompletedList + normalizedPrayer
             val entry = HistoryEntry(
                 timestamp = System.currentTimeMillis(),
-                title = "Salat $prayerName",
-                description = "Salat $prayerName ditandai selesai",
+                title = "Salat ${prayerName.replaceFirstChar { it.uppercase() }}",
+                description = "Salat ${prayerName.replaceFirstChar { it.uppercase() }} ditandai selesai",
                 type = ActivityType.PRAYER
             )
             val updatedHistory = listOf(entry) + record.historyEntries

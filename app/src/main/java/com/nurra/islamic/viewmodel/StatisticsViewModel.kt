@@ -97,7 +97,7 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
             var totalVerses = 0
             var totalTasbih = 0
             var activeDays = 0
-            val prayerBreakdownMap = mutableMapOf("subuh" to 0, "dzuhur" to 0, "asar" to 0, "maghrib" to 0, "isya" to 0)
+            val prayerBreakdownMap = mutableMapOf("subuh" to 0, "dzuhur" to 0, "ashar" to 0, "maghrib" to 0, "isya" to 0)
             val allHistory = mutableListOf<HistoryEntry>()
 
             val chartPoints = targetDates.reversed().map { dateStr ->
@@ -127,7 +127,12 @@ class StatisticsViewModel(application: Application) : AndroidViewModel(applicati
                     dayActivityCount += pCount
 
                     record.prayerCompletedList.forEach { p ->
-                        val norm = p.lowercase().trim()
+                        val norm = when (p.lowercase().trim()) {
+                            "asar", "ashar" -> "ashar"
+                            "zuhur", "dzuhur" -> "dzuhur"
+                            "magrib", "maghrib" -> "maghrib"
+                            else -> p.lowercase().trim()
+                        }
                         prayerBreakdownMap[norm] = (prayerBreakdownMap[norm] ?: 0) + 1
                     }
 

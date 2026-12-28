@@ -14,7 +14,7 @@ data class MyQuranResponse<T>(
         get() = when (status) {
             is Boolean -> status
             is Number -> status.toInt() == 1 || status.toInt() == 200
-            is String -> status.equals("true", ignoreCase = true) || status == "1" || status == "200"
+            is String -> status.equals("true", ignoreCase = true) || status == "1" || status == "200" || status.equals("success", ignoreCase = true) || status.equals("ok", ignoreCase = true)
             else -> data != null
         }
 }
