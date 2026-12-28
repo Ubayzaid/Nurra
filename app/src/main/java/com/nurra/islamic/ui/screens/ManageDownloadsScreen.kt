@@ -46,6 +46,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +57,9 @@ import androidx.compose.ui.unit.sp
 import com.nurra.islamic.ui.components.PixelSectionHeader
 import com.nurra.islamic.util.OfflineStorageManager
 import com.nurra.islamic.viewmodel.QuranViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private fun formatBytes(bytes: Long): String {
     if (bytes <= 0) return "0 KB"
@@ -75,6 +79,7 @@ fun ManageDownloadsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val offlineManager = remember { OfflineStorageManager(context) }
     val allSurahs by quranViewModel.surahs.collectAsState()
 
@@ -87,9 +92,15 @@ fun ManageDownloadsScreen(
     var showDeleteHadithsDialog by remember { mutableStateOf(false) }
 
     fun refreshDownloads() {
-        downloadedIds = offlineManager.getDownloadedSurahIds()
-        doaCount = offlineManager.getDoas()?.size ?: 0
-        hadithCount = offlineManager.getHadiths()?.size ?: 0
+        coroutineScope.launch {
+            val ids = withContext(Dispatchers.IO) { offlineManager.getDownloadedSurahIds() }
+            val dCount = withContext(Dispatchers.IO) { offlineManager.getDoas()?.size ?: 0 }
+            val hCount = withContext(Dispatchers.IO) { offlineManager.getHadiths()?.size ?: 0 }
+
+            downloadedIds = ids
+            doaCount = dCount
+            hadithCount = hCount
+        }
     }
 
     LaunchedEffect(Unit) {

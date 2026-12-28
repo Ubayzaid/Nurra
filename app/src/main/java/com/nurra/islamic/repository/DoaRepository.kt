@@ -57,11 +57,21 @@ class LocalDoaRepository(
         "Doa Diberi Hikmah & Kebijaksanaan" to "QS. Asy-Syu'ara': 83-85"
     )
 
-    private val liveDoaList = MutableStateFlow<List<DoaItem>>(offlineManager?.getDoas() ?: cacheManager?.getDoas() ?: emptyList())
+    private val liveDoaList = MutableStateFlow<List<DoaItem>>(emptyList())
 
     init {
+        loadOfflineOrCacheDoas()
         loadFavoritesFromDataStore()
         fetchDoasFromApi()
+    }
+
+    private fun loadOfflineOrCacheDoas() {
+        CoroutineScope(Dispatchers.IO).launch {
+            val cached = offlineManager?.getDoas() ?: cacheManager?.getDoas()
+            if (!cached.isNullOrEmpty() && liveDoaList.value.isEmpty()) {
+                liveDoaList.value = cached
+            }
+        }
     }
 
     private fun loadFavoritesFromDataStore() {

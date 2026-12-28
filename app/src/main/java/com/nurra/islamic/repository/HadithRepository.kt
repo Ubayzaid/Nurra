@@ -9,9 +9,12 @@ import com.nurra.islamic.api.HadithDto
 import com.nurra.islamic.model.Hadith
 import com.nurra.islamic.util.CacheManager
 import com.nurra.islamic.util.OfflineStorageManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.net.ConnectException
 import java.net.UnknownHostException
@@ -180,13 +183,19 @@ class RemoteHadithRepository(
     private val cachedHadithsMap = mutableMapOf<String, Hadith>()
 
     init {
-        cacheManager?.getHadith()?.let {
-            val sanitized = it.sanitized()
-            cachedHadithsMap[sanitized.id] = sanitized
-        }
-        offlineManager?.getHadiths()?.forEach {
-            val sanitized = it.sanitized()
-            cachedHadithsMap[sanitized.id] = sanitized
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                cacheManager?.getHadith()?.let {
+                    val sanitized = it.sanitized()
+                    cachedHadithsMap[sanitized.id] = sanitized
+                }
+                offlineManager?.getHadiths()?.forEach {
+                    val sanitized = it.sanitized()
+                    cachedHadithsMap[sanitized.id] = sanitized
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Error loading offline/cache hadiths in init: ${e.message}")
+            }
         }
     }
 

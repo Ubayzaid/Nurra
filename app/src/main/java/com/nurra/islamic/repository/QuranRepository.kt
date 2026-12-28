@@ -165,15 +165,23 @@ class LocalQuranRepository(
         Surah(114, "الناس", "An-Nas", "Manusia", 6, "Mekah")
     )
 
-    private val liveSurahList = MutableStateFlow<List<Surah>>(
-        cacheManager?.getSurahs() ?: fallbackSurahs
-    )
+    private val liveSurahList = MutableStateFlow<List<Surah>>(fallbackSurahs)
 
     private val liveAyahsMap = mutableMapOf<Int, MutableStateFlow<List<Ayah>>>()
 
     init {
+        loadCachedSurahsAsync()
         loadBookmarksFromDataStore()
         fetchSurahsFromApi()
+    }
+
+    private fun loadCachedSurahsAsync() {
+        CoroutineScope(Dispatchers.IO).launch {
+            val cached = cacheManager?.getSurahs()
+            if (!cached.isNullOrEmpty()) {
+                liveSurahList.value = cached
+            }
+        }
     }
 
     private fun loadBookmarksFromDataStore() {
@@ -286,16 +294,19 @@ class LocalQuranRepository(
     }
 
     override fun getAyahsBySurahId(surahId: Int): Flow<List<Ayah>> {
-        if (!liveAyahsMap.containsKey(surahId) || liveAyahsMap[surahId]?.value.isNullOrEmpty()) {
-            val offlineAyahs = offlineManager?.getSurahAyahs(surahId)
-            val cachedAyahs = cacheManager?.getSurahAyahs(surahId)
-            val initialList = if (!offlineAyahs.isNullOrEmpty()) offlineAyahs else (cachedAyahs ?: emptyList())
-            
-            liveAyahsMap[surahId] = MutableStateFlow(initialList)
+        if (!liveAyahsMap.containsKey(surahId)) {
+            val flow = MutableStateFlow<List<Ayah>>(emptyList())
+            liveAyahsMap[surahId] = flow
 
-            // Only fetch from API if not available in offline storage
-            if (offlineAyahs.isNullOrEmpty()) {
-                fetchSurahDetailFromApi(surahId)
+            CoroutineScope(Dispatchers.IO).launch {
+                val offlineAyahs = offlineManager?.getSurahAyahs(surahId)
+                val cachedAyahs = cacheManager?.getSurahAyahs(surahId)
+                val initialList = if (!offlineAyahs.isNullOrEmpty()) offlineAyahs else (cachedAyahs ?: emptyList())
+                flow.value = initialList
+
+                if (offlineAyahs.isNullOrEmpty()) {
+                    fetchSurahDetailFromApi(surahId)
+                }
             }
         }
 

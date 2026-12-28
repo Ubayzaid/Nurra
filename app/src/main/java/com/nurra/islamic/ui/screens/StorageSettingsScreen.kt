@@ -117,14 +117,23 @@ fun StorageSettingsScreen(
     var showClearCacheDialog by remember { mutableStateOf(false) }
 
     fun refreshStorageInfo() {
-        cacheSize = offlineManager.getTemporaryCacheSize()
-        offlineQuranSize = offlineManager.getQuranStorageSize()
-        offlineDoaSize = offlineManager.getDoaStorageSize()
-        offlineHadithSize = offlineManager.getHadithStorageSize()
+        coroutineScope.launch {
+            val cSize = withContext(Dispatchers.IO) { offlineManager.getTemporaryCacheSize() }
+            val qSize = withContext(Dispatchers.IO) { offlineManager.getQuranStorageSize() }
+            val dSize = withContext(Dispatchers.IO) { offlineManager.getDoaStorageSize() }
+            val hSize = withContext(Dispatchers.IO) { offlineManager.getHadithStorageSize() }
+            val qCount = withContext(Dispatchers.IO) { offlineManager.getDownloadedSurahIds().size }
+            val dCount = withContext(Dispatchers.IO) { offlineManager.getDoas()?.size ?: 0 }
+            val hCount = withContext(Dispatchers.IO) { offlineManager.getHadiths()?.size ?: 0 }
 
-        quranDownloadedCount = offlineManager.getDownloadedSurahIds().size
-        doaDownloadedCount = offlineManager.getDoas()?.size ?: 0
-        hadithDownloadedCount = offlineManager.getHadiths()?.size ?: 0
+            cacheSize = cSize
+            offlineQuranSize = qSize
+            offlineDoaSize = dSize
+            offlineHadithSize = hSize
+            quranDownloadedCount = qCount
+            doaDownloadedCount = dCount
+            hadithDownloadedCount = hCount
+        }
     }
 
     LaunchedEffect(Unit) {
