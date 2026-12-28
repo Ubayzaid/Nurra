@@ -108,10 +108,36 @@ fun HomeScreen(
         }
     }
 
-    // Schedule alarms whenever prayerSchedule or settings change
-    LaunchedEffect(prayerSchedule, settings) {
+    // Schedule alarms using isolated notification config on Dispatchers.IO
+    LaunchedEffect(
+        prayerSchedule,
+        settings.isAdhanNotificationEnabled,
+        settings.isSubuhNotifEnabled,
+        settings.isDzuhurNotifEnabled,
+        settings.isAsharNotifEnabled,
+        settings.isMaghribNotifEnabled,
+        settings.isIsyaNotifEnabled,
+        settings.isPrePrayerReminderEnabled,
+        settings.prePrayerMinutes,
+        settings.notificationSoundType,
+        settings.isIslamicHolidayReminderEnabled,
+        settings.islamicHolidayReminderHour,
+        settings.islamicHolidayReminderMinute,
+        settings.isMondayFastReminderEnabled,
+        settings.isThursdayFastReminderEnabled,
+        settings.fastingReminderHour,
+        settings.fastingReminderMinute,
+        settings.isFridayBlessingReminderEnabled,
+        settings.fridayReminderHour,
+        settings.fridayReminderMinute,
+        settings.isSahurReminderEnabled,
+        settings.sahurMinutesBefore,
+        settings.isIftarReminderEnabled
+    ) {
         prayerSchedule?.let { schedule ->
-            NotificationScheduler(context).scheduleAllReminders(schedule, settings)
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                NotificationScheduler(context).scheduleAllReminders(schedule, settings)
+            }
         }
     }
 
