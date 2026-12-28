@@ -6,6 +6,8 @@ import com.google.gson.Gson
 import com.nurra.islamic.model.Ayah
 import com.nurra.islamic.model.DoaItem
 import com.nurra.islamic.model.Hadith
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 
@@ -28,12 +30,12 @@ class OfflineStorageManager(private val context: Context) {
 
     // --- AL-QUR'AN OFFLINE STORAGE ---
 
-    fun saveSurahAyahs(surahId: Int, ayahs: List<Ayah>): Boolean {
+    suspend fun saveSurahAyahs(surahId: Int, ayahs: List<Ayah>): Boolean = withContext(Dispatchers.IO) {
         if (ayahs.isEmpty()) {
             Log.w(TAG, "Refusing to save empty ayahs for Surah $surahId")
-            return false
+            return@withContext false
         }
-        return try {
+        return@withContext try {
             val file = File(quranDir, "surah_$surahId.json")
             val tempFile = File(quranDir, "surah_$surahId.tmp")
 
@@ -57,10 +59,10 @@ class OfflineStorageManager(private val context: Context) {
         }
     }
 
-    fun getSurahAyahs(surahId: Int): List<Ayah>? {
-        return try {
+    suspend fun getSurahAyahs(surahId: Int): List<Ayah>? = withContext(Dispatchers.IO) {
+        return@withContext try {
             val file = File(quranDir, "surah_$surahId.json")
-            if (!file.exists() || file.length() <= 0) return null
+            if (!file.exists() || file.length() <= 0) return@withContext null
             val json = file.readText(Charsets.UTF_8)
             val array = gson.fromJson(json, Array<Ayah>::class.java)
             array?.toList()?.filter { it.arabicText.isNotBlank() }
@@ -70,36 +72,36 @@ class OfflineStorageManager(private val context: Context) {
         }
     }
 
-    fun isSurahDownloaded(surahId: Int, expectedVerseCount: Int): Boolean {
-        val ayahs = getSurahAyahs(surahId) ?: return false
-        if (ayahs.isEmpty()) return false
-        if (expectedVerseCount > 0 && ayahs.size != expectedVerseCount) return false
+    suspend fun isSurahDownloaded(surahId: Int, expectedVerseCount: Int): Boolean = withContext(Dispatchers.IO) {
+        val ayahs = getSurahAyahs(surahId) ?: return@withContext false
+        if (ayahs.isEmpty()) return@withContext false
+        if (expectedVerseCount > 0 && ayahs.size != expectedVerseCount) return@withContext false
 
         val verseNumbers = ayahs.map { it.verseNumber }.toSet()
-        if (verseNumbers.size != ayahs.size) return false
+        if (verseNumbers.size != ayahs.size) return@withContext false
 
         val maxVerse = verseNumbers.maxOrNull() ?: 0
-        if (maxVerse != ayahs.size) return false
+        if (maxVerse != ayahs.size) return@withContext false
 
-        return ayahs.all { it.arabicText.isNotBlank() }
+        return@withContext ayahs.all { it.arabicText.isNotBlank() }
     }
 
-    fun getDownloadedSurahIds(): List<Int> {
+    suspend fun getDownloadedSurahIds(): List<Int> = withContext(Dispatchers.IO) {
         val files = quranDir.listFiles { file -> file.name.startsWith("surah_") && file.name.endsWith(".json") && file.length() > 0 }
-        return files?.mapNotNull { file ->
+        return@withContext files?.mapNotNull { file ->
             file.name.replace("surah_", "").replace(".json", "").toIntOrNull()
         }?.sorted() ?: emptyList()
     }
 
-    fun deleteSurah(surahId: Int): Boolean {
+    suspend fun deleteSurah(surahId: Int): Boolean = withContext(Dispatchers.IO) {
         val file = File(quranDir, "surah_$surahId.json")
         val tmpFile = File(quranDir, "surah_$surahId.tmp")
         if (tmpFile.exists()) tmpFile.delete()
-        return if (file.exists()) file.delete() else true
+        return@withContext if (file.exists()) file.delete() else true
     }
 
-    fun deleteAllSurahs(): Boolean {
-        return try {
+    suspend fun deleteAllSurahs(): Boolean = withContext(Dispatchers.IO) {
+        return@withContext try {
             quranDir.listFiles()?.forEach { it.delete() }
             true
         } catch (e: Exception) {
@@ -110,13 +112,13 @@ class OfflineStorageManager(private val context: Context) {
 
     // --- DOA & DZIKIR OFFLINE STORAGE ---
 
-    fun saveDoas(doas: List<DoaItem>): Boolean {
+    suspend fun saveDoas(doas: List<DoaItem>): Boolean = withContext(Dispatchers.IO) {
         val validDoas = doas.filter { it.title.isNotBlank() && it.arabicText.isNotBlank() }
         if (validDoas.isEmpty()) {
             Log.w(TAG, "Refusing to save empty or invalid doas collection")
-            return false
+            return@withContext false
         }
-        return try {
+        return@withContext try {
             val file = File(doaDir, "doa_collection.json")
             val tempFile = File(doaDir, "doa_collection.tmp")
 
@@ -140,10 +142,10 @@ class OfflineStorageManager(private val context: Context) {
         }
     }
 
-    fun getDoas(): List<DoaItem>? {
-        return try {
+    suspend fun getDoas(): List<DoaItem>? = withContext(Dispatchers.IO) {
+        return@withContext try {
             val file = File(doaDir, "doa_collection.json")
-            if (!file.exists() || file.length() <= 0) return null
+            if (!file.exists() || file.length() <= 0) return@withContext null
             val json = file.readText(Charsets.UTF_8)
             val array = gson.fromJson(json, Array<DoaItem>::class.java)
             array?.toList()?.filter { it.title.isNotBlank() }
@@ -153,22 +155,22 @@ class OfflineStorageManager(private val context: Context) {
         }
     }
 
-    fun deleteDoas(): Boolean {
+    suspend fun deleteDoas(): Boolean = withContext(Dispatchers.IO) {
         val file = File(doaDir, "doa_collection.json")
         val tmpFile = File(doaDir, "doa_collection.tmp")
         if (tmpFile.exists()) tmpFile.delete()
-        return if (file.exists()) file.delete() else true
+        return@withContext if (file.exists()) file.delete() else true
     }
 
     // --- HADITH OFFLINE STORAGE ---
 
-    fun saveHadiths(hadiths: List<Hadith>): Boolean {
+    suspend fun saveHadiths(hadiths: List<Hadith>): Boolean = withContext(Dispatchers.IO) {
         val validHadiths = hadiths.filter { it.id.isNotBlank() && (it.arabicText.isNotBlank() || it.indonesianTranslation.isNotBlank()) }
         if (validHadiths.isEmpty()) {
             Log.w(TAG, "Refusing to save empty or invalid hadiths collection")
-            return false
+            return@withContext false
         }
-        return try {
+        return@withContext try {
             val file = File(hadithDir, "hadith_collection.json")
             val tempFile = File(hadithDir, "hadith_collection.tmp")
 
@@ -192,10 +194,10 @@ class OfflineStorageManager(private val context: Context) {
         }
     }
 
-    fun getHadiths(): List<Hadith>? {
-        return try {
+    suspend fun getHadiths(): List<Hadith>? = withContext(Dispatchers.IO) {
+        return@withContext try {
             val file = File(hadithDir, "hadith_collection.json")
-            if (!file.exists() || file.length() <= 0) return null
+            if (!file.exists() || file.length() <= 0) return@withContext null
             val json = file.readText(Charsets.UTF_8)
             val array = gson.fromJson(json, Array<Hadith>::class.java)
             array?.toList()?.filter { it.id.isNotBlank() }
@@ -205,33 +207,33 @@ class OfflineStorageManager(private val context: Context) {
         }
     }
 
-    fun deleteHadiths(): Boolean {
+    suspend fun deleteHadiths(): Boolean = withContext(Dispatchers.IO) {
         val file = File(hadithDir, "hadith_collection.json")
         val tmpFile = File(hadithDir, "hadith_collection.tmp")
         if (tmpFile.exists()) tmpFile.delete()
-        return if (file.exists()) file.delete() else true
+        return@withContext if (file.exists()) file.delete() else true
     }
 
     // --- METRICS & CACHE MANAGEMENT ---
 
-    fun getQuranStorageSize(): Long {
-        return getFolderSize(quranDir)
+    suspend fun getQuranStorageSize(): Long = withContext(Dispatchers.IO) {
+        getFolderSize(quranDir)
     }
 
-    fun getDoaStorageSize(): Long {
-        return getFolderSize(doaDir)
+    suspend fun getDoaStorageSize(): Long = withContext(Dispatchers.IO) {
+        getFolderSize(doaDir)
     }
 
-    fun getHadithStorageSize(): Long {
-        return getFolderSize(hadithDir)
+    suspend fun getHadithStorageSize(): Long = withContext(Dispatchers.IO) {
+        getFolderSize(hadithDir)
     }
 
-    fun getTemporaryCacheSize(): Long {
-        return getFolderSize(context.cacheDir)
+    suspend fun getTemporaryCacheSize(): Long = withContext(Dispatchers.IO) {
+        getFolderSize(context.cacheDir)
     }
 
-    fun clearTemporaryCacheOnly(): Boolean {
-        return try {
+    suspend fun clearTemporaryCacheOnly(): Boolean = withContext(Dispatchers.IO) {
+        try {
             context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
             true
         } catch (e: Exception) {

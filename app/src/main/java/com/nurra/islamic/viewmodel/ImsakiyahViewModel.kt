@@ -34,7 +34,7 @@ class ImsakiyahViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private fun loadInitialData() {
-        viewModelScope.launch {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
 
             val initialProv = repository.getSelectedProvinsi()

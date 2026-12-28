@@ -9,11 +9,12 @@ import com.nurra.islamic.model.PrayerTimeItem
 import com.nurra.islamic.model.PrayerType
 import com.nurra.islamic.util.CacheManager
 import com.nurra.islamic.util.HijriCalendarUtils
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.time.LocalDate
@@ -62,7 +63,7 @@ class LocalPrayerRepository(
         LocationInfo("Malang", "Indonesia", -7.9666, 112.6326)
     )
 
-    override fun getDailySchedule(cityId: String, timezoneId: String, dateStr: String): Flow<DailyPrayerSchedule> {
+    override fun getDailySchedule(cityId: String, timezoneId: String, dateStr: String): Flow<DailyPrayerSchedule> = flow {
         val tz = TimeZone.getTimeZone(timezoneId)
         val dayOffset = dateStr.toIntOrNull() ?: 0
 
@@ -90,78 +91,86 @@ class LocalPrayerRepository(
         val cached = cacheManager?.getPrayerSchedule(cacheKey)
 
         val initialSchedule = cached ?: createUnavailableSchedule(dateMasehi, dateHijriah, currentLocation.value)
-        val scheduleFlow = MutableStateFlow(initialSchedule)
+        emit(initialSchedule)
 
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                Log.d(TAG, "=== PRAYER API DIAGNOSTICS ===")
-                Log.d(TAG, "Requesting Prayer Schedule -> myQuran City ID: $cityId, Timezone: $timezoneId, Date: $year/$month/$day (offset $dayOffset)")
+        try {
+            safeLogD(TAG, "=== PRAYER API DIAGNOSTICS ===")
+            safeLogD(TAG, "Requesting Prayer Schedule -> myQuran City ID: $cityId, Timezone: $timezoneId, Date: $year/$month/$day (offset $dayOffset)")
 
-                val response = ApiClient.apiService.getPrayerSchedule(cityId, year, month, day)
+            val response = ApiClient.apiService.getPrayerSchedule(cityId, year, month, day)
 
-                if (response.isSuccessful && response.body()?.isSuccess == true) {
-                    val detail = response.body()?.data
-                    val jadwal = detail?.jadwal
+            if (response.isSuccessful && response.body()?.isSuccess == true) {
+                val detail = response.body()?.data
+                val jadwal = detail?.jadwal
 
-                    if (jadwal != null && !jadwal.subuh.isNullOrBlank() && !jadwal.dzuhur.isNullOrBlank() && !jadwal.ashar.isNullOrBlank() && !jadwal.maghrib.isNullOrBlank() && !jadwal.isya.isNullOrBlank()) {
-                        Log.d(TAG, "API Response SUCCESS -> Location: ${detail.lokasi} (${detail.daerah})")
-                        Log.d(TAG, "Prayer Times from Kemenag RI: Imsak=${jadwal.imsak}, Subuh=${jadwal.subuh}, Terbit=${jadwal.terbit}, Dzuhur=${jadwal.dzuhur}, Ashar=${jadwal.ashar}, Maghrib=${jadwal.maghrib}, Isya=${jadwal.isya}")
+                if (jadwal != null && !jadwal.subuh.isNullOrBlank() && !jadwal.dzuhur.isNullOrBlank() && !jadwal.ashar.isNullOrBlank() && !jadwal.maghrib.isNullOrBlank() && !jadwal.isya.isNullOrBlank()) {
+                    safeLogD(TAG, "API Response SUCCESS -> Location: ${detail.lokasi} (${detail.daerah})")
+                    safeLogD(TAG, "Prayer Times from Kemenag RI: Imsak=${jadwal.imsak}, Subuh=${jadwal.subuh}, Terbit=${jadwal.terbit}, Dzuhur=${jadwal.dzuhur}, Ashar=${jadwal.ashar}, Maghrib=${jadwal.maghrib}, Isya=${jadwal.isya}")
 
-                        val imsakStr = jadwal.imsak ?: "04:30"
-                        val subuhStr = jadwal.subuh!!
-                        val terbitStr = jadwal.terbit ?: "05:45"
-                        val dzuhurStr = jadwal.dzuhur!!
-                        val asharStr = jadwal.ashar!!
-                        val maghribStr = jadwal.maghrib!!
-                        val isyaStr = jadwal.isya!!
+                    val imsakStr = jadwal.imsak ?: "04:30"
+                    val subuhStr = jadwal.subuh!!
+                    val terbitStr = jadwal.terbit ?: "05:45"
+                    val dzuhurStr = jadwal.dzuhur!!
+                    val asharStr = jadwal.ashar!!
+                    val maghribStr = jadwal.maghrib!!
+                    val isyaStr = jadwal.isya!!
 
-                        val tzSuffix = when {
-                            timezoneId.contains("Makassar") || timezoneId.contains("WITA") || timezoneId.contains("Central") -> "WITA"
-                            timezoneId.contains("Jayapura") || timezoneId.contains("WIT") || timezoneId.contains("Eastern") -> "WIT"
-                            else -> "WIB"
-                        }
-
-                        val updatedList = listOf(
-                            PrayerTimeItem(PrayerType.IMSAK, "Imsak", "$imsakStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = false),
-                            PrayerTimeItem(PrayerType.SUBUH, "Subuh", "$subuhStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.SUBUH] ?: true),
-                            PrayerTimeItem(PrayerType.SYURUQ, "Terbit", "$terbitStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = false),
-                            PrayerTimeItem(PrayerType.DZUHUR, "Dzuhur", "$dzuhurStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.DZUHUR] ?: true),
-                            PrayerTimeItem(PrayerType.ASHAR, "Ashar", "$asharStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.ASHAR] ?: true),
-                            PrayerTimeItem(PrayerType.MAGHRIB, "Maghrib", "$maghribStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.MAGHRIB] ?: true),
-                            PrayerTimeItem(PrayerType.ISYA, "Isya", "$isyaStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.ISYA] ?: true)
-                        )
-
-                        val nextInfo = calculateNextPrayerInfo(updatedList, tz)
-
-                        val newSchedule = DailyPrayerSchedule(
-                            dateMasehi = dateMasehi,
-                            dateHijriah = dateHijriah,
-                            location = LocationInfo(
-                                cityName = detail.lokasi ?: currentLocation.value.cityName,
-                                countryName = detail.daerah ?: currentLocation.value.countryName,
-                                latitude = currentLocation.value.latitude,
-                                longitude = currentLocation.value.longitude
-                            ),
-                            nextPrayerName = nextInfo.first,
-                            nextPrayerTime = nextInfo.second,
-                            countdownFormatted = nextInfo.third,
-                            prayerList = updatedList
-                        )
-
-                        cacheManager?.savePrayerSchedule(cacheKey, newSchedule)
-                        scheduleFlow.value = newSchedule
+                    val tzSuffix = when {
+                        timezoneId.contains("Makassar") || timezoneId.contains("WITA") || timezoneId.contains("Central") -> "WITA"
+                        timezoneId.contains("Jayapura") || timezoneId.contains("WIT") || timezoneId.contains("Eastern") -> "WIT"
+                        else -> "WIB"
                     }
-                } else {
-                    Log.w(TAG, "API Response Error: ${response.code()} - ${response.message()}")
-                }
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                Log.e(TAG, "API Exception: ${e.message}. Using offline cache.")
-            }
-        }
 
-        return scheduleFlow.asStateFlow()
-    }
+                    val updatedList = listOf(
+                        PrayerTimeItem(PrayerType.IMSAK, "Imsak", "$imsakStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = false),
+                        PrayerTimeItem(PrayerType.SUBUH, "Subuh", "$subuhStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.SUBUH] ?: true),
+                        PrayerTimeItem(PrayerType.SYURUQ, "Terbit", "$terbitStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = false),
+                        PrayerTimeItem(PrayerType.DZUHUR, "Dzuhur", "$dzuhurStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.DZUHUR] ?: true),
+                        PrayerTimeItem(PrayerType.ASHAR, "Ashar", "$asharStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.ASHAR] ?: true),
+                        PrayerTimeItem(PrayerType.MAGHRIB, "Maghrib", "$maghribStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.MAGHRIB] ?: true),
+                        PrayerTimeItem(PrayerType.ISYA, "Isya", "$isyaStr $tzSuffix", isNext = false, isCompleted = dayOffset < 0, notificationEnabled = notificationStates.value[PrayerType.ISYA] ?: true)
+                    )
+
+                    val nextInfo = calculateNextPrayerInfo(updatedList, tz)
+
+                    val newSchedule = DailyPrayerSchedule(
+                        dateMasehi = dateMasehi,
+                        dateHijriah = dateHijriah,
+                        location = LocationInfo(
+                            cityName = detail.lokasi ?: currentLocation.value.cityName,
+                            countryName = detail.daerah ?: currentLocation.value.countryName,
+                            latitude = currentLocation.value.latitude,
+                            longitude = currentLocation.value.longitude
+                        ),
+                        nextPrayerName = nextInfo.first,
+                        nextPrayerTime = nextInfo.second,
+                        countdownFormatted = nextInfo.third,
+                        prayerList = updatedList
+                    )
+
+                    cacheManager?.savePrayerSchedule(cacheKey, newSchedule)
+                    emit(newSchedule)
+                }
+            } else {
+                safeLogW(TAG, "API Response Error: ${response.code()} - ${response.message()}")
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            safeLogE(TAG, "API Exception: ${e.message}. Using offline cache.")
+        }
+    }.flowOn(Dispatchers.IO)
+
+private fun safeLogD(tag: String, msg: String) {
+    try { Log.d(tag, msg) } catch (_: Throwable) {}
+}
+
+private fun safeLogW(tag: String, msg: String) {
+    try { Log.w(tag, msg) } catch (_: Throwable) {}
+}
+
+private fun safeLogE(tag: String, msg: String) {
+    try { Log.e(tag, msg) } catch (_: Throwable) {}
+}
 
     private fun calculateNextPrayerInfo(
         prayers: List<PrayerTimeItem>,

@@ -41,17 +41,17 @@ class ImsakiyahRepository(private val context: Context) {
         "BANTEN" to listOf("KOTA TANGERANG", "KOTA TANGERANG SELATAN", "KOTA SERANG", "KOTA CILEGON", "KAB. TANGERANG")
     )
 
-    suspend fun getSelectedProvinsi(): String {
+    suspend fun getSelectedProvinsi(): String = withContext(Dispatchers.IO) {
         val prefs = context.dataStore.data.firstOrNull()
-        return prefs?.get(KEY_IMSAKIYAH_PROVINSI) ?: "DKI JAKARTA"
+        prefs?.get(KEY_IMSAKIYAH_PROVINSI) ?: "DKI JAKARTA"
     }
 
-    suspend fun getSelectedKabKota(): String {
+    suspend fun getSelectedKabKota(): String = withContext(Dispatchers.IO) {
         val prefs = context.dataStore.data.firstOrNull()
-        return prefs?.get(KEY_IMSAKIYAH_KABKOTA) ?: "KOTA JAKARTA"
+        prefs?.get(KEY_IMSAKIYAH_KABKOTA) ?: "KOTA JAKARTA"
     }
 
-    suspend fun saveSelectedLocation(provinsi: String, kabkota: String) {
+    suspend fun saveSelectedLocation(provinsi: String, kabkota: String) = withContext(Dispatchers.IO) {
         context.dataStore.edit { prefs ->
             prefs[KEY_IMSAKIYAH_PROVINSI] = provinsi
             prefs[KEY_IMSAKIYAH_KABKOTA] = kabkota

@@ -189,10 +189,7 @@ class LocalDoaRepository(
     }
 
     override fun getDoaById(id: String): DoaItem? {
-        val item = liveDoaList.value.find { it.id == id }
-            ?: offlineManager?.getDoas()?.find { it.id == id }
-            ?: cacheManager?.getDoas()?.find { it.id == id }
-            ?: return null
+        val item = liveDoaList.value.find { it.id == id } ?: return null
         return item.copy(isFavorite = favoriteDoaIds.value.contains(id))
     }
 

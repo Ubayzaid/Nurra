@@ -8,13 +8,15 @@ import com.nurra.islamic.model.DailyPrayerSchedule
 import com.nurra.islamic.model.DoaItem
 import com.nurra.islamic.model.Hadith
 import com.nurra.islamic.model.Surah
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class CacheManager(private val context: Context) {
 
     private val gson = Gson()
 
-    fun savePrayerSchedule(key: String, schedule: DailyPrayerSchedule) {
+    suspend fun savePrayerSchedule(key: String, schedule: DailyPrayerSchedule) = withContext(Dispatchers.IO) {
         try {
             val file = File(context.cacheDir, "prayer_$key.json")
             file.writeText(gson.toJson(schedule))
@@ -23,8 +25,8 @@ class CacheManager(private val context: Context) {
         }
     }
 
-    fun getPrayerSchedule(key: String): DailyPrayerSchedule? {
-        return try {
+    suspend fun getPrayerSchedule(key: String): DailyPrayerSchedule? = withContext(Dispatchers.IO) {
+        try {
             val file = File(context.cacheDir, "prayer_$key.json")
             if (file.exists()) {
                 gson.fromJson(file.readText(), DailyPrayerSchedule::class.java)
@@ -34,7 +36,7 @@ class CacheManager(private val context: Context) {
         }
     }
 
-    fun saveSurahs(surahs: List<Surah>) {
+    suspend fun saveSurahs(surahs: List<Surah>) = withContext(Dispatchers.IO) {
         try {
             val file = File(context.cacheDir, "surahs_cache_v2.json")
             file.writeText(gson.toJson(surahs))
@@ -43,8 +45,8 @@ class CacheManager(private val context: Context) {
         }
     }
 
-    fun getSurahs(): List<Surah>? {
-        return try {
+    suspend fun getSurahs(): List<Surah>? = withContext(Dispatchers.IO) {
+        try {
             val file = File(context.cacheDir, "surahs_cache_v2.json")
             if (file.exists()) {
                 val type = object : TypeToken<List<Surah>>() {}.type
@@ -55,7 +57,7 @@ class CacheManager(private val context: Context) {
         }
     }
 
-    fun saveSurahAyahs(surahId: Int, ayahs: List<Ayah>) {
+    suspend fun saveSurahAyahs(surahId: Int, ayahs: List<Ayah>) = withContext(Dispatchers.IO) {
         try {
             val file = File(context.cacheDir, "surah_ayahs_$surahId.json")
             file.writeText(gson.toJson(ayahs))
@@ -64,8 +66,8 @@ class CacheManager(private val context: Context) {
         }
     }
 
-    fun getSurahAyahs(surahId: Int): List<Ayah>? {
-        return try {
+    suspend fun getSurahAyahs(surahId: Int): List<Ayah>? = withContext(Dispatchers.IO) {
+        try {
             val file = File(context.cacheDir, "surah_ayahs_$surahId.json")
             if (file.exists()) {
                 val type = object : TypeToken<List<Ayah>>() {}.type
@@ -76,7 +78,7 @@ class CacheManager(private val context: Context) {
         }
     }
 
-    fun saveDoas(doas: List<DoaItem>) {
+    suspend fun saveDoas(doas: List<DoaItem>) = withContext(Dispatchers.IO) {
         try {
             val file = File(context.cacheDir, "doas_cache_v2.json")
             file.writeText(gson.toJson(doas))
@@ -85,8 +87,8 @@ class CacheManager(private val context: Context) {
         }
     }
 
-    fun getDoas(): List<DoaItem>? {
-        return try {
+    suspend fun getDoas(): List<DoaItem>? = withContext(Dispatchers.IO) {
+        try {
             val file = File(context.cacheDir, "doas_cache_v2.json")
             if (file.exists()) {
                 val type = object : TypeToken<List<DoaItem>>() {}.type
@@ -97,7 +99,7 @@ class CacheManager(private val context: Context) {
         }
     }
 
-    fun saveHadith(hadith: Hadith) {
+    suspend fun saveHadith(hadith: Hadith) = withContext(Dispatchers.IO) {
         try {
             val file = File(context.cacheDir, "daily_hadith.json")
             file.writeText(gson.toJson(hadith))
@@ -106,8 +108,8 @@ class CacheManager(private val context: Context) {
         }
     }
 
-    fun getHadith(): Hadith? {
-        return try {
+    suspend fun getHadith(): Hadith? = withContext(Dispatchers.IO) {
+        try {
             val file = File(context.cacheDir, "daily_hadith.json")
             if (file.exists()) {
                 gson.fromJson(file.readText(), Hadith::class.java)
@@ -118,7 +120,7 @@ class CacheManager(private val context: Context) {
     }
 
     // Storage Size Calculations & File Operations
-    fun getCacheSize(): Long {
+    suspend fun getCacheSize(): Long = withContext(Dispatchers.IO) {
         var size = 0L
         try {
             context.cacheDir.listFiles()?.forEach { file ->
@@ -129,10 +131,10 @@ class CacheManager(private val context: Context) {
         } catch (e: Exception) {
             e.printStackTrace()
         }
-        return size
+        size
     }
 
-    fun getOfflineQuranSize(): Long {
+    suspend fun getOfflineQuranSize(): Long = withContext(Dispatchers.IO) {
         var size = 0L
         try {
             context.cacheDir.listFiles()?.forEach { file ->
@@ -143,10 +145,10 @@ class CacheManager(private val context: Context) {
         } catch (e: Exception) {
             e.printStackTrace()
         }
-        return size
+        size
     }
 
-    fun getDownloadedSurahIds(): List<Int> {
+    suspend fun getDownloadedSurahIds(): List<Int> = withContext(Dispatchers.IO) {
         val list = mutableListOf<Int>()
         try {
             context.cacheDir.listFiles()?.forEach { file ->
@@ -158,11 +160,11 @@ class CacheManager(private val context: Context) {
         } catch (e: Exception) {
             e.printStackTrace()
         }
-        return list.sorted()
+        list.sorted()
     }
 
-    fun getSurahFileSize(surahId: Int): Long {
-        return try {
+    suspend fun getSurahFileSize(surahId: Int): Long = withContext(Dispatchers.IO) {
+        try {
             val file = File(context.cacheDir, "surah_ayahs_$surahId.json")
             if (file.exists()) file.length() else 0L
         } catch (e: Exception) {
@@ -170,8 +172,8 @@ class CacheManager(private val context: Context) {
         }
     }
 
-    fun deleteDownloadedSurah(surahId: Int): Boolean {
-        return try {
+    suspend fun deleteDownloadedSurah(surahId: Int): Boolean = withContext(Dispatchers.IO) {
+        try {
             val file = File(context.cacheDir, "surah_ayahs_$surahId.json")
             if (file.exists()) file.delete() else false
         } catch (e: Exception) {
@@ -179,7 +181,7 @@ class CacheManager(private val context: Context) {
         }
     }
 
-    fun deleteAllDownloadedSurahs() {
+    suspend fun deleteAllDownloadedSurahs() = withContext(Dispatchers.IO) {
         try {
             context.cacheDir.listFiles()?.forEach { file ->
                 if (file.name.startsWith("surah_ayahs_") && file.name.endsWith(".json")) {
@@ -191,7 +193,7 @@ class CacheManager(private val context: Context) {
         }
     }
 
-    fun clearTemporaryCache() {
+    suspend fun clearTemporaryCache() = withContext(Dispatchers.IO) {
         try {
             context.cacheDir.listFiles()?.forEach { file ->
                 if (!file.name.startsWith("surah_ayahs_") && !file.name.startsWith("surahs_cache")) {
