@@ -55,6 +55,8 @@ class MurottalAudioService : MediaSessionService() {
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(pendingIntent)
             .build()
+
+        com.nurra.islamic.util.NurraLogger.i("MurottalAudioService", "Murottal Audio Service started. MediaSession created.")
     }
 
     private fun createNotificationChannel() {

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.automirrored.filled.NavigateNext
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -173,6 +174,7 @@ fun SurahDetailScreen(
 
     val isPlayingAudio by playerManager.isPlaying.collectAsState()
     val currentPositionMs by playerManager.currentPositionMs.collectAsState()
+    val isMiniPlayerVisible by playerManager.isMiniPlayerVisible.collectAsState()
 
     val activeSurahId by playerManager.currentSurahId.collectAsState()
     val activeAyahNumber by playerManager.currentAyahNumber.collectAsState()
@@ -481,82 +483,98 @@ fun SurahDetailScreen(
                             }
                         }
 
-                        // Bottom Audio Controls Bar — MANDATORY SINGLE HORIZONTAL ROW!
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            // 1. Headphone Icon Button on the Far Left
-                            IconButton(
-                                onClick = onNavigateToTilawah,
-                                modifier = Modifier.size(48.dp)
+                        // Bottom Audio Controls Bar — Shown only when isMiniPlayerVisible is true
+                        if (isMiniPlayerVisible) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
+                                // 1. Headphone Icon Button & Close 'X' Button on the Far Left
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = onNavigateToTilawah,
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Headphones,
+                                                    contentDescription = "Buka Tilawah Al-Qur'an",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    IconButton(
+                                        onClick = { playerManager.dismissMiniPlayer() },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
                                         Icon(
-                                            imageVector = Icons.Default.Headphones,
-                                            contentDescription = "Buka Tilawah Al-Qur'an",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(22.dp)
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Sembunyikan Mini Player",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                 }
-                            }
 
-                            Spacer(modifier = Modifier.width(8.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
 
-                            // 2. Playback Info Single Horizontal Row (weight 1f, NEVER stacked vertically!)
-                            val activePlayingSurah = surahs.find { it.id == (activeSurahId ?: surahId) } ?: currentSurah
-                            val playingSurahName = activePlayingSurah?.nameLatin ?: "Al-Qur'an"
-                            val playingAyahNum = if (isThisSurahActive) activeAyahNumber else 1
-                            val playingTimeStr = formatTime(if (isThisSurahActive) currentPositionMs else 0L)
+                                // 2. Playback Info Single Horizontal Row (weight 1f, NEVER stacked vertically!)
+                                val activePlayingSurah = surahs.find { it.id == (activeSurahId ?: surahId) } ?: currentSurah
+                                val playingSurahName = activePlayingSurah?.nameLatin ?: "Al-Qur'an"
+                                val playingAyahNum = if (isThisSurahActive) activeAyahNumber else 1
+                                val playingTimeStr = formatTime(if (isThisSurahActive) currentPositionMs else 0L)
 
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 4.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "$playingSurahName • Ayat $playingAyahNum • $playingTimeStr",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(8.dp))
-
-                            // 3. Play / Pause Button on the Far Right
-                            IconButton(
-                                onClick = { toggleSurahAudio() },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                                    modifier = Modifier.size(40.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 4.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            imageVector = if (isThisSurahActive && isPlayingAudio) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                            contentDescription = if (isThisSurahActive && isPlayingAudio) "Jeda Audio" else "Putar Audio",
-                                            tint = MaterialTheme.colorScheme.onPrimary,
-                                            modifier = Modifier.size(24.dp)
-                                        )
+                                    Text(
+                                        text = "$playingSurahName • Ayat $playingAyahNum • $playingTimeStr",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.width(4.dp))
+
+                                // 3. Play / Pause Button on the Far Right
+                                IconButton(
+                                    onClick = { toggleSurahAudio() },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(36.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = if (isThisSurahActive && isPlayingAudio) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                                contentDescription = if (isThisSurahActive && isPlayingAudio) "Jeda Audio" else "Putar Audio",
+                                                tint = MaterialTheme.colorScheme.onPrimary,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }

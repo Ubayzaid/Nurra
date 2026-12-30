@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.NotificationsActive
@@ -83,6 +84,7 @@ import java.util.TimeZone
 fun DeveloperOptionsScreen(
     settingsViewModel: SettingsViewModel,
     onBackClick: () -> Unit,
+    onNavigateToLogMonitor: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -238,6 +240,13 @@ fun DeveloperOptionsScreen(
                         subtitle = "Kirim notifikasi uji puasa",
                         icon = Icons.Default.NotificationsActive,
                         onClick = { triggerTestNotification("Sahur", "Waktunya bersiap untuk sahur.") }
+                    )
+                    DevDivider()
+                    DevActionRow(
+                        title = "Pantau Logcat Nurra",
+                        subtitle = "Lihat logcat dan aktivitas internal aplikasi secara real-time",
+                        icon = Icons.Default.BugReport,
+                        onClick = onNavigateToLogMonitor
                     )
                 }
             }

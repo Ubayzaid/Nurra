@@ -79,6 +79,7 @@ sealed class Screen(
     }
     object AsmaulHusna : Screen("asmaul_husna", "Asmaul Husna", Icons.Filled.AutoStories, Icons.Outlined.AutoStories)
     object DeveloperOptions : Screen("settings_developer", "Opsi Developer", Icons.Filled.Code, Icons.Outlined.Code)
+    object AppLogMonitor : Screen("settings_developer_logcat", "Pantau Logcat Nurra", Icons.Filled.Code, Icons.Outlined.Code)
     object Statistics : Screen("statistics", "Statistik Ibadah", Icons.Filled.BarChart, Icons.Outlined.BarChart)
 }
 

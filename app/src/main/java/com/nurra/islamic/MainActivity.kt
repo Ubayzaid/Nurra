@@ -25,6 +25,9 @@ import com.nurra.islamic.viewmodel.TasbihViewModel
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.nurra.islamic.util.NurraLogger.init(applicationContext)
+        com.nurra.islamic.util.NurraLogger.i("MainActivity", "Nurra application started.")
+
         if (BuildConfig.DEBUG) {
             android.os.StrictMode.setThreadPolicy(
                 android.os.StrictMode.ThreadPolicy.Builder()

@@ -125,8 +125,19 @@ class MurottalPlayerManager private constructor(context: Context) {
     private val _isAyahMode = MutableStateFlow(false)
     val isAyahMode: StateFlow<Boolean> = _isAyahMode.asStateFlow()
 
+    private val _isMiniPlayerVisible = MutableStateFlow(true)
+    val isMiniPlayerVisible: StateFlow<Boolean> = _isMiniPlayerVisible.asStateFlow()
+
     private var currentAyahsList: List<Ayah> = emptyList()
     var onSurahEndedListener: ((Int) -> Unit)? = null
+
+    fun dismissMiniPlayer() {
+        _isMiniPlayerVisible.value = false
+    }
+
+    fun showMiniPlayer() {
+        _isMiniPlayerVisible.value = true
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private val updateProgressRunnable = object : Runnable {
@@ -182,14 +193,17 @@ class MurottalPlayerManager private constructor(context: Context) {
                     mediaController = controller
                     attachControllerListener(controller)
                     Log.d(TAG, "MediaController successfully connected to MurottalAudioService")
+                    com.nurra.islamic.util.NurraLogger.i(TAG, "MediaController connected to MurottalAudioService.")
                     onConnected?.invoke(controller)
                 } catch (e: Exception) {
                     Log.e(TAG, "Error connecting MediaController: ${e.message}")
+                    com.nurra.islamic.util.NurraLogger.e(TAG, "Error connecting MediaController: ${e.message}", e)
                     controllerFuture = null
                 }
             }, ContextCompat.getMainExecutor(appContext))
         } catch (e: Exception) {
             Log.e(TAG, "Error initiating MediaController connection: ${e.message}")
+            com.nurra.islamic.util.NurraLogger.e(TAG, "Error initiating MediaController connection: ${e.message}", e)
             controllerFuture = null
         }
     }
@@ -262,6 +276,7 @@ class MurottalPlayerManager private constructor(context: Context) {
     fun playAyahPlaylist(surahId: Int, surahName: String, ayahs: List<Ayah>, startVerse: Int = 1) {
         if (ayahs.isEmpty()) return
 
+        _isMiniPlayerVisible.value = true
         _isAyahMode.value = true
         _currentSurahId.value = surahId
         _currentSurahName.value = surahName
@@ -304,6 +319,7 @@ class MurottalPlayerManager private constructor(context: Context) {
     }
 
     fun playSurah(surahId: Int, surahName: String) {
+        _isMiniPlayerVisible.value = true
         _isAyahMode.value = false
 
         val qari = _selectedQari.value
@@ -388,6 +404,7 @@ class MurottalPlayerManager private constructor(context: Context) {
     }
 
     fun resume() {
+        _isMiniPlayerVisible.value = true
         connectMediaController { controller ->
             try {
                 if (controller.playbackState == Player.STATE_ENDED) {

@@ -295,6 +295,13 @@ fun NurraNavHost(
         composable(Screen.DeveloperOptions.route) {
             com.nurra.islamic.ui.screens.DeveloperOptionsScreen(
                 settingsViewModel = settingsViewModel,
+                onNavigateToLogMonitor = { navController.navigate(Screen.AppLogMonitor.route) },
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.AppLogMonitor.route) {
+            com.nurra.islamic.ui.screens.AppLogMonitorScreen(
                 onBackClick = { navController.popBackStack() }
             )
         }
