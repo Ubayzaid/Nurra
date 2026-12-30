@@ -2,24 +2,20 @@ package com.nurra.islamic.audio
 
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
 import com.nurra.islamic.R
 import com.nurra.islamic.model.Ayah
 import com.nurra.islamic.model.Surah
@@ -90,8 +86,8 @@ class MurottalPlayerManager private constructor(context: Context) {
     }
 
     private val appContext = context.applicationContext
-    private var exoPlayer: ExoPlayer? = null
     private var mediaController: MediaController? = null
+    private var controllerFuture: ListenableFuture<MediaController>? = null
 
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
@@ -135,146 +131,135 @@ class MurottalPlayerManager private constructor(context: Context) {
     private val handler = Handler(Looper.getMainLooper())
     private val updateProgressRunnable = object : Runnable {
         override fun run() {
-            exoPlayer?.let { player ->
+            mediaController?.let { controller ->
                 try {
-                    if (player.isPlaying) {
-                        _currentPositionMs.value = player.currentPosition.coerceAtLeast(0L)
-                        _durationMs.value = player.duration.coerceAtLeast(0L)
+                    if (controller.isPlaying) {
+                        _currentPositionMs.value = controller.currentPosition.coerceAtLeast(0L)
+                        _durationMs.value = controller.duration.coerceAtLeast(0L)
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error updating progress: ${e.message}")
                 }
             }
-            handler.postDelayed(this, 300)
-        }
-    }
-
-    init {
-        initExoPlayer()
-    }
-
-    fun getExoPlayer(): ExoPlayer? {
-        initExoPlayer()
-        return exoPlayer
-    }
-
-    private fun ensureAudioServiceStarted() {
-        try {
-            val intent = Intent(appContext, MurottalAudioService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                appContext.startForegroundService(intent)
-            } else {
-                appContext.startService(intent)
+            if (_isPlaying.value) {
+                handler.postDelayed(this, 300)
             }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error starting MurottalAudioService: ${e.message}")
         }
     }
 
-    private fun connectMediaController() {
-        if (mediaController != null) return
+    fun getExoPlayer(): Player? {
+        return mediaController
+    }
+
+    private fun connectMediaController(onConnected: ((MediaController) -> Unit)? = null) {
+        val currentController = mediaController
+        if (currentController != null && currentController.isConnected) {
+            onConnected?.invoke(currentController)
+            return
+        }
+
+        val activeFuture = controllerFuture
+        if (activeFuture != null && !activeFuture.isDone) {
+            activeFuture.addListener({
+                try {
+                    val controller = activeFuture.get()
+                    onConnected?.invoke(controller)
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error waiting for in-flight MediaController: ${e.message}")
+                }
+            }, ContextCompat.getMainExecutor(appContext))
+            return
+        }
+
         try {
             val sessionToken = SessionToken(appContext, ComponentName(appContext, MurottalAudioService::class.java))
-            val controllerFuture = MediaController.Builder(appContext, sessionToken).buildAsync()
-            controllerFuture.addListener({
+            val future = MediaController.Builder(appContext, sessionToken).buildAsync()
+            controllerFuture = future
+
+            future.addListener({
                 try {
-                    mediaController = controllerFuture.get()
+                    val controller = future.get()
+                    mediaController = controller
+                    attachControllerListener(controller)
                     Log.d(TAG, "MediaController successfully connected to MurottalAudioService")
+                    onConnected?.invoke(controller)
                 } catch (e: Exception) {
-                    Log.e(TAG, "Error getting MediaController: ${e.message}")
+                    Log.e(TAG, "Error connecting MediaController: ${e.message}")
+                    controllerFuture = null
                 }
             }, ContextCompat.getMainExecutor(appContext))
         } catch (e: Exception) {
-            Log.e(TAG, "Error connecting MediaController: ${e.message}")
+            Log.e(TAG, "Error initiating MediaController connection: ${e.message}")
+            controllerFuture = null
         }
     }
 
-    private fun initExoPlayer() {
-        if (exoPlayer != null) {
-            try {
-                val state = exoPlayer!!.playbackState
-                ensureAudioServiceStarted()
-                connectMediaController()
-                return
-            } catch (e: Exception) {
-                Log.w(TAG, "ExoPlayer instance was released or invalidated. Recreating instance...")
-                exoPlayer = null
+    private fun attachControllerListener(controller: MediaController) {
+        _isPlaying.value = controller.isPlaying
+        _isBuffering.value = controller.playbackState == Player.STATE_BUFFERING
+        _durationMs.value = controller.duration.coerceAtLeast(0L)
+        _currentPositionMs.value = controller.currentPosition.coerceAtLeast(0L)
+
+        controller.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                _isPlaying.value = isPlaying
+                if (isPlaying) {
+                    handler.removeCallbacks(updateProgressRunnable)
+                    handler.post(updateProgressRunnable)
+                } else {
+                    handler.removeCallbacks(updateProgressRunnable)
+                }
             }
-        }
 
-        val audioAttributes = AudioAttributes.Builder()
-            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-            .setUsage(C.USAGE_MEDIA)
-            .build()
-
-        exoPlayer = ExoPlayer.Builder(appContext)
-            .setAudioAttributes(audioAttributes, true)
-            .setHandleAudioBecomingNoisy(true)
-            .build().apply {
-                addListener(object : Player.Listener {
-                    override fun onIsPlayingChanged(isPlaying: Boolean) {
-                        _isPlaying.value = isPlaying
-                        if (isPlaying) {
-                            handler.post(updateProgressRunnable)
-                        } else {
-                            handler.removeCallbacks(updateProgressRunnable)
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                mediaItem?.mediaId?.let { id ->
+                    val parts = id.split("_")
+                    if (parts.size == 2) {
+                        val sId = parts[0].toIntOrNull()
+                        val aNum = parts[1].toIntOrNull()
+                        if (sId != null && aNum != null) {
+                            _currentSurahId.value = sId
+                            _currentAyahNumber.value = aNum
                         }
                     }
+                }
+            }
 
-                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                        mediaItem?.mediaId?.let { id ->
-                            val parts = id.split("_")
-                            if (parts.size == 2) {
-                                val sId = parts[0].toIntOrNull()
-                                val aNum = parts[1].toIntOrNull()
-                                if (sId != null && aNum != null) {
-                                    _currentSurahId.value = sId
-                                    _currentAyahNumber.value = aNum
-                                }
-                            }
-                        }
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                when (playbackState) {
+                    Player.STATE_BUFFERING -> {
+                        _isBuffering.value = true
+                        _errorMessage.value = null
                     }
-
-                    override fun onPlaybackStateChanged(playbackState: Int) {
-                        when (playbackState) {
-                            Player.STATE_BUFFERING -> {
-                                _isBuffering.value = true
-                                _errorMessage.value = null
-                            }
-                            Player.STATE_READY -> {
-                                _isBuffering.value = false
-                                _errorMessage.value = null
-                                _durationMs.value = duration.coerceAtLeast(0L)
-                            }
-                            Player.STATE_ENDED -> {
-                                _isBuffering.value = false
-                                _isPlaying.value = false
-                                _currentPositionMs.value = _durationMs.value
-                                if (_isAutoAdvance.value && _currentSurahId.value != null) {
-                                    onSurahEndedListener?.invoke(_currentSurahId.value!!)
-                                }
-                            }
-                            Player.STATE_IDLE -> {
-                                _isBuffering.value = false
-                            }
-                        }
+                    Player.STATE_READY -> {
+                        _isBuffering.value = false
+                        _errorMessage.value = null
+                        _durationMs.value = controller.duration.coerceAtLeast(0L)
                     }
-
-                    override fun onPlayerError(error: PlaybackException) {
-                        Log.e(TAG, "ExoPlayer Error: ${error.message}")
+                    Player.STATE_ENDED -> {
                         _isBuffering.value = false
                         _isPlaying.value = false
-                        _errorMessage.value = "Gagal memutar audio: Periksa koneksi internet."
+                        _currentPositionMs.value = _durationMs.value
+                        if (_isAutoAdvance.value && _currentSurahId.value != null) {
+                            onSurahEndedListener?.invoke(_currentSurahId.value!!)
+                        }
                     }
-                })
+                    Player.STATE_IDLE -> {
+                        _isBuffering.value = false
+                    }
+                }
             }
 
-        ensureAudioServiceStarted()
-        connectMediaController()
+            override fun onPlayerError(error: PlaybackException) {
+                Log.e(TAG, "Player Error: ${error.message}")
+                _isBuffering.value = false
+                _isPlaying.value = false
+                _errorMessage.value = "Gagal memutar audio: Periksa koneksi internet."
+            }
+        })
     }
 
     fun playAyahPlaylist(surahId: Int, surahName: String, ayahs: List<Ayah>, startVerse: Int = 1) {
-        initExoPlayer()
         if (ayahs.isEmpty()) return
 
         _isAyahMode.value = true
@@ -311,22 +296,21 @@ class MurottalPlayerManager private constructor(context: Context) {
 
         val targetIndex = (startVerse - 1).coerceIn(0, mediaItems.size - 1)
 
-        exoPlayer?.apply {
-            setMediaItems(mediaItems, targetIndex, 0L)
-            prepare()
-            play()
+        connectMediaController { controller ->
+            controller.setMediaItems(mediaItems, targetIndex, 0L)
+            controller.prepare()
+            controller.play()
         }
     }
 
     fun playSurah(surahId: Int, surahName: String) {
-        initExoPlayer()
         _isAyahMode.value = false
 
         val qari = _selectedQari.value
         val formattedNumber = "%03d".format(surahId)
         val audioUrl = "${qari.baseUrl}$formattedNumber.mp3"
 
-        if (_currentSurahId.value == surahId && !_isAyahMode.value && exoPlayer?.playbackState != Player.STATE_IDLE) {
+        if (_currentSurahId.value == surahId && !_isAyahMode.value && mediaController?.playbackState != Player.STATE_IDLE) {
             if (_isPlaying.value) {
                 pause()
             } else {
@@ -358,42 +342,45 @@ class MurottalPlayerManager private constructor(context: Context) {
             .setMediaMetadata(mediaMetadata)
             .build()
 
-        exoPlayer?.apply {
-            setMediaItem(mediaItem)
-            prepare()
-            play()
+        connectMediaController { controller ->
+            controller.setMediaItem(mediaItem)
+            controller.prepare()
+            controller.play()
         }
     }
 
     fun seekToAyah(verseNumber: Int) {
-        initExoPlayer()
-        if (_isAyahMode.value && exoPlayer != null) {
-            val targetIndex = verseNumber - 1
-            if (targetIndex in 0 until (exoPlayer?.mediaItemCount ?: 0)) {
-                exoPlayer?.seekTo(targetIndex, 0L)
-                _currentAyahNumber.value = verseNumber
-                if (!_isPlaying.value) resume()
+        connectMediaController { controller ->
+            if (_isAyahMode.value) {
+                val targetIndex = verseNumber - 1
+                if (targetIndex in 0 until controller.mediaItemCount) {
+                    controller.seekTo(targetIndex, 0L)
+                    _currentAyahNumber.value = verseNumber
+                    if (!_isPlaying.value) controller.play()
+                }
             }
         }
     }
 
     fun playNextAyah() {
-        initExoPlayer()
-        if (_isAyahMode.value && exoPlayer?.hasNextMediaItem() == true) {
-            exoPlayer?.seekToNextMediaItem()
+        connectMediaController { controller ->
+            if (_isAyahMode.value && controller.hasNextMediaItem()) {
+                controller.seekToNextMediaItem()
+            }
         }
     }
 
     fun playPreviousAyah() {
-        initExoPlayer()
-        if (_isAyahMode.value && exoPlayer?.hasPreviousMediaItem() == true) {
-            exoPlayer?.seekToPreviousMediaItem()
+        connectMediaController { controller ->
+            if (_isAyahMode.value && controller.hasPreviousMediaItem()) {
+                controller.seekToPreviousMediaItem()
+            }
         }
     }
 
     fun pause() {
         try {
-            exoPlayer?.pause()
+            mediaController?.pause()
         } catch (e: Exception) {
             Log.e(TAG, "Error pausing player: ${e.message}")
         }
@@ -401,22 +388,22 @@ class MurottalPlayerManager private constructor(context: Context) {
     }
 
     fun resume() {
-        initExoPlayer()
-        try {
-            if (exoPlayer?.playbackState == Player.STATE_ENDED) {
-                exoPlayer?.seekTo(0)
+        connectMediaController { controller ->
+            try {
+                if (controller.playbackState == Player.STATE_ENDED) {
+                    controller.seekTo(0)
+                }
+                controller.play()
+                _isPlaying.value = true
+            } catch (e: Exception) {
+                Log.e(TAG, "Error resuming player: ${e.message}")
+                _isPlaying.value = false
             }
-            exoPlayer?.play()
-            _isPlaying.value = true
-        } catch (e: Exception) {
-            Log.e(TAG, "Error resuming player: ${e.message}")
-            _isPlaying.value = false
         }
     }
 
     fun togglePlayPause(surahId: Int, surahName: String) {
-        initExoPlayer()
-        if (_currentSurahId.value == surahId && exoPlayer != null && exoPlayer?.playbackState != Player.STATE_IDLE) {
+        if (_currentSurahId.value == surahId && mediaController != null && mediaController?.playbackState != Player.STATE_IDLE) {
             if (_isPlaying.value) pause() else resume()
         } else {
             playSurah(surahId, surahName)
@@ -425,7 +412,7 @@ class MurottalPlayerManager private constructor(context: Context) {
 
     fun seekTo(positionMs: Long) {
         try {
-            exoPlayer?.seekTo(positionMs)
+            mediaController?.seekTo(positionMs)
             _currentPositionMs.value = positionMs
         } catch (e: Exception) {
             Log.e(TAG, "Error seeking player: ${e.message}")
@@ -440,7 +427,7 @@ class MurottalPlayerManager private constructor(context: Context) {
 
         if (currentId != null && currentAyahsList.isNotEmpty() && _isAyahMode.value) {
             val currentAyahNum = _currentAyahNumber.value
-            val currentPos = exoPlayer?.currentPosition ?: 0L
+            val currentPos = mediaController?.currentPosition ?: 0L
             val artworkUri = Uri.parse("android.resource://${appContext.packageName}/${R.mipmap.ic_launcher}")
 
             val mediaItems = currentAyahsList.map { ayah ->
@@ -465,10 +452,12 @@ class MurottalPlayerManager private constructor(context: Context) {
             }
 
             val targetIndex = (currentAyahNum - 1).coerceIn(0, mediaItems.size - 1)
-            exoPlayer?.setMediaItems(mediaItems, targetIndex, currentPos)
-            exoPlayer?.prepare()
-            if (wasPlaying) {
-                exoPlayer?.play()
+            connectMediaController { controller ->
+                controller.setMediaItems(mediaItems, targetIndex, currentPos)
+                controller.prepare()
+                if (wasPlaying) {
+                    controller.play()
+                }
             }
         } else if (currentId != null && wasPlaying) {
             playSurah(currentId, currentName)
@@ -502,15 +491,13 @@ class MurottalPlayerManager private constructor(context: Context) {
     fun stopAndRelease() {
         handler.removeCallbacks(updateProgressRunnable)
         try {
+            mediaController?.stop()
             mediaController?.release()
-            mediaController = null
-            exoPlayer?.stop()
-            exoPlayer?.release()
-            appContext.stopService(Intent(appContext, MurottalAudioService::class.java))
         } catch (e: Exception) {
-            Log.e(TAG, "Error releasing player: ${e.message}")
+            Log.e(TAG, "Error releasing mediaController: ${e.message}")
         }
-        exoPlayer = null
+        mediaController = null
+        controllerFuture = null
         _isPlaying.value = false
         _isBuffering.value = false
         _currentSurahId.value = null
