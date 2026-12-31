@@ -139,9 +139,9 @@ Dapatkan Nurra melalui kanal distribusi resmi berikut.
 **SEGERA HADIR**
 
 <p>
-  <img src="assets/Fdroid.png" height="44" alt="F-Droid">
+  <img src="assets/Fdroid.png" height="60" alt="F-Droid">
   &nbsp;&nbsp;
-  <img src="assets/Playstore.png" height="44" alt="Google Play">
+  <img src="assets/Playstore.png" height="45" alt="Google Play">
 </p>
 
 </div>
